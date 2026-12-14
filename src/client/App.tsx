@@ -2,11 +2,13 @@ import { useEffect } from "react";
 import type { Widget } from "../shared/schema.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { useConfigState } from "./useConfigState.ts";
+import { useEdit, type EditApi } from "./useEdit.ts";
 import { Bookmarks } from "./widgets/Bookmarks.tsx";
 import { Clock } from "./widgets/Clock.tsx";
 
 export function App() {
-  const { state, connected } = useConfigState();
+  const { state, connected, refresh } = useConfigState();
+  const edit = useEdit(refresh);
   const config = state?.config ?? null;
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export function App() {
       {config?.pages[0] && (
         <main className="wall">
           {config.pages[0].widgets.map((widget, index) => (
-            <Tile key={index} widget={widget} />
+            <Tile key={index} widget={widget} index={index} edit={edit} />
           ))}
         </main>
       )}
@@ -39,22 +41,27 @@ export function App() {
 
 const defaultTitles: Partial<Record<Widget["type"], string>> = { bookmarks: "Bookmarks" };
 
-function Tile({ widget }: { widget: Widget }) {
+type TileProps = { widget: Widget; index: number; edit: EditApi };
+
+function Tile({ widget, index, edit }: TileProps) {
   const title = widget.title ?? defaultTitles[widget.type];
+  // Bookmarks draws its own heading, which doubles as its edit button.
+  const ownsTitle = widget.type === "bookmarks";
   return (
     <section className={`tile size-${widget.size} tile-${widget.type}`} aria-label={title ?? widget.type}>
-      {title && <h2 className="tile-title">{title}</h2>}
-      <TileBody widget={widget} />
+      {title && !ownsTitle && <h2 className="tile-title">{title}</h2>}
+      <TileBody widget={widget} title={title ?? ""} index={index} edit={edit} />
     </section>
   );
 }
 
-function TileBody({ widget }: { widget: Widget }) {
+function TileBody({ widget, title, index, edit }: TileProps & { title: string }) {
   switch (widget.type) {
     case "clock":
       return <Clock widget={widget} />;
     case "bookmarks":
-      return <Bookmarks widget={widget} />;
+      // Only the first page shows today, so its index is always 0.
+      return <Bookmarks widget={widget} title={title} page={0} index={index} edit={edit} />;
   }
 }
 
