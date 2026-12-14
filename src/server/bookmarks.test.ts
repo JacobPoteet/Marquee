@@ -46,6 +46,17 @@ describe("applyBookmarkEdit", () => {
     expect(links(text)).toEqual([["Social", ["HasanAbi"]], ["Finance", ["Monarch", "Vanguard"]]]);
   });
 
+  it("keeps a long one-line entry on one line", () => {
+    const link = { name: "GitHub", url: "https://github.com/", icon: "https://github.githubassets.com/favicons/favicon.svg" };
+    const text = run({ op: "add", group: "Finance", link });
+    expect(text).toContain('- { name: GitHub, url: "https://github.com/", icon: "https://github.githubassets.com/favicons/favicon.svg" }');
+  });
+
+  it("restores an abbreviation on undo", () => {
+    const text = run({ op: "add", group: "Social", link: { name: "IPTorrents", abbr: "IPT", url: "https://iptorrents.com" } });
+    expect(text).toContain('- { name: IPTorrents, abbr: IPT, url: "https://iptorrents.com" }');
+  });
+
   it("creates a group that does not exist yet", () => {
     const text = run({ op: "add", group: "Developer", link: { name: "GitHub", url: "https://github.com" } });
     expect(links(text).at(-1)).toEqual(["Developer", ["GitHub"]]);

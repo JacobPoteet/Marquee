@@ -8,6 +8,7 @@ import { z } from "zod";
 const linkInput = z.object({
   name: z.string().trim().min(1).max(80),
   url: z.url({ protocol: /^https?$/ }),
+  abbr: z.string().max(4).optional(),
   icon: z.url({ protocol: /^https?$/ }).optional(),
 });
 
@@ -73,7 +74,8 @@ export function applyBookmarkEdit(text: string, edit: BookmarkEdit): EditResult 
       break;
     }
   }
-  return { ok: true, text: doc.toString() };
+  // No line wrapping, so a one-line `{ name, url, icon }` entry stays on one line.
+  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
 }
 
 type Found = { group: YAMLMap; links: YAMLSeq; link: YAMLMap; index: number };
@@ -115,7 +117,9 @@ function groupLinks(doc: Document, groups: YAMLSeq, name: string): YAMLSeq {
 // A new link written in the same style as its neighbours: one-line
 // `{ name: ..., url: ... }` when they are, block style otherwise.
 function linkNode(doc: Document, links: YAMLSeq, link: z.infer<typeof linkInput>): YAMLMap {
-  const node = doc.createNode(link.icon ? link : { name: link.name, url: link.url }) as YAMLMap;
+  // Key order as a person would write it: name, abbr, url, icon.
+  const ordered = { name: link.name, ...(link.abbr ? { abbr: link.abbr } : {}), url: link.url, ...(link.icon ? { icon: link.icon } : {}) };
+  const node = doc.createNode(ordered) as YAMLMap;
   const neighbour = links.items.find(isMap);
   node.flow = neighbour ? Boolean(neighbour.flow) : true;
   // Quote web addresses, as the example file does.
