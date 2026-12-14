@@ -22,7 +22,7 @@ npm run lint    # oxlint
 | Path | Holds |
 |---|---|
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use |
-| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse and validate, `store.ts` hot reload, `backgrounds.ts` the photo folder |
+| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse and validate, `store.ts` hot reload, `backgrounds.ts` the photo folder, `bookmarks.ts` edits to dashboard.yaml, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
 | `src/client/` | Vite root: `App.tsx`, `Backdrop.tsx`, one component per widget in `widgets/`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 
@@ -34,6 +34,8 @@ npm run lint    # oxlint
 | The server calls upstream APIs, on one schedule per widget, and fans the result out to every screen | Two screens must not double the calls against a rate-limited API |
 | A bad config never blanks the screen. `ConfigStore` keeps the last good config and reports errors beside it | The screen hangs on a wall where nobody watches the terminal |
 | Import local files with their `.ts` extension, and use erasable TypeScript only: no `enum`, `namespace` or parameter properties | Node runs `src/server` through its own type stripping, with no build step |
+| Edits from the wall go through `ConfigStore.edit`, which validates the new text before it writes, and change only the YAML nodes they touch | The file is Jacob's: his comments and order must survive, and a bad write would blank the wall |
+| Every change made from the browser needs `gate.allows` on the `marquee_edit` cookie | The wall has no login; the edit code is the only lock |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
 | Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
 | Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
