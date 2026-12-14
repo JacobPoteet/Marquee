@@ -1,5 +1,6 @@
-import { useEffect, type CSSProperties } from "react";
-import type { DashboardConfig, Widget } from "../shared/schema.ts";
+import { useEffect } from "react";
+import type { Widget } from "../shared/schema.ts";
+import { Backdrop } from "./Backdrop.tsx";
 import { useConfigState } from "./useConfigState.ts";
 import { Bookmarks } from "./widgets/Bookmarks.tsx";
 import { Clock } from "./widgets/Clock.tsx";
@@ -9,39 +10,46 @@ export function App() {
   const config = state?.config ?? null;
 
   useEffect(() => {
-    if (config) document.title = config.title;
+    if (!config) return;
+    document.title = config.title;
+    document.documentElement.dataset.tiles = config.tiles;
   }, [config]);
 
   return (
     <>
-      <Backdrop config={config} />
-      <main className="dashboard">
-        {state && state.errors.length > 0 && <ConfigErrors errors={state.errors} />}
-        {!connected && state && <p className="banner banner-offline">Reconnecting to the server</p>}
-        {config?.pages[0] && (
-          <div className="grid">
-            {config.pages[0].widgets.map((widget, index) => (
-              <WidgetFrame key={index} widget={widget} />
-            ))}
-          </div>
-        )}
-        {!state && <p className="loading">Connecting</p>}
-      </main>
+      <Backdrop background={config?.background} />
+      {config?.pages[0] && (
+        <main className="wall">
+          {config.pages[0].widgets.map((widget, index) => (
+            <Tile key={index} widget={widget} />
+          ))}
+        </main>
+      )}
+      {state && state.errors.length > 0 && <ConfigErrors errors={state.errors} />}
+      {!connected && state && (
+        <p className="notice notice-offline" role="status">
+          <span className="dot" />
+          Reconnecting to Marquee
+        </p>
+      )}
+      {!state && <p className="loading">Connecting</p>}
     </>
   );
 }
 
-function WidgetFrame({ widget }: { widget: Widget }) {
-  const style = { gridColumn: `span ${widget.span}`, gridRow: `span ${widget.rows}` } as CSSProperties;
+const defaultTitles: Partial<Record<Widget["type"], string>> = { bookmarks: "Bookmarks" };
+
+function Tile({ widget }: { widget: Widget }) {
+  const title = widget.title ?? defaultTitles[widget.type];
   return (
-    <section className={`widget widget-${widget.type}`} style={style}>
-      {widget.title && <h2 className="widget-title">{widget.title}</h2>}
-      <WidgetBody widget={widget} />
+    <section className={`tile size-${widget.size} tile-${widget.type}`} aria-label={title ?? widget.type}>
+      {title && <h2 className="tile-title">{title}</h2>}
+      <TileBody widget={widget} />
     </section>
   );
 }
 
-function WidgetBody({ widget }: { widget: Widget }) {
+function TileBody({ widget }: { widget: Widget }) {
   switch (widget.type) {
     case "clock":
       return <Clock widget={widget} />;
@@ -50,20 +58,10 @@ function WidgetBody({ widget }: { widget: Widget }) {
   }
 }
 
-function Backdrop({ config }: { config: DashboardConfig | null }) {
-  const background = config?.background;
-  const style = {
-    "--bg-image": background?.image ? `url("${background.image}")` : "none",
-    "--bg-blur": `${background?.blur ?? 0}px`,
-    "--bg-dim": String(background?.dim ?? 0.4),
-  } as CSSProperties;
-  return <div className="backdrop" style={style} aria-hidden="true" />;
-}
-
 function ConfigErrors({ errors }: { errors: string[] }) {
   return (
-    <div className="banner banner-error" role="alert">
-      <strong>dashboard.yaml has {errors.length === 1 ? "an error" : `${errors.length} errors`}</strong>
+    <div className="notice notice-error" role="alert">
+      <strong>dashboard.yaml has {errors.length === 1 ? "a problem" : `${errors.length} problems`}</strong>
       <ul>
         {errors.map((error) => (
           <li key={error}>{error}</li>

@@ -1,4 +1,5 @@
 import { watch, type FSWatcher } from "node:fs";
+import { dirname } from "node:path";
 import type { ConfigState } from "../shared/schema.ts";
 import { loadConfig } from "./config.ts";
 
@@ -23,6 +24,11 @@ export class ConfigStore {
 
   get state(): ConfigState {
     return this.#state;
+  }
+
+  // The folder dashboard.yaml sits in. Paths inside the config resolve from here.
+  get dir(): string {
+    return dirname(this.#path);
   }
 
   async reload(): Promise<ConfigState> {

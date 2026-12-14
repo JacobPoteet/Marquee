@@ -1,89 +1,367 @@
-/* Placeholder look for the scaffold. The real visual direction is its own MVP issue. */
-:root {
-  --ink: #e8ecf1;
-  --ink-dim: #9aa4b2;
-  --panel: rgb(14 18 26 / 0.62);
-  --panel-edge: rgb(255 255 255 / 0.08);
-  --accent: #f5b942;
-  --danger: #e5484d;
-  --radius: 10px;
-  --gap: 14px;
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  color: var(--ink);
-  background: #07090d;
+@import "tailwindcss";
+
+/*
+  The wall: frosted tiles in front of a full-screen nature photo, set in
+  Instrument Serif and Instrument Sans, in warm greys with olive and clay.
+  Sizes are in rem, and the root font scales with the screen, so a 1080p and
+  a 1440p monitor show the same layout. Text inside a tile scales with the
+  tile through container query units.
+*/
+
+@theme {
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans Variable", system-ui, "Segoe UI", sans-serif;
+
+  --color-ivory: #faf9f5;
+  --color-slate: #141413;
+  --color-oat: #e3dacc;
+  --color-grey-600: #5e5d59;
+  --color-grey-400: #b0aea5;
+  --color-grey-300: #d1cfc5;
+  --color-olive: #4f6634;
+  --color-clay: #a84a2e;
+  --color-clay-light: #d97757;
 }
 
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; }
+/* Ivory glass by default; `tiles: slate` in the config switches the set. */
+:root {
+  --tile-bg: rgb(250 249 245 / 0.8);
+  --tile-edge: rgb(31 30 29 / 0.12);
+  --tile-ink: var(--color-slate);
+  --tile-sub: var(--color-grey-600);
+  --tile-well: rgb(255 255 255 / 0.62);
+  --tile-well-hover: rgb(255 255 255 / 0.95);
+  --tile-mark: var(--color-slate);
+  --tile-mark-ink: var(--color-ivory);
+  --up: var(--color-olive);
+  --down: var(--color-clay);
+}
+
+:root[data-tiles="slate"] {
+  --tile-bg: rgb(20 20 19 / 0.58);
+  --tile-edge: rgb(250 249 245 / 0.14);
+  --tile-ink: var(--color-ivory);
+  --tile-sub: #c2c0b6;
+  --tile-well: rgb(250 249 245 / 0.08);
+  --tile-well-hover: rgb(250 249 245 / 0.18);
+  --tile-mark: var(--color-ivory);
+  --tile-mark-ink: var(--color-slate);
+  --up: #a9bf8a;
+  --down: #e8957a;
+}
+
+html {
+  /* 16px on a 1080-pixel-tall screen, growing and shrinking with it. */
+  font-size: clamp(11px, calc(100vmin / 67.5), 28px);
+  background: #2f3a2c;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--tile-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-clay-light);
+  outline-offset: 3px;
+}
+
+/* Background */
 
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background:
-    linear-gradient(rgb(0 0 0 / var(--bg-dim)), rgb(0 0 0 / var(--bg-dim))),
-    var(--bg-image) center / cover no-repeat,
-    radial-gradient(ellipse at 20% 0%, #1c2a3f 0%, #07090d 60%);
-  filter: blur(var(--bg-blur));
-  transform: scale(1.05);
+  overflow: hidden;
 }
 
-.dashboard { padding: 32px clamp(16px, 4vw, 64px); }
+.backdrop > img,
+.backdrop > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 4s ease;
+}
 
-.grid {
+.backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background: #141413;
+}
+
+@keyframes mist {
+  from { transform: translateX(-5rem); }
+  to { transform: translateX(5rem); }
+}
+
+.mist {
+  animation: mist 40s ease-in-out infinite alternate;
+}
+
+/* The grid */
+
+.wall {
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 2.5rem;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  grid-auto-rows: minmax(80px, auto);
-  gap: var(--gap);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 1.25rem;
 }
 
-.widget {
-  background: var(--panel);
-  border: 1px solid var(--panel-edge);
-  border-radius: var(--radius);
-  padding: 16px 20px;
-  backdrop-filter: blur(12px);
+.size-small { grid-column: span 1; grid-row: span 1; }
+.size-wide { grid-column: span 2; grid-row: span 1; }
+.size-tall { grid-column: span 1; grid-row: span 2; }
+.size-large { grid-column: span 2; grid-row: span 2; }
+
+/* Tiles */
+
+.tile {
+  container-type: size;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 2rem;
+  border: 1px solid var(--tile-edge);
+  background: var(--tile-bg);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  padding: 1.6rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.tile-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* Clock */
+
+.clock {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.clock-time {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.06em;
+  font-family: var(--font-serif);
+  font-size: min(54cqh, 40cqw);
+  line-height: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-period {
+  font-style: italic;
+  font-size: 0.18em;
+  color: var(--tile-sub);
+  padding-bottom: 0.15em;
+}
+
+.clock-date {
+  font-family: var(--font-serif);
+  font-size: min(2.25rem, 9cqw);
+  line-height: 1.1;
+}
+
+/* Bookmarks */
+
+.bookmarks {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  align-content: start;
+  gap: 0.6rem;
+}
+
+.bookmarks-grouped {
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 1.25rem;
+}
+
+.bookmark-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   min-width: 0;
 }
 
-.widget-title {
-  margin: 0 0 12px;
-  font-size: 0.8rem;
+.bookmark-group h3 {
+  margin: 0;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
+  color: var(--tile-sub);
 }
 
-@media (max-width: 800px) {
-  .widget { grid-column: 1 / -1 !important; }
-}
-
-.clock { display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap; }
-.clock-time { font-size: clamp(2.5rem, 6vw, 5rem); font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1; }
-.clock-date { font-size: 1.1rem; color: var(--ink-dim); }
-
-.bookmarks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
-.bookmark-group h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 500; }
-.bookmark-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.bookmark-group a {
-  display: grid;
-  grid-template-columns: 3rem 1fr auto;
+.bookmark {
+  display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px 6px 0;
-  border-radius: 6px;
-  color: inherit;
-  text-decoration: none;
-  background: rgb(255 255 255 / 0.04);
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.9rem;
+  background: var(--tile-well);
+  transition: background 0.2s;
 }
-.bookmark-group a:hover, .bookmark-group a:focus-visible { background: rgb(255 255 255 / 0.1); }
-.bookmark-group a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.bookmark-abbr { text-align: center; font-size: 0.8rem; font-weight: 600; color: var(--accent); }
-.bookmark-host { font-size: 0.8rem; color: var(--ink-dim); }
 
-.banner { margin: 0 0 var(--gap); padding: 12px 16px; border-radius: var(--radius); }
-.banner-error { background: rgb(229 72 77 / 0.18); border: 1px solid var(--danger); }
-.banner-error ul { margin: 6px 0 0; padding-left: 20px; font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; }
-.banner-offline { background: rgb(245 185 66 / 0.15); border: 1px solid var(--accent); }
-.loading { color: var(--ink-dim); }
+.bookmark:hover {
+  background: var(--tile-well-hover);
+}
+
+.bookmark-mark {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  display: grid;
+  place-items: center;
+  background: var(--tile-mark);
+  color: var(--tile-mark-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.bookmark-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bookmark-name,
+.bookmark-host {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bookmark-name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.bookmark-host {
+  font-size: 0.8rem;
+  color: var(--tile-sub);
+}
+
+/* Banners: they float over the wall so the last good layout stays visible. */
+
+.notice {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  border-radius: 1.25rem;
+  background: rgb(250 249 245 / 0.94);
+  color: var(--color-slate);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 0.75rem 2rem rgb(20 20 19 / 0.25);
+}
+
+.notice-error {
+  top: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(52rem, calc(100vw - 2.5rem));
+  padding: 1.1rem 1.5rem;
+  border: 2px solid var(--color-clay);
+}
+
+.notice-error strong {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.75rem;
+  color: var(--color-clay);
+}
+
+.notice-error ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.notice-offline {
+  right: 1.25rem;
+  bottom: 1.25rem;
+  padding: 0.6rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-clay-light);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 2.5rem;
+  color: var(--color-ivory);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mist, .dot { animation: none; }
+  .backdrop > img, .backdrop > svg { transition: none; }
+}
+
+/* A phone or a portrait screen stacks the tiles two across and scrolls. */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  html { font-size: 15px; }
+  .wall {
+    height: auto;
+    min-height: 100dvh;
+    padding: 1rem;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    align-content: start;
+  }
+  .size-wide, .size-large { grid-column: span 2; }
+  .size-tall, .size-large { grid-row: span 1; }
+  /* Tiles take their content's height here, so they measure width only. */
+  .tile { container-type: inline-size; min-height: 11rem; }
+  .clock { gap: 1.5rem; }
+  .clock-time { font-size: 38cqw; }
+}
