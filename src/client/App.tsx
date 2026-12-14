@@ -1,5 +1,6 @@
 import { useEffect, type CSSProperties } from "react";
-import type { DashboardConfig, Widget } from "../shared/schema.ts";
+import type { Widget } from "../shared/schema.ts";
+import { Sky } from "./board/Sky.tsx";
 import { useConfigState } from "./useConfigState.ts";
 import { Bookmarks } from "./widgets/Bookmarks.tsx";
 import { Clock } from "./widgets/Clock.tsx";
@@ -14,7 +15,7 @@ export function App() {
 
   return (
     <>
-      <Backdrop config={config} />
+      <Sky config={config} />
       <main className="dashboard">
         {state && state.errors.length > 0 && <ConfigErrors errors={state.errors} />}
         {!connected && state && <p className="banner banner-offline">Reconnecting to the server</p>}
@@ -35,7 +36,7 @@ function WidgetFrame({ widget }: { widget: Widget }) {
   const style = { gridColumn: `span ${widget.span}`, gridRow: `span ${widget.rows}` } as CSSProperties;
   return (
     <section className={`widget widget-${widget.type}`} style={style}>
-      {widget.title && <h2 className="widget-title">{widget.title}</h2>}
+      {widget.title && <h2 className="widget-plate">{widget.title}</h2>}
       <WidgetBody widget={widget} />
     </section>
   );
@@ -48,16 +49,6 @@ function WidgetBody({ widget }: { widget: Widget }) {
     case "bookmarks":
       return <Bookmarks widget={widget} />;
   }
-}
-
-function Backdrop({ config }: { config: DashboardConfig | null }) {
-  const background = config?.background;
-  const style = {
-    "--bg-image": background?.image ? `url("${background.image}")` : "none",
-    "--bg-blur": `${background?.blur ?? 0}px`,
-    "--bg-dim": String(background?.dim ?? 0.4),
-  } as CSSProperties;
-  return <div className="backdrop" style={style} aria-hidden="true" />;
 }
 
 function ConfigErrors({ errors }: { errors: string[] }) {
