@@ -15,14 +15,15 @@ describe("parseConfig", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.config.title).toBe("Marquee");
-    expect(result.config.pages[0]?.widgets[0]).toMatchObject({ type: "clock", span: 12, format: "12h" });
+    expect(result.config.tiles).toBe("ivory");
+    expect(result.config.pages[0]?.widgets[0]).toMatchObject({ type: "clock", size: "large", format: "12h" });
   });
 
   it("names the path of a bad field", () => {
-    const result = parseConfig(minimal.replace("type: clock", "type: clock\n        span: 20"), {});
+    const result = parseConfig(minimal.replace("type: clock", "type: clock\n        size: huge"), {});
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.errors[0]).toMatch(/^pages\.0\.widgets\.0\.span:/);
+    expect(result.errors[0]).toMatch(/^pages\.0\.widgets\.0\.size:/);
   });
 
   it("rejects an unknown widget type", () => {

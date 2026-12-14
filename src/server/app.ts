@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { resolve } from "node:path";
+import { listPhotos, readPhoto } from "./backgrounds.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
@@ -16,6 +18,26 @@ export function createApp({ store, version, clientRoot }: AppOptions): Hono {
   app.get("/api/health", (c) => c.json({ ok: true, version }));
 
   app.get("/api/config", (c) => c.json(store.state));
+
+  // Background photos from the folder named in the config. Read on each
+  // request, so a photo dropped into the folder joins the rotation without a restart.
+  const photoFolder = () => {
+    const folder = store.state.config?.background?.folder;
+    return folder ? resolve(store.dir, folder) : null;
+  };
+
+  app.get("/api/backgrounds", async (c) => {
+    const folder = photoFolder();
+    const names = folder ? await listPhotos(folder) : [];
+    return c.json(names.map((name) => `/api/backgrounds/${encodeURIComponent(name)}`));
+  });
+
+  app.get("/api/backgrounds/:name", async (c) => {
+    const folder = photoFolder();
+    const photo = folder ? await readPhoto(folder, c.req.param("name")) : null;
+    if (!photo) return c.notFound();
+    return c.body(photo.body, 200, { "content-type": photo.type, "cache-control": "public, max-age=3600" });
+  });
 
   // One stream per open screen. The server pushes a `config` event on every
   // reload, and widget data will travel the same stream.

@@ -3,18 +3,20 @@ import { z } from "zod";
 // The shape of dashboard.yaml. The server validates the file against it, and
 // the client renders the result, so both import the types from here.
 //
-// Every widget sits in a 12-column grid. `span` is its width in columns and
-// `rows` its height in grid rows.
+// Widgets sit on a 6 by 4 grid that fills the screen. `size` picks one of four
+// tile shapes; the grid packs them in the order the file lists them.
 
-const placement = {
-  span: z.number().int().min(1).max(12).default(12),
-  rows: z.number().int().min(1).max(12).default(1),
+export const tileSizes = ["small", "wide", "tall", "large"] as const;
+export type TileSize = (typeof tileSizes)[number];
+
+const placement = (size: TileSize) => ({
+  size: z.enum(tileSizes).default(size),
   title: z.string().optional(),
-};
+});
 
 const clock = z.object({
   type: z.literal("clock"),
-  ...placement,
+  ...placement("large"),
   format: z.enum(["12h", "24h"]).default("12h"),
   timezone: z.string().optional(),
   seconds: z.boolean().default(false),
@@ -28,7 +30,7 @@ const link = z.object({
 
 const bookmarks = z.object({
   type: z.literal("bookmarks"),
-  ...placement,
+  ...placement("wide"),
   groups: z.array(
     z.object({
       name: z.string(),
@@ -46,11 +48,18 @@ const page = z.object({
 
 export const configSchema = z.object({
   title: z.string().default("Marquee"),
+  // Ivory glass suits most daylight photos; slate suits dark ones.
+  tiles: z.enum(["ivory", "slate"]).default("ivory"),
   background: z
     .object({
+      // One photo by URL.
       image: z.string().optional(),
+      // A folder of photos on the server, relative to dashboard.yaml. Marquee
+      // shows them in turn, `every` minutes each. A folder wins over `image`.
+      folder: z.string().optional(),
+      every: z.number().min(1).default(60),
       blur: z.number().min(0).max(40).default(0),
-      dim: z.number().min(0).max(1).default(0.4),
+      dim: z.number().min(0).max(1).default(0),
     })
     .optional(),
   pages: z.array(page).min(1),

@@ -2,25 +2,39 @@
 # config/dashboard.yaml; Marquee reloads it on save and every open screen updates.
 #
 # Secrets go in .env and appear here as ${NAME}.
-# Widgets sit on a 12-column grid: `span` is the width in columns.
+#
+# Widgets sit on a 6 by 4 grid that fills the screen, packed in the order
+# listed here. Each takes one of four sizes:
+#   small 1x1, wide 2x1, tall 1x2, large 2x2
 
 title: Marquee
 
+# Frosted tiles: ivory (default) suits most photos, slate suits dark ones.
+tiles: ivory
+
+# With nothing set, the wall shows a painted mountain valley.
 background:
-  # image: https://images.example.com/mountains.jpg
+  # A folder of photos, relative to this file. Marquee shows one at a time,
+  # fading to the next every `every` minutes. Drop new photos in at any time.
+  # folder: photos
+  # every: 60
+  #
+  # Or one photo by URL:
+  # image: https://images.example.com/valley.jpg
+  #
+  # Soften or darken a busy photo behind the tiles:
   blur: 0
-  dim: 0.4
+  dim: 0
 
 pages:
   - name: Home
     widgets:
       - type: clock
-        span: 12
+        size: large
         format: 12h
 
       - type: bookmarks
-        title: Bookmarks
-        span: 12
+        size: wide
         groups:
           - name: Developer
             links:
