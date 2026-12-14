@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { EditGate } from "./edit-gate.ts";
 import { ConfigStore } from "./store.ts";
 
 // Entry point: `node src/server/main.ts`. Node strips the types itself.
@@ -29,7 +30,10 @@ if (clientRoot && !existsSync(clientRoot)) {
   console.warn("dist/client is missing. Run `npm run build` first, or `npm run dev`.");
 }
 
-const app = createApp({ store, version, clientRoot });
+const gate = new EditGate(process.env.MARQUEE_EDIT_CODE);
+console.log(gate.enabled ? "Editing from the wall is on (MARQUEE_EDIT_CODE is set)" : "Editing from the wall is off; set MARQUEE_EDIT_CODE in .env to turn it on");
+
+const app = createApp({ store, gate, version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

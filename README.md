@@ -45,6 +45,10 @@ pages:
 
 With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
 
+### Edit bookmarks from the wall
+
+Set `MARQUEE_EDIT_CODE` in `.env` and restart. The bookmarks tile then shows **+ Add**, and `B` anywhere opens it: paste a link and Marquee fills in the site's name and icon. Click the tile's name, or right-click a bookmark, to rename, drag or remove bookmarks. Each browser asks for the code once, and every change is written into `dashboard.yaml` with your comments kept. Changing the code signs every browser out. Without a code the wall is read-only.
+
 Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file that names a variable `.env` lacks, and shows the error on screen while it keeps the last good layout up.
 
 | Setting | Default | Meaning |
@@ -52,6 +56,7 @@ Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file t
 | `PORT` | `3000` | Port the server listens on |
 | `HOST` | `0.0.0.0` | Address the server binds |
 | `MARQUEE_CONFIG` | `config/dashboard.yaml` | Path to the dashboard file. Falls back to the example when yours is missing |
+| `MARQUEE_EDIT_CODE` | unset | Turns on editing bookmarks from the wall. Unset keeps the wall read-only |
 
 ## Develop
 

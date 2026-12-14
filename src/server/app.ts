@@ -1,18 +1,24 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { resolve } from "node:path";
+import { getCookie, setCookie } from "hono/cookie";
+import { z } from "zod";
 import { listPhotos, readPhoto } from "./backgrounds.ts";
+import { applyBookmarkEdit, bookmarkEdit } from "./bookmarks.ts";
+import type { EditGate } from "./edit-gate.ts";
+import { fetchPreview } from "./preview.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
   store: ConfigStore;
+  gate: EditGate;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true, version }));
@@ -52,13 +58,54 @@ export function createApp({ store, version, clientRoot }: AppOptions): Hono {
         open = false;
         unsubscribe();
       });
-      // A comment line every 25 s keeps proxies from closing an idle stream.
+      // A ping every 25 s keeps proxies from closing an idle stream, and lets
+      // the screen notice a stream that died without closing.
       while (open) {
         await stream.sleep(25_000);
-        if (open) await stream.write(": ping\n\n");
+        if (open) await stream.writeSSE({ event: "ping", data: "" });
       }
     }),
   );
+
+  // Editing from the wall. Every change needs the cookie that /api/edit/unlock
+  // sets once the browser gives the edit code from .env.
+  const COOKIE = "marquee_edit";
+  const unlocked = (c: Context) => gate.allows(getCookie(c, COOKIE));
+
+  app.get("/api/edit", (c) => c.json({ enabled: gate.enabled, unlocked: unlocked(c) }));
+
+  app.post("/api/edit/unlock", async (c) => {
+    const body = z.object({ code: z.string().max(200), remember: z.boolean().default(false) }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Send the code as JSON" }, 400);
+    const result = gate.unlock(body.data.code);
+    if (!result.ok) {
+      if (result.reason === "off") return c.json({ error: "Editing is off: set MARQUEE_EDIT_CODE in .env" }, 403);
+      if (result.reason === "locked") return c.json({ error: `Too many wrong codes. Try again in ${result.retryAfter} s` }, 429);
+      return c.json({ error: "That code is wrong" }, 401);
+    }
+    setCookie(c, COOKIE, result.token, {
+      httpOnly: true,
+      sameSite: "Strict",
+      path: "/",
+      ...(body.data.remember ? { maxAge: 400 * 24 * 3600 } : {}),
+    });
+    return c.json({ unlocked: true });
+  });
+
+  app.post("/api/bookmarks/preview", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = z.object({ url: z.url({ protocol: /^https?$/ }) }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "That is not a web address" }, 400);
+    return c.json(await fetchPreview(body.data.url));
+  });
+
+  app.post("/api/bookmarks", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = bookmarkEdit.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    const result = await store.edit((text) => applyBookmarkEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
 
   if (clientRoot) {
     app.use("/*", serveStatic({ root: clientRoot }));

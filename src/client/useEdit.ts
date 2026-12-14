@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState } from "react";
+
+// Whether this browser may change the wall, and the calls that change it.
+// The server keeps the edit code; the browser only holds the cookie it got
+// for entering it.
+
+export type BookmarkOp =
+  | { op: "add"; group: string; link: { name: string; url: string; abbr?: string; icon?: string }; index?: number }
+  | { op: "remove"; url: string }
+  | { op: "rename"; url: string; name: string }
+  | { op: "move"; url: string; group: string; index: number };
+
+export type Preview = { name: string; icon: string };
+
+export type EditApi = {
+  enabled: boolean;
+  unlocked: boolean;
+  unlock: (code: string, remember: boolean) => Promise<string | null>;
+  send: (page: number, widget: number, op: BookmarkOp) => Promise<string | null>;
+  preview: (url: string) => Promise<Preview | null>;
+};
+
+// `changed` runs after every successful edit.
+export function useEdit(changed: () => void): EditApi {
+  const [status, setStatus] = useState({ enabled: false, unlocked: false });
+
+  useEffect(() => {
+    fetch("/api/edit")
+      .then((response) => response.json() as Promise<{ enabled: boolean; unlocked: boolean }>)
+      .then(setStatus)
+      .catch(() => undefined);
+  }, []);
+
+  const unlock = useCallback(async (code: string, remember: boolean) => {
+    const response = await post("/api/edit/unlock", { code, remember });
+    if (response.ok) {
+      setStatus({ enabled: true, unlocked: true });
+      return null;
+    }
+    return errorOf(response);
+  }, []);
+
+  const send = useCallback(async (page: number, widget: number, op: BookmarkOp) => {
+    const response = await post("/api/bookmarks", { page, widget, op });
+    if (response.ok) {
+      changed();
+      return null;
+    }
+    if (response.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
+    return errorOf(response);
+  }, [changed]);
+
+  const preview = useCallback(async (url: string) => {
+    const response = await post("/api/bookmarks/preview", { url });
+    return response.ok ? ((await response.json()) as Preview) : null;
+  }, []);
+
+  return { ...status, unlock, send, preview };
+}
+
+function post(url: string, body: unknown): Promise<Response> {
+  return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+}
+
+async function errorOf(response: Response): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  return body?.error ?? `The server answered ${response.status}`;
+}
