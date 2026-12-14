@@ -58,10 +58,11 @@ export function createApp({ store, gate, version, clientRoot }: AppOptions): Hon
         open = false;
         unsubscribe();
       });
-      // A comment line every 25 s keeps proxies from closing an idle stream.
+      // A ping every 25 s keeps proxies from closing an idle stream, and lets
+      // the screen notice a stream that died without closing.
       while (open) {
         await stream.sleep(25_000);
-        if (open) await stream.write(": ping\n\n");
+        if (open) await stream.writeSSE({ event: "ping", data: "" });
       }
     }),
   );
