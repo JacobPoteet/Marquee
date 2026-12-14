@@ -22,8 +22,8 @@ npm run lint    # oxlint
 | Path | Holds |
 |---|---|
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use |
-| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse and validate, `store.ts` hot reload |
-| `src/client/` | Vite root: `App.tsx`, one component per widget in `widgets/` |
+| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse and validate, `store.ts` hot reload, `backgrounds.ts` the photo folder |
+| `src/client/` | Vite root: `App.tsx`, `Backdrop.tsx`, one component per widget in `widgets/`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 
 ## Rules that hold across changes
@@ -36,11 +36,13 @@ npm run lint    # oxlint
 | Import local files with their `.ts` extension, and use erasable TypeScript only: no `enum`, `namespace` or parameter properties | Node runs `src/server` through its own type stripping, with no build step |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
 | Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
-| Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod |
+| Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
+| Follow the UI/UX plan: Instrument Serif for numbers and tile names, Instrument Sans for the rest, warm greys with olive for healthy or rising and clay for trouble or falling | The look was planned and approved before it was built; the wiki's spec links the plan |
+| Size text inside a tile with container query units (`cqh`, `cqw`), and everything else in rem | The root font scales with the screen, and a tile's contents scale with the tile |
 
 ## Verify a change
 
-`npm test`, `npm run check`, `npm run lint` (GitView's `verify` task runs all three), then `npm run dev` and open http://localhost:5173. Save a change to `config/dashboard.yaml` and watch the screen update without a refresh; break it (a `span: 20`) and check the error banner appears over the last good layout. For a server change, also run `npm start` and load http://localhost:3000.
+`npm test`, `npm run check`, `npm run lint` (GitView's `verify` task runs all three), then `npm run dev` and open http://localhost:5173. Save a change to `config/dashboard.yaml` and watch the screen update without a refresh; break it (a `size: huge`) and check the error banner appears over the last good layout. For a server change, also run `npm start` and load http://localhost:3000.
 
 ## Cutting a release
 

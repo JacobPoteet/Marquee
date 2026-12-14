@@ -23,22 +23,27 @@ Leave the terminal open while the dashboard runs. A Proxmox LXC install script a
 
 ## Configure it
 
-Edit `config/dashboard.yaml`. Each page holds widgets on a 12-column grid:
+Edit `config/dashboard.yaml`. Widgets sit in frosted tiles on a 6 by 4 grid that fills the screen, in front of a nature photo. Each tile is `small` (1×1), `wide` (2×1), `tall` (1×2) or `large` (2×2):
 
 ```yaml
 title: Office wall
+tiles: ivory          # or slate, for dark photos
+background:
+  folder: photos      # beside dashboard.yaml; one photo an hour, fading between them
 pages:
   - name: Home
     widgets:
       - type: clock
-        span: 4
+        size: large
       - type: bookmarks
-        span: 8
+        size: wide
         groups:
           - name: Developer
             links:
               - { name: GitHub, abbr: GH, url: "https://github.com" }
 ```
+
+With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
 
 Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file that names a variable `.env` lacks, and shows the error on screen while it keeps the last good layout up.
 
