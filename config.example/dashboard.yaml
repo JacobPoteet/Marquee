@@ -1,0 +1,33 @@
+# Marquee dashboard config. Copy this folder to config/ and edit
+# config/dashboard.yaml; Marquee reloads it on save and every open screen updates.
+#
+# Secrets go in .env and appear here as ${NAME}.
+# Widgets sit on a 12-column grid: `span` is the width in columns.
+
+title: Marquee
+
+background:
+  # image: https://images.example.com/mountains.jpg
+  blur: 0
+  dim: 0.4
+
+pages:
+  - name: Home
+    widgets:
+      - type: clock
+        span: 12
+        format: 12h
+
+      - type: bookmarks
+        title: Bookmarks
+        span: 12
+        groups:
+          - name: Developer
+            links:
+              - { name: GitHub, abbr: GH, url: "https://github.com" }
+          - name: Social
+            links:
+              - { name: Twitch, abbr: TW, url: "https://twitch.tv" }
+          - name: Finance
+            links:
+              - { name: Yahoo Finance, abbr: YF, url: "https://finance.yahoo.com" }

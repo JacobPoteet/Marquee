@@ -1,0 +1,43 @@
+import { existsSync, readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { serve } from "@hono/node-server";
+import { createApp } from "./app.ts";
+import { ConfigStore } from "./store.ts";
+
+// Entry point: `node src/server/main.ts`. Node strips the types itself.
+// `--dev` skips serving dist/client, since Vite serves the client in dev.
+
+const dev = process.argv.includes("--dev");
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+
+const port = Number(process.env.PORT ?? 3000);
+const host = process.env.HOST ?? "0.0.0.0";
+
+const configPath = resolve(process.env.MARQUEE_CONFIG ?? pickConfig());
+const { version } = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+
+const store = new ConfigStore(configPath, process.env);
+const state = await store.reload();
+store.watch();
+
+console.log(`Marquee ${version} reading ${relative(process.cwd(), configPath)}`);
+for (const error of state.errors) console.warn(`  config: ${error}`);
+
+const clientRoot = dev ? null : "dist/client";
+if (clientRoot && !existsSync(clientRoot)) {
+  console.warn("dist/client is missing. Run `npm run build` first, or `npm run dev`.");
+}
+
+const app = createApp({ store, version, clientRoot });
+serve({ fetch: app.fetch, port, hostname: host }, (info) => {
+  const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
+  console.log(`Listening on ${host}:${info.port} (${where})`);
+});
+
+// Your own config/dashboard.yaml when it exists, otherwise the tracked example.
+function pickConfig(): string {
+  if (existsSync("config/dashboard.yaml")) return "config/dashboard.yaml";
+  console.warn("No config/dashboard.yaml yet; showing config.example/dashboard.yaml.");
+  return "config.example/dashboard.yaml";
+}
