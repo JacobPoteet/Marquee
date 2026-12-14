@@ -23,7 +23,8 @@ npm run lint    # oxlint
 |---|---|
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use |
 | `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse and validate, `store.ts` hot reload |
-| `src/client/` | Vite root: `App.tsx`, one component per widget in `widgets/` |
+| `src/client/` | Vite root: `App.tsx`, one component per widget in `widgets/`. `@/` resolves here |
+| `src/client/components/ui/` | shadcn/ui components, copied in by `npx shadcn@latest add <name>`. Ours to edit |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 
 ## Rules that hold across changes
@@ -36,7 +37,9 @@ npm run lint    # oxlint
 | Import local files with their `.ts` extension, and use erasable TypeScript only: no `enum`, `namespace` or parameter properties | Node runs `src/server` through its own type stripping, with no build step |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
 | Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
-| Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod |
+| Build UI from shadcn/ui, Tailwind, Motion and NumberFlow before writing a component by hand | Jacob chose the libraries over hand-built visuals (#3). A changing number goes through NumberFlow |
+| After `shadcn add`, check the new files import `cn` from `@/lib/utils`, and that `package.json` gained no package named `cn` | The CLI misreads this repo's alias, rewrites the import to `"cn"` and installs an unrelated npm package by that name |
+| Ask before adding a runtime dependency | Server: hono, @hono/node-server, yaml, zod. Client: react, react-dom, motion, @number-flow/react, radix-ui, lucide-react, class-variance-authority, clsx, tailwind-merge. Tailwind and the Geist fonts are dev deps that Vite bundles |
 
 ## Verify a change
 

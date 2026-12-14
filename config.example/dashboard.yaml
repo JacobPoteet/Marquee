@@ -5,6 +5,7 @@
 # Widgets sit on a 12-column grid: `span` is the width in columns.
 
 title: Marquee
+theme: dark   # or light
 
 background:
   # image: https://images.example.com/mountains.jpg

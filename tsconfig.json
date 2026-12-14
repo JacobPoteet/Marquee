@@ -15,6 +15,8 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "jsx": "react-jsx",
+    // `@/` is the client root, the alias shadcn/ui components import through.
+    "paths": { "@/*": ["./src/client/*"] },
     "types": ["node", "vite/client"],
     "skipLibCheck": true
   },

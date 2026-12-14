@@ -46,6 +46,7 @@ const page = z.object({
 
 export const configSchema = z.object({
   title: z.string().default("Marquee"),
+  theme: z.enum(["dark", "light"]).default("dark"),
   background: z
     .object({
       image: z.string().optional(),
