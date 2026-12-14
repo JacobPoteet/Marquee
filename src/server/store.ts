@@ -1,7 +1,8 @@
 import { watch, type FSWatcher } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { ConfigState } from "../shared/schema.ts";
-import { loadConfig } from "./config.ts";
+import { loadConfig, parseConfig } from "./config.ts";
 
 type Listener = (state: ConfigState) => void;
 type Env = Record<string, string | undefined>;
@@ -38,6 +39,19 @@ export class ConfigStore {
       : { config: this.#state.config, errors: result.errors, loadedAt: new Date().toISOString() };
     for (const listener of this.#listeners) listener(this.#state);
     return this.#state;
+  }
+
+  // Rewrites dashboard.yaml through `change`, but only when the result is a
+  // valid config, then reloads so every screen updates straight away.
+  async edit(change: (text: string) => { ok: true; text: string } | { ok: false; error: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const current = await readFile(this.#path, "utf8");
+    const result = change(current);
+    if (!result.ok) return result;
+    const parsed = parseConfig(result.text, this.#env);
+    if (!parsed.ok) return { ok: false, error: `The change would break dashboard.yaml: ${parsed.errors[0] ?? "unknown error"}` };
+    await writeFile(this.#path, result.text, "utf8");
+    await this.reload();
+    return { ok: true };
   }
 
   subscribe(listener: Listener): () => void {

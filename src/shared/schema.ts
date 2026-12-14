@@ -26,6 +26,8 @@ const link = z.object({
   name: z.string(),
   url: z.url(),
   abbr: z.string().max(4).optional(),
+  // The site's icon, filled in when a bookmark is added from the wall.
+  icon: z.url().optional(),
 });
 
 const bookmarks = z.object({
