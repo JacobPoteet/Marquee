@@ -1,0 +1,54 @@
+import { watch, type FSWatcher } from "node:fs";
+import type { ConfigState } from "../shared/schema.ts";
+import { loadConfig } from "./config.ts";
+
+type Listener = (state: ConfigState) => void;
+type Env = Record<string, string | undefined>;
+
+// Holds the dashboard config and reloads it when the file changes on disk.
+// A broken edit keeps the last good config and reports the errors beside it,
+// so a typo shows a banner on the wall instead of a blank screen.
+export class ConfigStore {
+  #path: string;
+  #env: Env;
+  #state: ConfigState = { config: null, errors: ["Not loaded yet"], loadedAt: new Date(0).toISOString() };
+  #listeners = new Set<Listener>();
+  #watcher: FSWatcher | null = null;
+  #timer: NodeJS.Timeout | null = null;
+
+  constructor(path: string, env: Env) {
+    this.#path = path;
+    this.#env = env;
+  }
+
+  get state(): ConfigState {
+    return this.#state;
+  }
+
+  async reload(): Promise<ConfigState> {
+    const result = await loadConfig(this.#path, this.#env);
+    this.#state = result.ok
+      ? { config: result.config, errors: [], loadedAt: new Date().toISOString() }
+      : { config: this.#state.config, errors: result.errors, loadedAt: new Date().toISOString() };
+    for (const listener of this.#listeners) listener(this.#state);
+    return this.#state;
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.#listeners.add(listener);
+    return () => this.#listeners.delete(listener);
+  }
+
+  // Editors save in bursts (truncate, write, rename), so wait for the burst to end.
+  watch(): void {
+    this.#watcher = watch(this.#path, () => {
+      if (this.#timer) clearTimeout(this.#timer);
+      this.#timer = setTimeout(() => void this.reload(), 150);
+    });
+  }
+
+  close(): void {
+    this.#watcher?.close();
+    if (this.#timer) clearTimeout(this.#timer);
+  }
+}

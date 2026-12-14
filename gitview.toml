@@ -1,0 +1,23 @@
+# Tasks GitView shows for this repository (only `name` and `command` are read).
+# GitView already guesses `install` and every package.json script (dev, build,
+# start, serve, test, check, lint). These add what it cannot guess.
+
+# The three gates CI runs, in one go. PowerShell 5.1 has no &&.
+[[task]]
+name = "verify"
+command = "npm test; if ($?) { npm run check }; if ($?) { npm run lint }"
+
+# First run on a machine: config/ and .env from the tracked templates.
+[[task]]
+name = "init config"
+command = "powershell -ExecutionPolicy Bypass -File tools/init-config.ps1"
+
+# The dev dashboard in your browser. Start `dev` first.
+[[task]]
+name = "open dev"
+command = "Start-Process http://localhost:5173"
+
+# The production build in your browser. Start `start` first.
+[[task]]
+name = "open prod"
+command = "Start-Process http://localhost:3000"
