@@ -1,0 +1,14 @@
+node_modules/
+dist/
+
+# Your own dashboard and its secrets. config.example/ is the tracked template.
+config/
+.env
+
+# Local agent config: the wiki location never enters the repo
+.claude/*.local
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store
