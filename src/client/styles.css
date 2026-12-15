@@ -1820,13 +1820,17 @@ a {
    the hourly row, where only rain, snow and fog stir, slowly. --wx-phase
    (a negative delay set per icon) keeps a row of like icons out of step. */
 
+.wx-icon {
+  overflow: visible;
+}
+
 .wx-icon * {
   transform-box: fill-box;
   transform-origin: center;
 }
 
 .wx-motion-full .wx-rays {
-  animation: wx-turn 16s linear infinite;
+  animation: wx-turn 9s linear infinite;
   animation-delay: var(--wx-phase, 0s);
 }
 
@@ -1853,8 +1857,10 @@ a {
 }
 
 .wx-motion-full.wx-icon-cloudy .wx-cloud {
-  animation-name: wx-drift-far;
-  animation-duration: 11s;
+  animation:
+    wx-drift 11s ease-in-out infinite alternate,
+    wx-bob 4.5s ease-in-out infinite alternate;
+  animation-delay: var(--wx-phase, 0s);
 }
 
 .wx-motion-full .wx-mist {
@@ -1897,7 +1903,7 @@ a {
 
 /* The hourly row: the same falls and slides, slower and shorter. */
 .wx-motion-subtle .wx-drop {
-  animation: wx-fall-short 3.6s linear infinite;
+  animation: wx-fall-subtle 3.6s linear infinite;
   animation-delay: var(--wx-phase, 0s);
 }
 
@@ -1905,7 +1911,7 @@ a {
 .wx-motion-subtle .wx-drop:nth-of-type(4) { animation-delay: calc(var(--wx-phase, 0s) - 2.4s); }
 
 .wx-motion-subtle .wx-flake {
-  animation: wx-snow 7s linear infinite;
+  animation: wx-snow-subtle 7s linear infinite;
   animation-delay: var(--wx-phase, 0s);
 }
 
@@ -1927,8 +1933,8 @@ a {
 }
 
 @keyframes wx-sway {
-  from { transform: rotate(-6deg); }
-  to { transform: rotate(6deg); }
+  from { transform: rotate(-11deg); }
+  to { transform: rotate(11deg); }
 }
 
 @keyframes wx-twinkle {
@@ -1937,47 +1943,65 @@ a {
 }
 
 @keyframes wx-drift {
-  from { transform: translateX(-0.8px); }
-  to { transform: translateX(0.8px); }
+  from { transform: translateX(-2.2px); }
+  to { transform: translateX(2.2px); }
 }
 
-@keyframes wx-drift-far {
-  from { transform: translate(-1.2px, 0.2px); }
-  to { transform: translate(1.2px, -0.2px); }
+/* Cloudy's bob runs on the separate translate property, on its own clock,
+   so the cloud wanders on a slow loop rather than a line. */
+@keyframes wx-bob {
+  from { translate: 0 -0.6px; }
+  to { translate: 0 0.6px; }
 }
 
 @keyframes wx-slide {
+  from { transform: translateX(-2.5px); }
+  to { transform: translateX(2.5px); }
+}
+
+@keyframes wx-slide-near {
   from { transform: translateX(-1.4px); }
   to { transform: translateX(1.4px); }
 }
 
-@keyframes wx-slide-near {
-  from { transform: translateX(-0.7px); }
-  to { transform: translateX(0.7px); }
-}
-
 /* Drops leave the cloud's base and fade before the edge, along their slant. */
 @keyframes wx-fall {
-  0% { transform: translate(0.55px, -2px); opacity: 0; }
+  0% { transform: translate(0.8px, -3px); opacity: 0; }
   20% { opacity: 1; }
   75% { opacity: 1; }
-  100% { transform: translate(-0.55px, 2px); opacity: 0; }
+  100% { transform: translate(-0.8px, 3px); opacity: 0; }
 }
 
 @keyframes wx-fall-short {
-  0% { transform: translate(0.5px, -1.6px); opacity: 0; }
+  0% { transform: translate(0.75px, -2.4px); opacity: 0; }
   30% { opacity: 1; }
   70% { opacity: 1; }
-  100% { transform: translate(-0.5px, 1.6px); opacity: 0; }
+  100% { transform: translate(-0.75px, 2.4px); opacity: 0; }
+}
+
+@keyframes wx-fall-subtle {
+  0% { transform: translate(0.6px, -2px); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(-0.6px, 2px); opacity: 0; }
 }
 
 @keyframes wx-snow {
-  0% { transform: translate(0, -3px); opacity: 0; }
+  0% { transform: translate(0, -4.5px); opacity: 0; }
   20% { opacity: 1; }
-  25% { transform: translate(0.6px, -1.5px); }
+  25% { transform: translate(0.9px, -2.25px); }
   50% { transform: translate(0, 0); }
-  75% { transform: translate(-0.6px, 1px); opacity: 1; }
-  100% { transform: translate(0, 2px); opacity: 0; }
+  75% { transform: translate(-0.9px, 1.5px); opacity: 1; }
+  100% { transform: translate(0, 3px); opacity: 0; }
+}
+
+@keyframes wx-snow-subtle {
+  0% { transform: translate(0, -3.5px); opacity: 0; }
+  20% { opacity: 1; }
+  25% { transform: translate(0.7px, -1.75px); }
+  50% { transform: translate(0, 0); }
+  75% { transform: translate(-0.7px, 1.2px); opacity: 1; }
+  100% { transform: translate(0, 2.4px); opacity: 0; }
 }
 
 /* The bolt rests dim and flickers bright once every cycle. */
