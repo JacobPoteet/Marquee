@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { span, type TileSize } from "../widgets/placement.ts";
+import type { Level } from "../widgets/provider.ts";
+import { COLS, fit, grewIn, pack, ROWS, type Item, type Layout } from "./layout.ts";
+
+const item = (id: string, size: TileSize, busy: TileSize | null = null, level: Level = "quiet", shrink = true): Item => ({ id, size, busy, level, shrink });
+
+// A quiet wall like the canvas's: 22 of 24 cells in use. `pin` keeps the
+// three large tiles from shrinking.
+const wall = (levels: Record<string, Level> = {}, pin = false): Item[] => [
+  item("clock", "large", null, "quiet", !pin),
+  item("stocks", "large", null, "quiet", !pin),
+  item("weather", "large", null, "quiet", !pin),
+  item("homelab", "wide", "large", levels.homelab),
+  item("plex", "small", "large", levels.plex),
+  item("downloads", "small", "tall", levels.downloads),
+  item("pihole", "tall"),
+  item("library", "tall", "large", levels.library),
+  item("bookmarks", "wide"),
+];
+
+// Every tile inside the grid, no two overlapping.
+function valid(layout: Layout): boolean {
+  const grid = new Set<string>();
+  for (const place of Object.values(layout)) {
+    const { w, h } = span[place.size];
+    if (place.col + w > COLS || place.row + h > ROWS) return false;
+    for (let r = place.row; r < place.row + h; r++) {
+      for (let c = place.col; c < place.col + w; c++) {
+        if (grid.has(`${r},${c}`)) return false;
+        grid.add(`${r},${c}`);
+      }
+    }
+  }
+  return true;
+}
+
+
+describe("pack", () => {
+  it("places tiles in listed order at the first spot that fits, as CSS row dense does", () => {
+    const layout = pack(wall())!;
+    expect(layout.clock).toEqual({ size: "large", col: 0, row: 0 });
+    expect(layout.stocks).toEqual({ size: "large", col: 2, row: 0 });
+    expect(layout.weather).toEqual({ size: "large", col: 4, row: 0 });
+    expect(layout.homelab).toEqual({ size: "wide", col: 0, row: 2 });
+    expect(layout.pihole).toEqual({ size: "tall", col: 4, row: 2 });
+    expect(valid(layout)).toBe(true);
+  });
+
+  it("gives up on a wall that is too full, so the screen falls back to CSS flow", () => {
+    expect(pack(Array.from({ length: 7 }, (_, i) => item(`t${i}`, "large")))).toBeNull();
+  });
+});
+
+describe("fit", () => {
+  it("keeps the home layout while everything is quiet", () => {
+    expect(fit(wall())).toEqual(pack(wall()));
+  });
+
+  it("grows a busy tile and shrinks neighbours, the last listed first, without moving the top row", () => {
+    const home = pack(wall())!;
+    const layout = fit(wall({ plex: "active" }))!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.plex!.size).toBe("large");
+    // Bookmarks are listed last, so they give up room and Pi-hole keeps its size.
+    expect(layout.bookmarks!.size).toBe("small");
+    expect(layout.pihole!.size).toBe("tall");
+    expect(layout.library!.size).toBe("tall");
+    for (const id of ["clock", "stocks", "weather"]) expect(layout[id]).toEqual(home[id]);
+  });
+
+  it("returns to home once the wall is quiet again", () => {
+    const busy = fit(wall({ plex: "active" }))!;
+    expect(fit(wall(), busy)).toEqual(pack(wall()));
+  });
+
+  it("lets an alert keep its room when there is not space for every busy tile", () => {
+    // With the large tiles pinned, the alert takes the last two free cells.
+    // Busy tiles never shrink to make room, so the stream and imports wait.
+    const layout = fit(wall({ plex: "active", homelab: "alert", library: "active" }, true))!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.homelab!.size).toBe("large");
+    expect(layout.plex!.size).toBe("small");
+    expect(layout.library!.size).toBe("tall");
+
+    // Once the homelab is quiet it gives up room too, and both busy tiles grow.
+    const calmer = fit(wall({ plex: "active", library: "active" }, true))!;
+    expect(valid(calmer)).toBe(true);
+    expect([calmer.plex!.size, calmer.library!.size]).toEqual(["large", "large"]);
+    expect([calmer.homelab!.size, calmer.pihole!.size, calmer.bookmarks!.size]).toEqual(["small", "small", "small"]);
+  });
+
+  it("never shrinks a tile marked shrink: false", () => {
+    const items = wall({ plex: "active" }).map((i) => (i.id === "bookmarks" ? { ...i, shrink: false } : i));
+    const layout = fit(items)!;
+    expect(layout.bookmarks!.size).toBe("wide");
+    expect(layout.plex!.size).toBe("large");
+    expect(valid(layout)).toBe(true);
+  });
+
+  it("keeps a growing tile anchored and moves its neighbours as little as it can", () => {
+    const items = [item("a", "small", "large", "active"), item("b", "small"), item("c", "small")];
+    const layout = fit(items)!;
+    expect(layout.a).toEqual({ size: "large", col: 0, row: 0 });
+    // b and c sat at columns 1 and 2 of the top row; one step right each clears it.
+    expect(layout.b).toEqual({ size: "small", col: 2, row: 0 });
+    expect(layout.c).toEqual({ size: "small", col: 3, row: 0 });
+  });
+
+  it("keeps the layout it shows when the levels have not changed", () => {
+    const layout = fit(wall({ plex: "active", homelab: "alert" }))!;
+    expect(fit(wall({ plex: "active", homelab: "alert" }), layout)).toEqual(layout);
+  });
+
+  it("names the tiles that grew", () => {
+    const before = pack(wall())!;
+    const after = fit(wall({ plex: "active" }))!;
+    expect(grewIn(before, after)).toEqual(["plex"]);
+  });
+
+  it("finds a layout fast on a full wall with several busy tiles", () => {
+    const items: Item[] = [
+      ...wall({ plex: "active", homelab: "alert", downloads: "active", library: "active" }),
+      item("bookmarks", "small"),
+      item("search", "small"),
+    ];
+    const started = performance.now();
+    const layout = fit(items)!;
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(valid(layout)).toBe(true);
+    expect(layout.homelab!.size).toBe("large");
+  });
+});
