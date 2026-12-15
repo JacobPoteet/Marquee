@@ -8,7 +8,7 @@ import { openSocket } from "./socket.ts";
 
 type Protect = WidgetOf<"protect">;
 
-type RawCamera = { id?: unknown; name?: unknown; state?: unknown };
+type RawCamera = { id?: unknown; name?: unknown; state?: unknown; featureFlags?: { supportFullHdSnapshot?: unknown } };
 // A camera's latest snapshot, and the one before, which a screen that has
 // not caught up may still ask for.
 type Shot = { name: string; at: number; asset: Asset; prior?: { name: string; asset: Asset } };
@@ -80,7 +80,10 @@ export const protectProvider: Provider<Protect> = {
     const shots = (memory.get("shots") as Map<string, Shot> | undefined) ?? new Map<string, Shot>();
     memory.set("shots", shots);
 
-    const cameras = choose(Array.isArray(raw) ? (raw as RawCamera[]) : [], widget);
+    const list = Array.isArray(raw) ? (raw as RawCamera[]) : [];
+    const cameras = choose(list, widget);
+    // Protect refuses a full HD snapshot from a camera that cannot take one.
+    const hd = new Set(list.filter((c) => c.featureFlags?.supportFullHdSnapshot === true).map((c) => c.id));
     await Promise.all(
       cameras.map(async (camera) => {
         if (!camera.online) return;
@@ -89,7 +92,7 @@ export const protectProvider: Provider<Protect> = {
         const wait = event && live(event, now) ? FAST_MS : widget.every * 1000;
         // A second early, so a check that runs a touch fast still refreshes.
         if (shot && now - shot.at < wait - 1000) return;
-        const fresh = await snapshot(widget, camera.id, signal).catch(() => null);
+        const fresh = await snapshot(widget, camera.id, hd.has(camera.id), signal).catch(() => null);
         if (fresh) shots.set(camera.id, { name: `${camera.id}-${now}.jpg`, at: now, asset: fresh, ...(shot && { prior: { name: shot.name, asset: shot.asset } }) });
       }),
     );
@@ -150,8 +153,8 @@ function base(widget: Protect): string {
   return widget.url.endsWith("/") ? widget.url : `${widget.url}/`;
 }
 
-async function snapshot(widget: Protect, id: string, signal: AbortSignal): Promise<Asset | null> {
-  const answer = await call(widget, `v1/cameras/${id}/snapshot?highQuality=true`, signal);
+async function snapshot(widget: Protect, id: string, hd: boolean, signal: AbortSignal): Promise<Asset | null> {
+  const answer = await call(widget, `v1/cameras/${id}/snapshot${hd ? "?highQuality=true" : ""}`, signal);
   if (answer.status !== 200 || answer.body.length === 0) return null;
   const type = answer.type.startsWith("image/") ? answer.type : "image/jpeg";
   return { body: new Uint8Array(answer.body), type };

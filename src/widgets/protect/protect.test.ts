@@ -17,6 +17,7 @@ let base = "";
 let sockets: Duplex[] = [];
 let pongs: Buffer[] = [];
 const snapshots: string[] = [];
+const hdAsked: string[] = [];
 let cameras: unknown[] = [];
 
 const API = "/proxy/protect/integration/v1/";
@@ -27,8 +28,11 @@ beforeAll(async () => {
     if (request.headers["x-api-key"] !== "k3y") return response.writeHead(401).end(JSON.stringify({ error: "Unauthorized" }));
     if (url.pathname === `${API}cameras`) return response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(cameras));
     const shot = url.pathname.match(/cameras\/(\w+)\/snapshot$/);
-    if (shot && url.searchParams.get("highQuality") === "true") {
+    // Like Protect, refuse full HD from a camera without it.
+    if (shot && url.searchParams.get("highQuality") === "true" && shot[1] === "c4") return response.writeHead(400).end(JSON.stringify({ error: "Camera does not support full HD snapshot" }));
+    if (shot) {
       snapshots.push(shot[1]!);
+      if (url.searchParams.get("highQuality") === "true") hdAsked.push(shot[1]!);
       return response.writeHead(200, { "content-type": "image/jpeg" }).end(`jpeg of ${shot[1]} #${snapshots.length}`);
     }
     response.writeHead(404).end();
@@ -87,22 +91,24 @@ const waitFor = async (check: () => boolean) => {
 describe("protect provider", () => {
   it("lists cameras by name, takes a snapshot of each online one, and serves it to the tile", async () => {
     cameras = [
-      { id: "c2", name: "Driveway", state: "CONNECTED" },
+      { id: "c2", name: "Driveway", state: "CONNECTED", featureFlags: { supportFullHdSnapshot: true } },
       { id: "c1", name: "Backyard", state: "CONNECTED" },
       { id: "c3", name: "Garage", state: "DISCONNECTED" },
-      { id: "c4", name: "Nursery", state: "CONNECTED" },
+      { id: "c4", name: "Nursery", state: "CONNECTED", featureFlags: { supportFullHdSnapshot: false } },
       { id: "../x", name: "Odd", state: "CONNECTED" },
     ];
-    const { widget: w, client } = widget("hide: [nursery]");
+    const { widget: w, client } = widget("hide: [garage]");
     expect(JSON.stringify(client)).not.toContain("k3y");
     const memory = new Map<string, unknown>();
     const data = await run(w, memory);
     expect(data.cameras.map((c) => [c.name, c.online])).toEqual([
       ["Backyard", true],
       ["Driveway", true],
-      ["Garage", false],
+      ["Nursery", true],
     ]);
-    expect(data.cameras[2]!.snapshot).toBeNull();
+    // Full HD only from the camera that has it, so the one without still shows.
+    expect(data.cameras.every((c) => c.snapshot)).toBe(true);
+    expect(hdAsked).toEqual(["c2"]);
     expect(data.featured).toBe("c1");
     const asset = await protectProvider.asset!(w, data.cameras[0]!.snapshot!, new AbortController().signal, memory);
     expect(asset?.type).toBe("image/jpeg");
