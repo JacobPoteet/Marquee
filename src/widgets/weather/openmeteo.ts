@@ -10,7 +10,7 @@ type Forecast = {
   reason?: string;
 };
 
-// One forecast call: now, the next 12 hours and ten days, in the place's own
+// One forecast call: now, the next 24 hours and ten days, in the place's own
 // time zone. `base` lets tests point it at a fake.
 export async function forecast(place: Location, signal: AbortSignal, base = API): Promise<WeatherData> {
   const metric = place.units === "celsius";
@@ -42,7 +42,7 @@ export async function forecast(place: Location, signal: AbortSignal, base = API)
   // Hours from the current one onwards. Times are unix seconds.
   const nowSeconds = Date.now() / 1000;
   const first = Math.max(0, hourly.time.findIndex((t) => Number(t) + 3600 > nowSeconds));
-  const hours: Hour[] = hourly.time.slice(first, first + 12).map((t, i) => ({
+  const hours: Hour[] = hourly.time.slice(first, first + 24).map((t, i) => ({
     at: new Date(Number(t) * 1000).toISOString(),
     temp: round(hourly.temperature_2m[first + i]!),
     code: hourly.weather_code[first + i]!,

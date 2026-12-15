@@ -36,7 +36,7 @@ export function Weather({ widget, state }: ViewProps<"weather">) {
       </div>
       {showHours && (
         <ol className="wx-hours" aria-label="The next 12 hours">
-          {data.hours.map((hour, i) => {
+          {data.hours.slice(0, 12).map((hour, i) => {
             const sky = condition(hour.code);
             return (
               <li key={hour.at} title={`${sky.words}${hour.rain >= 20 ? `, ${hour.rain}% chance of rain` : ""}`}>
@@ -88,7 +88,8 @@ export function ClockWeather({ data }: { data: WeatherData }) {
   );
 }
 
-// The large clock's forecast across the tile: a column per hour or day with
+// The large clock's forecast across the tile: a column per three hours or a
+// day with
 // its name and sky on top, a chart that takes whatever height is left, and
 // any chance of rain worth saying at the foot. Hours draw the temperature as
 // a line with each hour's figure on it; days draw a bar from the low to the
@@ -96,7 +97,7 @@ export function ClockWeather({ data }: { data: WeatherData }) {
 export function ClockForecast({ data, kind }: { data: WeatherData; kind: "hourly" | "days" }) {
   const columns =
     kind === "hourly"
-      ? data.hours.map((hour, i) => ({ key: hour.at, label: i === 0 ? "Now" : hourLabel(hour.at), code: hour.code, day: hour.day, high: hour.temp, low: null as number | null, rain: hour.rain }))
+      ? data.hours.filter((_, i) => i % 3 === 0).map((hour, i) => ({ key: hour.at, label: i === 0 ? "Now" : hourLabel(hour.at), code: hour.code, day: hour.day, high: hour.temp, low: null as number | null, rain: hour.rain }))
       : data.days.map((day) => ({ key: day.date, label: dayLabel(day.date), code: day.code, day: true, high: day.high, low: day.low as number | null, rain: day.rain }));
   const count = columns.length;
   const values = columns.flatMap((c) => (c.low === null ? [c.high] : [c.high, c.low]));
@@ -111,7 +112,7 @@ export function ClockForecast({ data, kind }: { data: WeatherData; kind: "hourly
 
   return (
     <section key={kind} className={`clock-fc clock-fc-${kind}`}>
-      <h3 className="clock-fc-title">{kind === "hourly" ? `Next ${count} hours` : `Next ${count} days`}</h3>
+      <h3 className="clock-fc-title">{kind === "hourly" ? "Next 24 hours" : `Next ${count} days`}</h3>
       <ol className="clock-fc-head" style={style}>
         {columns.map((c, i) => {
           const sky = condition(c.code);
@@ -126,7 +127,8 @@ export function ClockForecast({ data, kind }: { data: WeatherData; kind: "hourly
       <div className="clock-fc-chart" aria-hidden="true">
         {kind === "hourly" && (
           <svg className="clock-fc-line" viewBox="0 0 1 1" preserveAspectRatio="none">
-            <polyline points={columns.map((c, i) => `${x(i)},${1 - at(c.high)}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+            <polygon className="clock-fc-area" points={`${x(0)},1 ${columns.map((c, i) => `${x(i)},${1 - at(c.high)}`).join(" ")} ${x(count - 1)},1`} />
+            <polyline points={columns.map((c, i) => `${x(i)},${1 - at(c.high)}`).join(" ")} fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           </svg>
         )}
         {columns.map((c, i) =>

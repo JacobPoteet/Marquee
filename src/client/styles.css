@@ -2211,14 +2211,14 @@ number-flow-react::part(number) {
 }
 
 .clock-fc-at {
-  font-size: min(1.1rem, 4cqh, 2.9cqw);
+  font-size: min(1rem, 3.6cqh, 2.7cqw);
   color: var(--tile-sub);
   white-space: nowrap;
 }
 
 .clock-fc-icon {
-  width: min(2.6rem, 9cqh, 6cqw);
-  height: min(2.6rem, 9cqh, 6cqw);
+  width: min(2.2rem, 8cqh, 5cqw);
+  height: min(2.2rem, 8cqh, 5cqw);
 }
 
 /* The chart takes the height the tile has left; on a phone, where the tile
@@ -2245,24 +2245,29 @@ number-flow-react::part(number) {
 }
 
 /* A dot on the line with the hour's figure above it. */
+.clock-fc-area {
+  fill: currentColor;
+  opacity: 0.1;
+}
+
 .clock-fc-point {
-  width: 0.55rem;
-  height: 0.55rem;
-  margin-bottom: -0.275rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-bottom: -0.2rem;
   border-radius: 50%;
   background: currentColor;
 }
 
 .clock-fc-point .clock-fc-high {
   position: absolute;
-  bottom: 0.7rem;
+  bottom: 0.6rem;
   left: 50%;
   translate: -50% 0;
 }
 
 /* A day's bar from its low to its high, figures at each end. */
 .clock-fc-bar {
-  width: min(0.6rem, 2cqw);
+  width: min(0.4rem, 1.4cqw);
   min-height: 0.3rem;
   border-radius: 999px;
   background: linear-gradient(to top, var(--tile-edge), currentColor);
@@ -2284,8 +2289,8 @@ number-flow-react::part(number) {
 }
 
 .clock-fc-high {
-  font-size: min(1.5rem, 5cqh, 3.6cqw);
-  font-weight: 600;
+  font-size: min(1.2rem, 4.2cqh, 3cqw);
+  font-weight: 500;
   line-height: 1;
   color: var(--tile-ink);
   font-variant-numeric: tabular-nums;
@@ -2293,7 +2298,7 @@ number-flow-react::part(number) {
 }
 
 .clock-fc-low {
-  font-size: min(1.2rem, 4.2cqh, 3cqw);
+  font-size: min(1.05rem, 3.6cqh, 2.7cqw);
   line-height: 1;
   color: var(--tile-sub);
   font-variant-numeric: tabular-nums;
@@ -2306,7 +2311,7 @@ number-flow-react::part(number) {
 
 .clock-fc-rain {
   text-align: center;
-  font-size: min(0.95rem, 3.4cqh, 2.7cqw);
+  font-size: min(0.85rem, 3cqh, 2.4cqw);
   color: var(--tile-sub);
 }
 
