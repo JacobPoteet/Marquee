@@ -16,6 +16,7 @@ let server: Server;
 let base = "";
 let sessions: unknown[] = [];
 const calls: string[] = [];
+const sizes: string[] = [];
 
 beforeAll(async () => {
   server = createServer((request, response) => {
@@ -34,6 +35,7 @@ beforeAll(async () => {
         { section_type: "artist", count: "90" },
       ]);
     if (cmd === "pms_image_proxy") {
+      sizes.push(`${url.searchParams.get("width")}x${url.searchParams.get("height")}`);
       return response.writeHead(200, { "content-type": "image/jpeg" }).end(Buffer.from(`poster:${url.searchParams.get("img")}`));
     }
     reply({}, "error", "Unknown command");
@@ -60,6 +62,7 @@ const episode = {
   thumb: "/library/metadata/11/thumb/1",
   grandparent_thumb: "/library/metadata/10/thumb/1",
 };
+const audiobook = { session_key: "9", media_type: "track", title: "Book One", original_title: "A. Writer", user: "jacob", state: "playing", progress_percent: 30, thumb: "/library/metadata/30/thumb/3" };
 const movie = { session_key: "8", media_type: "movie", title: "Summer Field", year: 2024, user: "jacob", transcode_decision: "direct play", state: "paused", progress_percent: 85, thumb: "/library/metadata/20/thumb/2" };
 
 function widget(extra = "", key = "good") {
@@ -84,6 +87,18 @@ describe("tautulli provider", () => {
       { id: "7", title: "The Long Valley", detail: "S2 E4", user: "Sam", mode: "Transcode", paused: false, progress: 0.4, poster: expect.any(String) },
       { id: "8", title: "Summer Field", detail: "2024", user: "jacob", mode: "Direct play", paused: true, progress: 0.85, poster: expect.any(String) },
     ]);
+  });
+
+  it("marks a track's cover square and asks for a box both shapes fit", async () => {
+    sessions = [audiobook, movie];
+    const { widget: w } = widget();
+    const memory = new Map<string, unknown>();
+    const data = (await tautulliProvider.fetch(w, signal(), memory)) as TautulliData;
+    expect(data.streams[0]).toMatchObject({ title: "Book One", detail: "A. Writer", square: true });
+    expect(data.streams[1]!.square).toBeUndefined();
+    sizes.length = 0;
+    await tautulliProvider.asset!(w, data.streams[0]!.poster!, signal(), memory);
+    expect(sizes).toEqual(["360x360"]);
   });
 
   it("reads the library list once per 15 minutes", async () => {

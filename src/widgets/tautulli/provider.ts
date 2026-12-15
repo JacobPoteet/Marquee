@@ -58,6 +58,7 @@ export const tautulliProvider: Provider<Tautulli> = {
         paused: session.state === "paused",
         progress: Math.min(1, Math.max(0, Number(session.progress_percent ?? 0) / 100)),
         poster,
+        ...(session.media_type === "track" && { square: true as const }),
       };
     });
     // Only posters of what is playing, or played recently, may be fetched.
@@ -80,7 +81,9 @@ export const tautulliProvider: Provider<Tautulli> = {
     if (hit) return hit;
 
     const img = Buffer.from(name, "base64url").toString();
-    const url = endpoint(widget, "pms_image_proxy", { img, width: "240", height: "360", fallback: "poster" });
+    // Tautulli fits the image inside this box and keeps its shape, so a movie
+    // poster arrives at 240 by 360 and a square cover at 360 by 360.
+    const url = endpoint(widget, "pms_image_proxy", { img, width: "360", height: "360", fallback: "poster" });
     const response = await fetch(url, { signal });
     const type = response.headers.get("content-type") ?? "";
     if (!response.ok || !type.startsWith("image/")) return null;

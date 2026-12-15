@@ -40,7 +40,7 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
         {shown.map((stream) => (
           <li key={stream.id}>
             <a className={`plex-stream${stream.paused ? " is-paused" : ""}`} href={href} target="_blank" rel="noreferrer">
-              {posters && <Poster src={stream.poster ? asset(stream.poster) : undefined} />}
+              {posters && <Poster src={stream.poster ? asset(stream.poster) : undefined} square={stream.square} />}
               <span className="plex-stream-text">
                 <span className="plex-stream-title">{stream.title}</span>
                 <span className="plex-stream-sub">
@@ -66,10 +66,11 @@ function ready({ movies, shows }: { movies: number; shows: number }): string {
   return parts.length ? `${parts.join(" and ")} ready` : "The library is empty";
 }
 
-function Poster({ src }: { src: string | undefined }) {
+function Poster({ src, square }: { src: string | undefined; square?: boolean }) {
   const [failed, setFailed] = useState(false);
-  if (!src || failed) return <span className="plex-poster" aria-hidden="true" />;
-  return <img className="plex-poster" src={src} alt="" onError={() => setFailed(true)} />;
+  const className = square ? "plex-poster plex-poster-square" : "plex-poster";
+  if (!src || failed) return <span className={className} aria-hidden="true" />;
+  return <img className={className} src={src} alt="" onError={() => setFailed(true)} />;
 }
 
 
