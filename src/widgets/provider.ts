@@ -7,6 +7,9 @@ import type { Widget, WidgetType, WidgetOf } from "./schemas.ts";
 // and lasts until its config changes, for anything a provider must remember
 // between fetches, such as a history of checks.
 export type Provider<W extends Widget = Widget> = {
+  // False when this widget needs no data, such as a clock without weather.
+  // Such a widget gets no timer and no state, and its tile shows no loading.
+  enabled?: (widget: W) => boolean;
   every: (widget: W) => number;
   fetch: (widget: W, signal: AbortSignal, memory: Map<string, unknown>) => Promise<unknown>;
   // Config keys the browser must never see, such as `key`, `password` or a

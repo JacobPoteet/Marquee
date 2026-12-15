@@ -39,7 +39,8 @@ export class WidgetRuntime {
     const wanted = new Map<string, Widget>();
     config?.pages.forEach((page, p) => {
       page.widgets.forEach((widget, w) => {
-        if (this.#providers[widget.type]) wanted.set(widgetId(p, w), widget);
+        const provider = this.#providers[widget.type] as Provider | undefined;
+        if (provider && (provider.enabled?.(widget) ?? true)) wanted.set(widgetId(p, w), widget);
       });
     });
 

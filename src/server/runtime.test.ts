@@ -58,6 +58,14 @@ describe("WidgetRuntime", () => {
     expect(Object.keys(runtime.states)).not.toContain("0.1");
   });
 
+  it("gives no timer or state to a widget its provider has switched off", async () => {
+    const fetch = vi.fn(async () => ({}));
+    start({ clock: { enabled: (widget: { timezone?: string }) => widget.timezone !== undefined, every: () => 5000, fetch } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(Object.keys(runtime.states)).toEqual(["0.2"]);
+  });
+
   it("fetches again each interval but pushes only real changes", async () => {
     let value = 1;
     start({ clock: { every: () => 1000, fetch: async () => ({ value }) } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");

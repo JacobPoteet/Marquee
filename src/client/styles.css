@@ -414,6 +414,12 @@ a {
   .tile { container-type: inline-size; min-height: 11rem; }
   .clock { gap: 1.5rem; }
   .clock-time { font-size: 38cqw; }
+  /* Weather: every other hour on a full-width tile, none on a half one. */
+  .wx-wide .wx-hours, .wx-large .wx-hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wx-wide .wx-hours > li:nth-child(even), .wx-large .wx-hours > li:nth-child(even) { display: none; }
+  .wx-tall .wx-hours, .wx-tall .wx-now-more, .wx-tall .wx-day-rain { display: none; }
+  .wx-tall .wx-days > li { grid-template-columns: 2.25rem 1.25rem 1fr; gap: 0.4rem; font-size: 0.9rem; }
+  .wx-day-range { white-space: nowrap; text-align: right; }
 }
 
 /* Editing bookmarks */
@@ -1503,4 +1509,194 @@ a {
   .pve-track > span {
     transition: none;
   }
+}
+
+/* Weather on the clock */
+
+.clock-top {
+  display: flex;
+  flex-direction: column;
+  gap: min(1.4rem, 4cqh);
+}
+
+.clock-wx {
+  display: flex;
+  align-items: center;
+  gap: min(1.1rem, 3cqw);
+}
+
+.clock-wx-icon {
+  width: min(3rem, 9cqh);
+  height: min(3rem, 9cqh);
+  flex: none;
+}
+
+.clock-wx-temp {
+  font-family: var(--font-serif);
+  font-size: min(4.5rem, 14cqh, 14cqw);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-wx-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-size: min(1.2rem, 4cqh, 4.5cqw);
+  color: var(--tile-sub);
+}
+
+.clock-wx-sky {
+  color: var(--tile-ink);
+  font-weight: 600;
+}
+
+/* Weather */
+
+.wx {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wx-now {
+  display: flex;
+  align-items: center;
+  gap: min(1.1rem, 3cqw);
+}
+
+.wx-now-icon {
+  width: min(3.5rem, 18cqh, 14cqw);
+  height: min(3.5rem, 18cqh, 14cqw);
+  flex: none;
+}
+
+.wx-now-temp {
+  font-family: var(--font-serif);
+  font-size: min(5.5rem, 36cqh, 24cqw);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-now-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  font-size: 1.05rem;
+  color: var(--tile-sub);
+}
+
+.wx-now-sky {
+  color: var(--tile-ink);
+  font-weight: 600;
+}
+
+.wx-now-more {
+  font-size: 0.95rem;
+}
+
+.wx-hours {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wx-hours > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.wx-hour-at {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+.wx-hour-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.wx-hour-temp {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A one-column tile has room for every other hour only. */
+.wx-tall .wx-hours {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.wx-tall .wx-hours > li:nth-child(even) {
+  display: none;
+}
+
+.wx-days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wx-days > li {
+  display: grid;
+  grid-template-columns: 3.5rem 1.5rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1rem;
+}
+
+.wx-day-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.wx-day-rain {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+}
+
+.wx-day-range {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-day-low {
+  font-weight: 400;
+  color: var(--tile-sub);
+}
+
+/* One column: the icon and the figure on a row, the words under them. */
+.wx-small .wx-now,
+.wx-tall .wx-now {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+.wx-small .wx-now-temp,
+.wx-tall .wx-now-temp {
+  font-size: min(5.5rem, 34cqw, 30cqh);
+}
+
+.wx-small .wx-now-icon,
+.wx-tall .wx-now-icon {
+  width: min(3rem, 16cqw);
+  height: min(3rem, 16cqw);
+}
+
+.wx-small .wx-now-words,
+.wx-tall .wx-now-words {
+  flex-basis: 100%;
 }

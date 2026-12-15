@@ -48,29 +48,31 @@ function Tile({ widget, index, state, edit }: TileProps) {
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
   const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit };
-  const failed = state?.status === "error";
-  const waiting = state?.status === "loading";
+  // A view that owns its state draws through loading and failure itself.
+  const status = view.ownsState ? undefined : state?.status;
+  const failed = status === "error";
+  const waiting = status === "loading";
 
   return (
     <section
-      className={`tile size-${widget.size} tile-${widget.type}${failed ? " tile-error" : ""}${state?.status === "stale" ? " tile-stale" : ""}`}
+      className={`tile size-${widget.size} tile-${widget.type}${failed ? " tile-error" : ""}${status === "stale" ? " tile-stale" : ""}`}
       aria-label={title ?? widget.type}
       aria-busy={waiting || undefined}
     >
-      {(title && !view.ownsTitle) || state?.status === "stale" ? (
+      {(title && !view.ownsTitle) || status === "stale" ? (
         <div className="tile-head">
           {title && !view.ownsTitle && <h2 className="tile-title">{title}</h2>}
-          {state?.status === "stale" ? (
-            <Age since={state.updatedAt} reason={state.error} />
+          {status === "stale" ? (
+            <Age since={state?.updatedAt} reason={state?.error} />
           ) : (
-            Aside && state?.status === "ok" && <Aside {...props} />
+            Aside && status === "ok" && <Aside {...props} />
           )}
         </div>
       ) : null}
       {failed ? (
         <div className="tile-problem">
           <span className="tile-problem-head">Can't connect</span>
-          <span className="tile-problem-reason">{state.error}</span>
+          <span className="tile-problem-reason">{state?.error}</span>
         </div>
       ) : waiting ? (
         <span className="tile-waiting">Loading</span>
