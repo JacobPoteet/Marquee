@@ -25,7 +25,7 @@ npm run schema  # rewrite dashboard.schema.json from the zod schema
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use. `json-schema.ts` turns it into `dashboard.schema.json` for editors |
 | `src/widgets/<type>/` | One folder per widget type: `schema.ts`, `View.tsx`, and `provider.ts` when it fetches data. `schemas.ts`, `providers.ts` and `views.ts` list them; a test fails when a folder or a view is missing |
 | `src/widgets/provider.ts` | The provider contract (`fetch`, `secret` paths, `asset` for files behind a credential, `enabled` for a widget that fetches only when configured to, `next` for a schedule that follows the data, `activity` for a level that grows the tile) and the `WidgetState` a tile receives (loading, ok, stale, error, and its level) |
-| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
+| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, avicons.ts a bookmark sites own icon, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
 | `src/client/` | Vite root: `App.tsx` with the shared tile frame, `layout.ts` the fitter that grows busy tiles, `useLayout.ts` its pacing and ring, `Backdrop.tsx`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 
