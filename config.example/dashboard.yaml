@@ -74,3 +74,13 @@ pages:
       #   radarr: { url: "http://radarr.lan:7878", key: "${RADARR_KEY}" }
       #   sonarr: { url: "http://sonarr.lan:8989", key: "${SONARR_KEY}" }
       #   prowlarr: { url: "http://prowlarr.lan:9696", key: "${PROWLARR_KEY}" }
+
+      # Download and upload speed from one or more qBittorrent Web UIs, with
+      # each active download and its progress. Quiet, the tile says Idle and
+      # how much is seeding. Leave out username and password if the Web UI
+      # lets this server in without a login. Uncomment once QB_PASSWORD is in .env.
+      # - type: qbittorrent
+      #   size: tall
+      #   every: 5
+      #   clients:
+      #     - { name: qBittorrent, url: "http://qbittorrent.lan:8080", username: admin, password: "${QB_PASSWORD}" }
