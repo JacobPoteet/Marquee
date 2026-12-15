@@ -112,23 +112,19 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
           ))}
         </ul>
       )}
-      {widget.size === "large" && (
+      {widget.size === "large" && data.recent.length > 0 && (
         <ul className="cam-recent" aria-label="Recently seen">
-          {data.recent.length === 0 ? (
-            <li className="cam-recent-empty">No rings or detections lately</li>
-          ) : (
-            data.recent.map((seen) => (
-              <li key={`${seen.camera}${seen.start}`}>
-                <span className="cam-recent-what">
-                  {seen.kind === "ring" ? "Doorbell rang" : NOUN[seen.kind]}
-                </span>
-                <span className="cam-recent-where">
-                  {names.get(seen.camera) ?? "A camera"}
-                </span>
-                <span className="cam-recent-when">{ago(seen.start, now)}</span>
-              </li>
-            ))
-          )}
+          {data.recent.map((seen) => (
+            <li key={`${seen.camera}${seen.start}`}>
+              <span className="cam-recent-what">
+                {seen.kind === "ring" ? "Doorbell rang" : NOUN[seen.kind]}
+              </span>
+              <span className="cam-recent-where">
+                {names.get(seen.camera) ?? "A camera"}
+              </span>
+              <span className="cam-recent-when">{ago(seen.start, now)}</span>
+            </li>
+          ))}
         </ul>
       )}
     </div>

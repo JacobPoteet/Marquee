@@ -1259,10 +1259,6 @@ number-flow-react::part(number) {
   font-variant-numeric: tabular-nums;
 }
 
-.cam-recent-empty {
-  color: var(--tile-sub);
-}
-
 .cam-empty {
   margin: auto;
   color: var(--tile-sub);
