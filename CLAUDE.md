@@ -14,9 +14,10 @@ npm test        # vitest, src/**/*.test.ts
 npm run check   # tsc --noEmit
 npm run lint    # oxlint
 npm run schema  # rewrite dashboard.schema.json from the zod schema
+npm run site    # the project page and its demo wall on :5174
 ```
 
-`tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. Browser preview: `.claude/launch.json`, server `marquee`. GitView tasks: `gitview.toml`.
+`tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. Browser preview: `.claude/launch.json`, server `marquee`, or `site` for the project page. GitView tasks: `gitview.toml`.
 
 ## Layout
 
@@ -28,6 +29,7 @@ npm run schema  # rewrite dashboard.schema.json from the zod schema
 | `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `favicons.ts` a bookmark site's own icon, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
 | `src/client/` | Vite root: `App.tsx` with the shared tile frame, `layout.ts` the fitter that grows busy tiles, `useLayout.ts` its pacing and ring, `Backdrop.tsx`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
+| `site/` | The GitHub Pages project page, and a demo wall that runs the real client, runtime and director in the browser on sample data. `site/README.md` explains it; `pages.yml` publishes it on every push to `main` |
 
 ## Rules that hold across changes
 
@@ -41,10 +43,10 @@ npm run schema  # rewrite dashboard.schema.json from the zod schema
 | Every change made from the browser needs `gate.allows` on the `marquee_edit` cookie | The wall has no login; the edit code is the only lock |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
 | A provider returns only the fields its tile shows, and lists its credential keys in `secret`. `${NAME}` values are stripped from the client config whatever their key | `ConfigStore.state` goes to every browser; only `ConfigStore.config` holds secrets |
-| Import `providers.ts` only from the server and `views.ts` only from the client | The browser bundle must never pull in server code |
+| Import `providers.ts` only from the server and `views.ts` only from the client. The demo in `site/` is the one exception, built apart from the app | The browser bundle must never pull in server code |
 | A widget that needs a secret ships commented out in `config.example/dashboard.yaml`, with a test that uncomments it through `exampleWithWidget` | Marquee falls back to the example when `config/dashboard.yaml` is missing, and an unset `${NAME}` would break it |
 | Run `npm run schema` after changing any field, and commit `dashboard.schema.json`. A test fails while it is stale, and validates the example against it | Editors read it for autocomplete; a stale copy would flag valid config |
-| Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
+| Update `config.example/dashboard.yaml` when you add a widget type, and give it sample data in `site/demo/data.ts` | It doubles as the documentation for the YAML and a test parses it; the project page's demo shows every type it has data for |
 | Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, motion (springs) and @number-flow/react (rolling numbers), and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
 | Follow the UI/UX plan: Instrument Serif for numbers and tile names, Instrument Sans for the rest, warm greys with olive for healthy or rising and clay for trouble or falling | The look was planned and approved before it was built; the wiki's spec links the plan |
 | The fitter keeps tiles near their home layout and never packs from scratch. Levels are computed on the server, the layout on each screen | A tile that jumps across the wall loses you; every screen must agree on what is busy |
