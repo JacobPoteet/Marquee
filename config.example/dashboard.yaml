@@ -32,6 +32,12 @@ pages:
       - type: clock
         size: large
         format: 12h
+        # Now and today's high and low under the date, from Open-Meteo, which
+        # needs no key. Find the latitude and longitude on any map.
+        # weather:
+        #   latitude: 40.71
+        #   longitude: -74.01
+        #   units: fahrenheit
 
       - type: bookmarks
         size: wide
@@ -115,3 +121,12 @@ pages:
       #   url: "https://proxmox.lan:8006"
       #   token_id: "marquee@pve!wall"
       #   token_secret: "${PROXMOX_TOKEN_SECRET}"
+
+      # Weather from Open-Meteo, which needs no key: now, the next 12 hours,
+      # and on a tall or large tile the next five days. Commented out only so
+      # the example makes no calls until you give it your own place.
+      # - type: weather
+      #   size: wide
+      #   latitude: 40.71
+      #   longitude: -74.01
+      #   units: fahrenheit

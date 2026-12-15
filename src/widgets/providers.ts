@@ -5,6 +5,7 @@ import { piholeProvider } from "./pihole/provider.ts";
 import { proxmoxProvider } from "./proxmox/provider.ts";
 import { qbittorrentProvider } from "./qbittorrent/provider.ts";
 import { tautulliProvider } from "./tautulli/provider.ts";
+import { clockProvider, weatherProvider } from "./weather/provider.ts";
 
 // Server side: the providers for widget types that fetch data. Kept apart
 // from views.ts so the browser bundle never pulls in server code.
@@ -15,4 +16,6 @@ export const providers: Providers = {
   tautulli: tautulliProvider,
   pihole: piholeProvider,
   proxmox: proxmoxProvider,
+  weather: weatherProvider,
+  clock: clockProvider,
 };

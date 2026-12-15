@@ -10,6 +10,7 @@ import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
+import { Weather } from "./weather/View.tsx";
 
 // What every widget view receives. `state` is present only for widgets with a
 // provider; the tile frame already handles its loading and error states, so
@@ -32,11 +33,15 @@ export type View<T extends WidgetType> = {
   // A short status the frame shows beside the tile's name once there is data,
   // such as "All 11 up".
   aside?: ComponentType<ViewProps<T>>;
+  // A view that draws whatever its state, such as the clock, whose time must
+  // show while its weather loads or fails. The frame adds no loading, stale
+  // or error state to it.
+  ownsState?: boolean;
 };
 
 // Client side: the view for every widget type.
 export const views: { [T in WidgetType]: View<T> } = {
-  clock: { component: Clock },
+  clock: { component: Clock, ownsState: true },
   bookmarks: { component: Bookmarks, ownsTitle: true, title: "Bookmarks" },
   homelab: { component: Homelab, aside: HomelabSummary, title: "Homelab" },
   arr: { component: Arr, title: "Library" },
@@ -44,4 +49,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   tautulli: { component: Tautulli, aside: TautulliSummary, title: "Plex" },
   pihole: { component: Pihole, title: "Pi-hole" },
   proxmox: { component: Proxmox, aside: ProxmoxSummary, title: "Proxmox" },
+  weather: { component: Weather },
 };

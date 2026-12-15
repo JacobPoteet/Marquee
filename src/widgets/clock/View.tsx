@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import type { WidgetOf } from "../schemas.ts";
+import type { ViewProps } from "../views.ts";
+import type { WeatherData } from "../weather/location.ts";
+import { ClockWeather } from "../weather/View.tsx";
 
-export function Clock({ widget }: { widget: WidgetOf<"clock"> }) {
+export function Clock({ widget, state }: ViewProps<"clock">) {
   const now = useNow(widget.seconds ? 1000 : 10_000);
   const zone = widget.timezone ? { timeZone: widget.timezone } : {};
   const parts = new Intl.DateTimeFormat([], {
@@ -18,14 +20,18 @@ export function Clock({ widget }: { widget: WidgetOf<"clock"> }) {
     .join("")
     .trim();
   const period = parts.find((part) => part.type === "dayPeriod")?.value.toLowerCase();
+  const weather = state?.data as WeatherData | undefined;
   const date = now.toLocaleDateString([], { ...zone, weekday: "long", month: "long", day: "numeric" });
   return (
     <div className="clock">
-      <time className="clock-time" dateTime={now.toISOString()}>
-        <span>{time}</span>
-        {period && <span className="clock-period">{period}</span>}
-      </time>
-      <span className="clock-date">{date}</span>
+      <div className="clock-top">
+        <time className="clock-time" dateTime={now.toISOString()}>
+          <span>{time}</span>
+          {period && <span className="clock-period">{period}</span>}
+        </time>
+        <span className="clock-date">{date}</span>
+      </div>
+      {weather && <ClockWeather data={weather} />}
     </div>
   );
 }

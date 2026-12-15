@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -44,6 +44,10 @@ pages:
 ```
 
 With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
+
+### Weather
+
+Weather comes from Open-Meteo, which needs no key or account: give it a `latitude` and `longitude`, which any map shows you, and `units: fahrenheit` or `celsius`. Put a `weather:` block with those fields on a clock to show now and today's high and low under the date, or add a `weather` tile for the next 12 hours too, and on a `tall` or `large` tile the next five days. The clock keeps its time on screen while the forecast loads or if Open-Meteo is down.
 
 ### Homelab status
 
