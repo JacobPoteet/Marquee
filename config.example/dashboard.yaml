@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../dashboard.schema.json
 # Marquee dashboard config. Copy this folder to config/ and edit
 # config/dashboard.yaml; Marquee reloads it on save and every open screen updates.
 #
