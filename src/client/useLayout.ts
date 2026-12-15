@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
 import { area, busySize, type TileSize } from "../widgets/placement.ts";
-import { fit, grewIn, pack, sameLayout, type Item, type Layout } from "./layout.ts";
+import { cellsAsked, COLS, fit, grewIn, homeLayout, ROWS, sameLayout, type Item, type Layout } from "./layout.ts";
 
 // At most one rearrangement this often; the rest wait in line. An alert
 // jumps the line.
@@ -16,16 +16,25 @@ const PHONE = "(max-aspect-ratio: 1/1), (max-width: 700px)";
 
 export type Placement = { size: TileSize; col?: number; row?: number; ring: boolean };
 
-export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number): Placement[] {
+// `overfull` is set when the page asks for more cells than the grid has even
+// with every quiet tile at its smallest; the tiles then flow as CSS packs them.
+export type WallLayout = { places: Placement[]; overfull: { asked: number; cells: number } | null };
+
+export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number): WallLayout {
   const phone = useMedia(PHONE);
-  const items = useMemo(
-    () =>
-      widgets.map((widget, i): Item => {
-        const id = widgetId(page, i);
-        return { id, size: widget.size, busy: busySize(widget), level: states[id]?.level ?? "quiet", shrink: widget.shrink };
-      }),
-    [widgets, states, page],
-  );
+  // Data arrives every few seconds, but the layout changes only with a level,
+  // so the fitter runs only when one does.
+  const levels = widgets.map((_, i) => states[widgetId(page, i)]?.level ?? "quiet").join(",");
+  const items = useMemo(() => {
+    const each = levels.split(",") as Item["level"][];
+    return widgets.map((widget, i): Item => ({
+      id: widgetId(page, i),
+      size: widget.size,
+      busy: busySize(widget),
+      level: each[i] ?? "quiet",
+      shrink: widget.shrink,
+    }));
+  }, [widgets, page, levels]);
   // The wall's shape without levels: when it changes, the config did, and
   // the new layout applies at once.
   const shape = items.map((i) => `${i.id}:${i.size}:${i.busy}:${i.shrink}`).join(" ");
@@ -88,13 +97,14 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
   }, [rings]);
 
   if (phone) {
-    return items.map((item) => ({ size: item.busy && item.level !== "quiet" ? item.busy : item.size, ring: false }));
+    return { places: items.map((item) => ({ size: item.busy && item.level !== "quiet" ? item.busy : item.size, ring: false })), overfull: null };
   }
-  const layout = applied?.shape === shape ? applied.layout : pack(items);
-  return items.map((item) => {
+  const layout = applied?.shape === shape ? applied.layout : homeLayout(items);
+  const places = items.map((item) => {
     const place = layout?.[item.id];
     return place ? { size: place.size, col: place.col, row: place.row, ring: rings.has(item.id) } : { size: item.size, ring: false };
   });
+  return { places, overfull: layout || items.length === 0 ? null : { asked: cellsAsked(items), cells: COLS * ROWS } };
 }
 
 function useMedia(query: string): boolean {

@@ -15,7 +15,7 @@ export function App() {
   const config = state?.config ?? null;
 
   const pageWidgets = config?.pages[0]?.widgets;
-  const places = useLayout(pageWidgets ?? NONE, widgets, 0);
+  const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0);
   const [floating, setFloating] = useState<string | null>(null);
 
   // Typing anywhere on the wall opens search: the search tile takes the key,
@@ -62,6 +62,11 @@ export function App() {
         </div>
       )}
       {state && state.errors.length > 0 && <ConfigErrors errors={state.errors} />}
+      {overfull && state?.errors.length === 0 && (
+        <p className="notice notice-error" role="status">
+          The tiles on this page need more than the {overfull.cells} cells the grid has, even shrunk to small. Remove some in dashboard.yaml.
+        </p>
+      )}
       {!connected && state && (
         <p className="notice notice-offline" role="status">
           <span className="dot" />
