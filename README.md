@@ -114,6 +114,8 @@ The `proxmox` tile shows CPU, memory and the fullest storage as bars, with how m
 
 Set `MARQUEE_EDIT_CODE` in `.env` and restart. The bookmarks tile then shows **+ Add**, and `B` anywhere opens it: paste a link and Marquee fills in the site's name and icon. Click the tile's name, or right-click a bookmark, to rename, drag or remove bookmarks. Each browser asks for the code once, and every change is written into `dashboard.yaml` with your comments kept. Changing the code signs every browser out. Without a code the wall is read-only.
 
+Pick a code of 8 characters or more; Marquee warns at startup about a shorter one. Each device gets 5 tries, then waits a minute, and twice as long after each further 5 misses, up to an hour. A device that guesses wrong locks only itself out. Behind a reverse proxy every device shares the proxy's address, so they share one lock.
+
 Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file that names a variable `.env` lacks, and shows the error on screen while it keeps the last good layout up.
 
 | Setting | Default | Meaning |

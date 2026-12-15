@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -119,7 +120,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), versi
   app.post("/api/edit/unlock", async (c) => {
     const body = z.object({ code: z.string().max(200), remember: z.boolean().default(false) }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Send the code as JSON" }, 400);
-    const result = gate.unlock(body.data.code);
+    const result = gate.unlock(body.data.code, clientAddress(c));
     if (!result.ok) {
       if (result.reason === "off") return c.json({ error: "Editing is off: set MARQUEE_EDIT_CODE in .env" }, 403);
       if (result.reason === "locked") return c.json({ error: `Too many wrong codes. Try again in ${result.retryAfter} s` }, 429);
@@ -168,5 +169,17 @@ export function buildId(clientRoot: string | null): string | null {
     return createHash("sha256").update(readFileSync(join(clientRoot, "index.html"))).digest("hex").slice(0, 12);
   } catch {
     return null;
+  }
+}
+
+// The address the request came from, for counting wrong edit codes per
+// device. Forwarded headers are not trusted: anyone can set them, and a
+// guesser would change them to dodge the lock. Behind a reverse proxy every
+// device shares the proxy's address, so the lock is shared again there.
+function clientAddress(c: Context): string {
+  try {
+    return getConnInfo(c).remote.address ?? "unknown";
+  } catch {
+    return "unknown";
   }
 }

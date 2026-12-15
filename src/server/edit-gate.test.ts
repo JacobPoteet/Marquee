@@ -35,6 +35,53 @@ describe("EditGate", () => {
     now = 61_000;
     expect(gate.unlock("pine").ok).toBe(true);
   });
+
+  it("locks only the device that guessed, so the owner can still unlock", () => {
+    const gate = new EditGate("long enough code", () => 0);
+    for (let i = 0; i < 5; i++) gate.unlock("guess", "10.0.0.66");
+    expect(gate.unlock("long enough code", "10.0.0.66")).toMatchObject({ ok: false, reason: "locked" });
+    expect(gate.unlock("long enough code", "10.0.0.5").ok).toBe(true);
+  });
+
+  it("doubles the lock each time a device runs out of tries, up to an hour", () => {
+    let now = 0;
+    const gate = new EditGate("long enough code", () => now);
+    const lockOut = () => {
+      let last: ReturnType<EditGate["unlock"]> = { ok: false, reason: "wrong" };
+      for (let i = 0; i < 5; i++) last = gate.unlock("guess", "a");
+      return last.ok ? 0 : last.retryAfter;
+    };
+    const waits: Array<number | undefined> = [];
+    for (let round = 0; round < 8; round++) {
+      const wait = lockOut();
+      waits.push(wait);
+      now += (wait ?? 0) * 1000;
+    }
+    expect(waits).toEqual([60, 120, 240, 480, 960, 1920, 3600, 3600]);
+  });
+
+  it("forgets a device that stopped guessing, and one that got the code right", () => {
+    let now = 0;
+    const gate = new EditGate("long enough code", () => now);
+    for (let i = 0; i < 5; i++) gate.unlock("guess", "a");
+    now += 60_000;
+    for (let i = 0; i < 5; i++) gate.unlock("guess", "a");
+    // Two hours of quiet after the lock ends: the next lock is back to a minute.
+    now += 120_000 + 2 * 3_600_000 + 1;
+    let last = gate.unlock("guess", "a");
+    for (let i = 0; i < 4; i++) last = gate.unlock("guess", "a");
+    expect(last).toMatchObject({ reason: "locked", retryAfter: 60 });
+
+    now += 60_000;
+    expect(gate.unlock("long enough code", "a").ok).toBe(true);
+    for (let i = 0; i < 4; i++) expect(gate.unlock("guess", "a")).toEqual({ ok: false, reason: "wrong" });
+  });
+
+  it("calls a code shorter than 8 characters weak", () => {
+    expect(new EditGate("pine").weak).toBe(true);
+    expect(new EditGate("  pine-cone  ").weak).toBe(false);
+    expect(new EditGate(undefined).weak).toBe(false);
+  });
 });
 
 describe("extractPreview", () => {
