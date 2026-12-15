@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ConfigState } from "../shared/schema.ts";
+import type { ConfigState, WidgetState, WidgetStates } from "../shared/schema.ts";
 
 // The server pings every 25 s. A stream silent for longer than this has died
 // without closing (a restarted server behind a proxy does that), so reconnect.
@@ -9,8 +9,9 @@ const SILENCE_MS = 60_000;
 // connect, and a new one on every save of dashboard.yaml. EventSource
 // reconnects by itself when the server closes the stream; the watchdog covers
 // a stream that stops without closing.
-export function useConfigState(): { state: ConfigState | null; connected: boolean; refresh: () => void } {
+export function useConfigState(): { state: ConfigState | null; widgets: WidgetStates; connected: boolean; refresh: () => void } {
   const [state, setState] = useState<ConfigState | null>(null);
+  const [widgets, setWidgets] = useState<WidgetStates>({});
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
@@ -22,6 +23,15 @@ export function useConfigState(): { state: ConfigState | null; connected: boolea
         lastSeen = Date.now();
         setState(JSON.parse((event as MessageEvent<string>).data) as ConfigState);
         setConnected(true);
+      });
+      events.addEventListener("widgets", (event) => {
+        lastSeen = Date.now();
+        setWidgets(JSON.parse((event as MessageEvent<string>).data) as WidgetStates);
+      });
+      events.addEventListener("widget", (event) => {
+        lastSeen = Date.now();
+        const { id, state: next } = JSON.parse((event as MessageEvent<string>).data) as { id: string; state: WidgetState };
+        setWidgets((current) => ({ ...current, [id]: next }));
       });
       events.addEventListener("ping", () => {
         lastSeen = Date.now();
@@ -53,5 +63,5 @@ export function useConfigState(): { state: ConfigState | null; connected: boolea
       .catch(() => undefined);
   }, []);
 
-  return { state, connected, refresh };
+  return { state, widgets, connected, refresh };
 }

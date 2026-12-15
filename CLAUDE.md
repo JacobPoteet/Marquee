@@ -22,8 +22,10 @@ npm run lint    # oxlint
 | Path | Holds |
 |---|---|
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use |
-| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse and validate, `store.ts` hot reload, `backgrounds.ts` the photo folder, `bookmarks.ts` edits to dashboard.yaml, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
-| `src/client/` | Vite root: `App.tsx`, `Backdrop.tsx`, one component per widget in `widgets/`, `styles.css` with the theme tokens |
+| `src/widgets/<type>/` | One folder per widget type: `schema.ts`, `View.tsx`, and `provider.ts` when it fetches data. `schemas.ts`, `providers.ts` and `views.ts` list them; a test fails when a folder or a view is missing |
+| `src/widgets/provider.ts` | The provider contract and the `WidgetState` a tile receives (loading, ok, stale, error) |
+| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
+| `src/client/` | Vite root: `App.tsx` with the shared tile frame, `Backdrop.tsx`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 
 ## Rules that hold across changes
@@ -37,6 +39,8 @@ npm run lint    # oxlint
 | Edits from the wall go through `ConfigStore.edit`, which validates the new text before it writes, and change only the YAML nodes they touch | The file is Jacob's: his comments and order must survive, and a bad write would blank the wall |
 | Every change made from the browser needs `gate.allows` on the `marquee_edit` cookie | The wall has no login; the edit code is the only lock |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
+| A provider returns only the fields its tile shows, and lists its credential keys in `secret`. `${NAME}` values are stripped from the client config whatever their key | `ConfigStore.state` goes to every browser; only `ConfigStore.config` holds secrets |
+| Import `providers.ts` only from the server and `views.ts` only from the client | The browser bundle must never pull in server code |
 | Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
 | Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
 | Follow the UI/UX plan: Instrument Serif for numbers and tile names, Instrument Sans for the rest, warm greys with olive for healthy or rising and clay for trouble or falling | The look was planned and approved before it was built; the wiki's spec links the plan |
