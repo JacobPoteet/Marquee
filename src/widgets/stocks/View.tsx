@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
+import { useCrawl } from "../useCrawl.ts";
 import type { Quote, StocksData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { age, useNow } from "../news/View.tsx";
@@ -103,10 +105,15 @@ function Crawl({ quotes }: { quotes: Row[] }) {
       )}
     </a>
   ));
-  // About 8 seconds a symbol keeps the pace readable at any count.
+  return <CrawlTrack items={items} />;
+}
+
+// The quotes twice over, sliding left at the wall's crawl speed.
+function CrawlTrack({ items }: { items: ReactNode[] }) {
+  const crawl = useCrawl<HTMLDivElement>();
   return (
     <div className="stk-crawl" aria-label="Quotes">
-      <div className="stk-crawl-track" style={{ animationDuration: `${Math.max(40, quotes.length * 8)}s` }}>
+      <div ref={crawl.ref} className="stk-crawl-track" style={crawl.style}>
         <span className="stk-crawl-run">{items}</span>
         <span className="stk-crawl-run" aria-hidden="true">
           {items}

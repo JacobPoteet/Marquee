@@ -2,7 +2,8 @@
 // dates and a summary. Feeds are untrusted text; nothing here runs or
 // renders markup, and links are kept only when they are http or https.
 
-export type Entry = { title: string; link: string | null; published: number | null; summary: string; source: string | null; id: string | null };
+// `categories` are the item's RSS <category> texts or Atom category terms.
+export type Entry = { title: string; link: string | null; published: number | null; summary: string; source: string | null; id: string | null; categories: string[] };
 export type Feed = { title: string | null; entries: Entry[] };
 
 export function parseFeed(xml: string): Feed {
@@ -23,9 +24,21 @@ export function parseFeed(xml: string): Feed {
       summary: firstSentence(plain(text(block, "description") ?? text(block, "summary") ?? text(block, "content") ?? "")),
       source: text(block, "source") || null,
       id: text(block, "guid") ?? text(block, "id"),
+      categories: categories(block),
     };
   });
   return { title, entries: entries.filter((e) => e.title) };
+}
+
+// Every <category>: RSS keeps the name as its text, Atom in a term attribute.
+function categories(xml: string): string[] {
+  return [...xml.matchAll(/<category\b([^>]*?)(?:\/>|>([\s\S]*?)<\/category>)/gi)]
+    .map((m) => {
+      const term = /\bterm\s*=\s*("([^"]*)"|'([^']*)')/i.exec(m[1] ?? "");
+      const value = term ? (term[2] ?? term[3] ?? "") : (m[2] ?? "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+      return decode(value).trim();
+    })
+    .filter(Boolean);
 }
 
 // The text of the first <tag>, with CDATA unwrapped and entities decoded.

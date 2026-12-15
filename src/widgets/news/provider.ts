@@ -31,7 +31,10 @@ export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now
       return;
     }
     const name = config.name ?? result.value.title ?? new URL(config.url).hostname;
-    for (const entry of result.value.entries) found.push({ entry, feed: name, top: config.top });
+    for (const entry of result.value.entries) {
+      if (config.only && !matches(entry, config.only)) continue;
+      found.push({ entry, feed: name, top: config.top });
+    }
   });
   if (failed.length === widget.feeds.length) throw new Error(failed[0]!.error);
 
@@ -70,6 +73,25 @@ export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now
     failed,
     topCandidates: newest.flatMap((s, i) => (s.top ? [i] : [])),
   };
+}
+
+// Whether a story's address contains one of `only`, or one of its categories
+// is one, ignoring case.
+export function matches(entry: Entry, only: readonly string[]): boolean {
+  const path = entry.link ? safePath(entry.link) : "";
+  const kinds = entry.categories.map((c) => c.toLowerCase());
+  return only.some((want) => {
+    const term = want.trim().toLowerCase();
+    return (path !== "" && path.includes(term)) || kinds.includes(term);
+  });
+}
+
+function safePath(link: string): string {
+  try {
+    return new URL(link).pathname.toLowerCase();
+  } catch {
+    return "";
+  }
 }
 
 async function read(feed: FeedConfig, signal: AbortSignal) {

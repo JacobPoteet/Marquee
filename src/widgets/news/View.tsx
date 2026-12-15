@@ -3,6 +3,7 @@ import type { ViewProps } from "../views.ts";
 import { featured, type Featured } from "./featured.ts";
 import type { NewsData, Story } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { useCrawl } from "../useCrawl.ts";
 
 // The top story with its first sentence while it is new, then headlines with
 // their source and age. Or one scrolling line of headlines.
@@ -62,24 +63,29 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
       <span className="news-meta">{meta(story, now)}</span>
     </a>
   ));
-  // Long headlines: about 18 seconds each, near 45 px a second, keeps them readable from across a room.
+  // A top or breaking story takes the whole line while it lasts, held still,
+  // so only one thing on the line ever moves. The headlines crawl again
+  // once it ages out.
   return (
     <div className="news-crawl-wrap">
-      {lead && (
+      {lead ? (
         <a className="news-pinned" href={lead.story.link ?? undefined} target="_blank" rel="noreferrer">
           <span className="news-top-label">{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
-          <ScrollText className="news-pinned-title">{lead.story.title}</ScrollText>
+          <ScrollText className="news-crawl-title news-pinned-title">{lead.story.title}</ScrollText>
+          <span className="news-meta">{meta(lead.story, now)}</span>
         </a>
+      ) : (
+        <Track items={items} />
       )}
-      <Track items={items} />
     </div>
   );
 }
 
 function Track({ items }: { items: ReactNode[] }) {
+  const crawl = useCrawl<HTMLDivElement>();
   return (
     <div className="news-crawl" aria-label="Headlines">
-      <div className="news-crawl-track" style={{ animationDuration: `${Math.max(60, items.length * 18)}s` }}>
+      <div ref={crawl.ref} className="news-crawl-track" style={crawl.style}>
         <span className="news-crawl-run">{items}</span>
         <span className="news-crawl-run" aria-hidden="true">
           {items}

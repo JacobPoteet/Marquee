@@ -4,12 +4,16 @@ import { placement } from "../placement.ts";
 // A feed is an RSS or Atom URL, or one with a name to show instead of the
 // feed's own title.
 const feed = z.union([
-  z.url().transform((url) => ({ url, name: undefined as string | undefined, top: true })),
+  z.url().transform((url) => ({ url, name: undefined as string | undefined, top: true, only: undefined as string[] | undefined })),
   z.object({
     url: z.url(),
     name: z.string().optional(),
     // Whether this feed's newest story may take the top-story slot.
     top: z.boolean().default(true),
+    // Keep only this feed's stories that match one of these: a part of the
+    // story's address, such as /news/local/, or one of its categories, such
+    // as Local. For a local station's feed that mixes in national stories.
+    only: z.array(z.string().min(1)).min(1).optional(),
   }),
 ]);
 

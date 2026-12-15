@@ -26,6 +26,14 @@ const feeds: Record<string, string> = {
   "/verge": `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title type="text">The Verge</title>
     <entry><title type="html"><![CDATA[Apple &amp; Google settle]]></title><link rel="replies" href="https://www.theverge.com/x#comments"/><link rel="alternate" type="text/html" href="https://www.theverge.com/apple-google"/><published>${ago(5).toISOString()}</published><summary>Both companies agreed on Monday. More follows.</summary></entry>
     <entry><title>Fed holds rates steady</title><link href="https://www.yahoo.com/news/fed?utm=verge"/><updated>${ago(60).toISOString()}</updated></entry></feed>`,
+  // A local station that mixes in national stories, as WPXI and TribLive do.
+  "/local": rss(
+    "Local 11",
+    item("Snow moves into the Pittsburgh area", "https://www.wpxi.com/news/local/snow-pittsburgh/AB", ago(4)) +
+      item("Raccoon loose at a Florida daycare", "https://www.wpxi.com/news/trending/florida-raccoon/CD", ago(6)) +
+      item("Kinkead launches bid for district attorney", "https://triblive.com/politics/kinkead/", ago(8), "<category><![CDATA[Politics]]></category><category><![CDATA[Local]]></category>") +
+      item("Brunson wins AP athlete of the year", "https://triblive.com/sports/brunson/", ago(9), "<category>Sports</category><category>US-World</category>"),
+  ),
   "/html": "<!DOCTYPE html><html><body>Not found</body></html>",
 };
 
@@ -117,6 +125,13 @@ describe("news provider", () => {
     const data = await gather(widget(`[{ url: "${base}/verge", top: false }, "${base}/npr"]`, ", max_age: 1"), signal(), NOW);
     expect(data.stories.map((s) => s.title)).toEqual(["Apple & Google settle", "Putin tells the G20 he is open to peace in Ukraine talks", "Fed holds rates steady"]);
     expect(data.topCandidates).toEqual([1]);
+  });
+
+  it("keeps only a feed's stories whose address or category matches `only`", async () => {
+    const data = await gather(widget(`[{ url: "${base}/local", only: [/news/local/, local] }]`), signal(), NOW);
+    expect(data.stories.map((s) => s.title)).toEqual(["Snow moves into the Pittsburgh area", "Kinkead launches bid for district attorney"]);
+    const parsed = parseFeed(feeds["/local"]!);
+    expect(parsed.entries[2]!.categories).toEqual(["Politics", "Local"]);
   });
 
   it("needs at least one feed, and each must be a URL", () => {

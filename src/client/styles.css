@@ -474,10 +474,6 @@ number-flow-react::part(number) {
   height: 100%;
 }
 
-.tile-band .news-pinned {
-  flex: 0 1 30%;
-}
-
 .tile-band .news-crawl-title {
   font-family: var(--font-sans);
   font-size: 1.2rem;
@@ -3146,7 +3142,7 @@ number-flow-react::part(number) {
 }
 
 .news-pinned {
-  flex: 0 1 45%;
+  flex: 1;
   min-width: 0;
   display: flex;
   align-items: baseline;
@@ -3155,9 +3151,13 @@ number-flow-react::part(number) {
   text-decoration: none;
 }
 
+.news-pinned .news-meta {
+  flex: none;
+}
+
+/* The same face and size as the headlines it stands in for. */
 .news-pinned-title {
-  font-family: var(--font-serif);
-  font-size: min(1.6rem, 40cqh);
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

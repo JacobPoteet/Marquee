@@ -143,7 +143,7 @@ describe("example", () => {
 
 describe("stories", () => {
   const signal = new AbortController().signal;
-  const entry = (title: string, published: number) => ({ title, link: `https://example.com/${title}`, published, summary: "", source: null, id: title });
+  const entry = (title: string, published: number) => ({ title, link: `https://example.com/${title}`, published, summary: "", source: null, id: title, categories: [] });
 
   it("shows a fresh story for a few minutes, then waits 45 minutes before the next", async () => {
     const t0 = Date.UTC(2026, 11, 15, 15);
