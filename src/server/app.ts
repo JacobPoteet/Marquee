@@ -11,6 +11,7 @@ import { listPhotos, readPhoto } from "./backgrounds.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import type { EditGate } from "./edit-gate.ts";
 import type { WidgetRuntime } from "./runtime.ts";
+import { FaviconCache } from "./favicons.ts";
 import { IconCache } from "./icons.ts";
 import { fetchPreview } from "./preview.ts";
 import type { ConfigStore } from "./store.ts";
@@ -20,12 +21,13 @@ export type AppOptions = {
   gate: EditGate;
   runtime: WidgetRuntime;
   icons?: IconCache;
+  favicons?: FaviconCache;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
 
@@ -74,6 +76,25 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), versi
     return c.body(icon.body, 200, {
       "content-type": icon.type,
       "cache-control": "public, max-age=604800",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
+  // A bookmark's own favicon, fetched from its site. Only a URL that is a
+  // bookmark on the wall is fetched, so the route cannot be used to make the
+  // server visit anywhere else.
+  app.get("/api/favicon", async (c) => {
+    const url = c.req.query("url") ?? "";
+    const known = store.config?.pages.some((page) =>
+      page.widgets.some((widget) => widget.type === "bookmarks" && widget.groups.some((group) => group.links.some((link) => link.url === url))),
+    );
+    if (!known) return c.notFound();
+    const icon = await favicons.get(url);
+    if (!icon) return c.notFound();
+    return c.body(icon.body, 200, {
+      "content-type": icon.type,
+      "cache-control": "public, max-age=86400",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
       "x-content-type-options": "nosniff",
     });

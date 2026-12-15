@@ -40,6 +40,14 @@ describe("routes", () => {
   });
 });
 
+describe("favicons", () => {
+  it("fetches only a URL that is a bookmark on the wall", async () => {
+    const { app } = await setup();
+    const elsewhere = await app.request(`/api/favicon?url=${encodeURIComponent("http://192.168.1.1/")}`);
+    expect(elsewhere.status).toBe(404);
+  });
+});
+
 describe("build id", () => {
   it("names the built client, changes with it, and is null in dev", async () => {
     const dir = mkdtempSync(join(tmpdir(), "marquee-build-"));

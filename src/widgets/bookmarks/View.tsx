@@ -283,13 +283,15 @@ function EditableBookmark({ link, renaming, onRename, onRenamed, onRemove, onDra
   );
 }
 
-// The site's icon when it has one that loads, otherwise its initials.
+// The site's own icon, through Marquee's server (or the `icon` set on the
+// link), and its initials only when the site has none that loads.
 function Mark({ link }: { link: Link }) {
   const [broken, setBroken] = useState(false);
   const letters = (link.abbr ?? link.name.slice(0, 3)).toUpperCase();
+  const src = link.icon ?? `/api/favicon?url=${encodeURIComponent(link.url)}`;
   return (
-    <span className={`bookmark-mark${link.icon && !broken ? " bookmark-mark-icon" : ""}`} aria-hidden="true">
-      {link.icon && !broken ? <img src={link.icon} alt="" onError={() => setBroken(true)} /> : letters}
+    <span className={`bookmark-mark${broken ? "" : " bookmark-mark-icon"}`} aria-hidden="true">
+      {broken ? letters : <img src={src} alt="" onError={() => setBroken(true)} />}
     </span>
   );
 }
