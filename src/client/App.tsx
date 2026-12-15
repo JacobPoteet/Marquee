@@ -119,7 +119,7 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
         gridRow: place?.row === undefined ? undefined : `${place.row + 1} / span ${span[widget.size].h}`,
         viewTransitionName: `tile-${index}`,
       }}
-      aria-label={title ?? widget.type}
+      aria-label={title ?? widget.type.charAt(0).toUpperCase() + widget.type.slice(1)}
       aria-busy={waiting || undefined}
     >
       {(title && !view.ownsTitle) || status === "stale" ? (

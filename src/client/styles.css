@@ -21,13 +21,15 @@
   --color-olive: #4f6634;
   /* Olive for small status dots, which read as grey in the darker olive. */
   --color-olive-light: #649230;
-  --color-clay: #a84a2e;
+  /* Deep enough to hold 4.5:1 as small text on ivory glass over a dark photo. */
+  --color-clay: #9a4329;
   --color-clay-light: #d97757;
 }
 
 /* Ivory glass by default; `tiles: slate` in the config switches the set. */
 :root {
-  --tile-bg: rgb(250 249 245 / 0.8);
+  /* Opaque enough that grey and clay small text keep 4.5:1 over a dark photo. */
+  --tile-bg: rgb(250 249 245 / 0.88);
   --tile-edge: rgb(31 30 29 / 0.12);
   --tile-ink: var(--color-slate);
   --tile-sub: var(--color-grey-600);
@@ -42,7 +44,7 @@
 }
 
 :root[data-tiles="slate"] {
-  --tile-bg: rgb(20 20 19 / 0.58);
+  --tile-bg: rgb(20 20 19 / 0.66);
   --tile-edge: rgb(250 249 245 / 0.14);
   --tile-ink: var(--color-ivory);
   --tile-sub: #c2c0b6;
@@ -73,9 +75,31 @@ a {
   text-decoration: none;
 }
 
+/* Focus is ink, not clay: clay means trouble, and clay-light on ivory glass
+   fell short of 3:1. */
 :focus-visible {
-  outline: 3px solid var(--color-clay-light);
-  outline-offset: 3px;
+  outline: 2px solid var(--tile-ink);
+  outline-offset: 2px;
+}
+
+/* Rows and chips sit flush in tiles that clip their overflow, so their ring
+   is drawn inside them where nothing cuts it off. */
+.bookmark:focus-visible,
+.lab-chip:focus-visible,
+.lab-alert:focus-visible,
+.stk-row:focus-visible,
+.stk-story:focus-visible,
+.mv-row:focus-visible,
+.news-row:focus-visible,
+.news-top:focus-visible,
+.news-pinned:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Sheets and banners are ivory whatever the tile set. */
+.sheet :focus-visible,
+.notice :focus-visible {
+  outline-color: var(--color-slate);
 }
 
 /* Background */
@@ -722,6 +746,14 @@ number-flow-react::part(number) {
 
 .tile-title-button:hover {
   color: var(--tile-sub);
+}
+
+/* `all: unset` above also unsets the focus ring, so these put it back. */
+.tile-title-button:focus-visible,
+.bookmark-name-button:focus-visible,
+.bookmark-remove:focus-visible {
+  outline: 2px solid var(--tile-ink);
+  outline-offset: 2px;
 }
 
 .tile-actions {
