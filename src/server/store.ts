@@ -19,6 +19,9 @@ export class ConfigStore {
   #listeners = new Set<Listener>();
   #watcher: FSWatcher | null = null;
   #timer: NodeJS.Timeout | null = null;
+  // Edits run one after another, so two screens saving at once each see the
+  // other's change instead of overwriting it.
+  #edits: Promise<unknown> = Promise.resolve();
 
   constructor(path: string, env: Env) {
     this.#path = path;
@@ -54,7 +57,13 @@ export class ConfigStore {
 
   // Rewrites dashboard.yaml through `change`, but only when the result is a
   // valid config, then reloads so every screen updates straight away.
-  async edit(change: (text: string) => { ok: true; text: string } | { ok: false; error: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  edit(change: (text: string) => { ok: true; text: string } | { ok: false; error: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+    const run = this.#edits.then(() => this.#edit(change));
+    this.#edits = run.catch(() => undefined);
+    return run;
+  }
+
+  async #edit(change: (text: string) => { ok: true; text: string } | { ok: false; error: string }): Promise<{ ok: true } | { ok: false; error: string }> {
     const current = await readFile(this.#path, "utf8");
     const result = change(current);
     if (!result.ok) return result;
