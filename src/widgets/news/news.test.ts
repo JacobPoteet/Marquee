@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseConfig } from "../../server/config.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { decode, firstSentence, parseFeed } from "./feed.ts";
-import { gather } from "./provider.ts";
+import { gather, mentions } from "./provider.ts";
 
 const NOW = Date.UTC(2026, 11, 15, 1, 0);
 const ago = (minutes: number) => new Date(NOW - minutes * 60_000);
@@ -33,6 +33,14 @@ const feeds: Record<string, string> = {
       item("Raccoon loose at a Florida daycare", "https://www.wpxi.com/news/trending/florida-raccoon/CD", ago(6)) +
       item("Kinkead launches bid for district attorney", "https://triblive.com/politics/kinkead/", ago(8), "<category><![CDATA[Politics]]></category><category><![CDATA[Local]]></category>") +
       item("Brunson wins AP athlete of the year", "https://triblive.com/sports/brunson/", ago(9), "<category>Sports</category><category>US-World</category>"),
+  ),
+  // A news search for a small town, as Google News gives it: headlines end
+  // with the publisher, stories are days apart, and obituaries mix in.
+  "/town": rss(
+    "Millbrook - Google News",
+    item("Water main break closes Millbrook Area High School - Local 11", "https://news.example/a", ago(60 * 50), "<source>Local 11</source>") +
+      item("Jane Doe Obituary (2026) - Millbrook, PA - Legacy", "https://news.example/b", ago(60 * 30), "<source>Legacy</source>") +
+      item("Goose on the loose in Millbrook sent home - The Tribune", "https://news.example/c", ago(60 * 100), "<source>The Tribune</source>"),
   ),
   "/html": "<!DOCTYPE html><html><body>Not found</body></html>",
 };
@@ -132,6 +140,21 @@ describe("news provider", () => {
     expect(data.stories.map((s) => s.title)).toEqual(["Snow moves into the Pittsburgh area", "Kinkead launches bid for district attorney"]);
     const parsed = parseFeed(feeds["/local"]!);
     expect(parsed.entries[2]!.categories).toEqual(["Politics", "Local"]);
+  });
+
+  it("skips a feed's headlines by word, keeps its stories for its own max_age, drops the publisher from Google's headlines, and puts preferred places first", async () => {
+    const data = await gather(widget(`[{ url: "${base}/local" }, { url: "${base}/town", skip: [obituary], max_age: 72 }]`, ", prefer: [Millbrook]"), signal(), NOW);
+    expect(data.stories.map((s) => s.title)).toEqual([
+      "Water main break closes Millbrook Area High School",
+      "Snow moves into the Pittsburgh area",
+      "Raccoon loose at a Florida daycare",
+      "Kinkead launches bid for district attorney",
+      "Brunson wins AP athlete of the year",
+    ]);
+    expect(data.stories[0]!.source).toBe("Local 11");
+    // A part of a word is not a mention: Mill is not Millbrook.
+    expect(mentions("Millbrook Area", ["Mill"])).toBe(false);
+    expect(mentions("In Millbrook, a goose", ["millbrook"])).toBe(true);
   });
 
   it("needs at least one feed, and each must be a URL", () => {

@@ -909,6 +909,18 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "skip": {
+                                "minItems": 1,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "max_age": {
+                                "type": "number",
+                                "minimum": 1
                               }
                             },
                             "required": [
@@ -927,6 +939,14 @@
                         "crawl",
                         "ticker"
                       ]
+                    },
+                    "prefer": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "max_age": {
                       "default": 24,

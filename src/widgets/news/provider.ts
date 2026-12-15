@@ -23,7 +23,7 @@ export const newsProvider: Provider<News> = {
 export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now()): Promise<NewsData> {
   const results = await Promise.allSettled(widget.feeds.map((feed) => read(feed, signal)));
   const failed: NewsData["failed"] = [];
-  const found: Array<{ entry: Entry; feed: string; top: boolean }> = [];
+  const found: Array<{ entry: Entry; feed: string; top: boolean; maxAge: number }> = [];
   results.forEach((result, i) => {
     const config = widget.feeds[i]!;
     if (result.status === "rejected") {
@@ -33,16 +33,16 @@ export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now
     const name = config.name ?? result.value.title ?? new URL(config.url).hostname;
     for (const entry of result.value.entries) {
       if (config.only && !matches(entry, config.only)) continue;
-      found.push({ entry, feed: name, top: config.top });
+      if (config.skip && mentions(entry.title, config.skip)) continue;
+      found.push({ entry: { ...entry, title: bare(entry.title, entry.source) }, feed: name, top: config.top, maxAge: config.max_age ?? widget.max_age });
     }
   });
   if (failed.length === widget.feeds.length) throw new Error(failed[0]!.error);
 
-  // Newest first, within the window; a story with no date can't be placed
-  // in time, so it is dropped.
-  const oldest = nowMs - widget.max_age * 3_600_000;
+  // Newest first, within each feed's window; a story with no date can't be
+  // placed in time, so it is dropped.
   const fresh = found
-    .filter((f) => f.entry.published !== null && f.entry.published >= oldest && f.entry.published <= nowMs + 5 * 60_000)
+    .filter((f) => f.entry.published !== null && f.entry.published >= nowMs - f.maxAge * 3_600_000 && f.entry.published <= nowMs + 5 * 60_000)
     .sort((a, b) => b.entry.published! - a.entry.published!);
 
   // The same story from two feeds keeps the earliest copy and names the rest.
@@ -67,12 +67,29 @@ export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now
       top: f.top,
     });
   }
-  const newest = stories.reverse().slice(0, MAX_STORIES);
+  // Stories that mention a place in `prefer` lead, each group newest first.
+  const ordered = stories.reverse();
+  const preferred = (s: Story) => widget.prefer.length > 0 && mentions(`${s.title} ${s.summary}`, widget.prefer);
+  const newest = [...ordered.filter(preferred), ...ordered.filter((s) => !preferred(s))].slice(0, MAX_STORIES);
   return {
     stories: newest.map(({ key: _key, top: _top, ...story }) => story),
     failed,
     topCandidates: newest.flatMap((s, i) => (s.top ? [i] : [])),
   };
+}
+
+// Whether `text` contains one of `terms` as a word or phrase, ignoring case.
+export function mentions(text: string, terms: readonly string[]): boolean {
+  const lower = text.toLowerCase();
+  return terms.some((term) => new RegExp(`(^|[^a-z0-9])${escape(term.trim().toLowerCase())}($|[^a-z0-9])`).test(lower));
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Google News ends each headline with " - Publisher"; the source already
+// names it.
+export function bare(title: string, source: string | null): string {
+  return source && title.endsWith(` - ${source}`) ? title.slice(0, -(source.length + 3)) : title;
 }
 
 // Whether a story's address contains one of `only`, or one of its categories

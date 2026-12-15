@@ -209,7 +209,9 @@ pages:
       # bottom of the screen; a top story then takes the whole line. Stories
       # older than max_age hours drop off. `only` keeps a feed's stories
       # whose address or category matches, for a local station that mixes in
-      # national news.
+      # national news; `skip` drops headlines with a word such as Obituary;
+      # a feed's own max_age keeps a slow local search longer. `prefer` puts
+      # stories that mention your town first.
       # Commented out so the example makes no calls until you pick your feeds.
       # - type: news
       #   size: large
@@ -218,6 +220,8 @@ pages:
       #     - { url: "https://feeds.npr.org/1001/rss.xml", name: NPR }
       #     - https://www.theverge.com/rss/index.xml
       #     - { url: "https://www.wpxi.com/arc/outboundfeeds/rss/?outputType=xml", name: WPXI, only: [/news/local/] }
+      #     - { url: "https://news.google.com/rss/search?q=%22Your+Town%22+when:7d&hl=en-US&gl=US&ceid=US:en", name: Your Town, max_age: 168, skip: [Obituary] }
+      #   prefer: [Your Town]
       #   top_minutes: 10
       #   max_age: 24
 
