@@ -828,3 +828,140 @@ a {
     animation: none;
   }
 }
+
+/* Library (*arr) */
+
+.arr {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 2rem;
+}
+
+.arr-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.arr-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: min(1rem, 2.5cqh);
+}
+
+.arr-wide .arr-stats {
+  flex-direction: row;
+  gap: 2rem;
+  margin-top: auto;
+}
+
+.arr-wide .arr-stats > li {
+  flex: 1;
+  min-width: 0;
+}
+
+.arr.arr-wide .arr-number-down,
+.arr.arr-small .arr-number-down {
+  font-size: min(2rem, 20cqh);
+  line-height: 1;
+}
+
+.arr-stat {
+  display: flex;
+  flex-direction: column;
+  border-radius: 0.6rem;
+}
+
+.arr-stat:hover .arr-label {
+  color: var(--tile-ink);
+}
+
+.arr-number {
+  font-family: var(--font-serif);
+  font-size: min(4.75rem, 24cqw, 13cqh);
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.arr-wide .arr-number,
+.arr-small .arr-number {
+  font-size: min(4.75rem, 30cqh);
+}
+
+.arr .arr-number-down {
+  font-size: min(2rem, 11cqw, 8cqh);
+  line-height: 1.1;
+  color: var(--down);
+}
+
+.arr-label,
+.arr-foot {
+  font-size: 1.05rem;
+  color: var(--tile-sub);
+}
+
+.arr-foot {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.arr-wide .arr-foot,
+.arr-small .arr-foot {
+  display: none;
+}
+
+.arr-coming {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-left: 2rem;
+  border-left: 1px solid var(--tile-edge);
+  overflow: hidden;
+}
+
+.arr-coming-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--tile-sub);
+}
+
+.arr-coming ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.arr-coming-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.arr-coming-name {
+  font-family: var(--font-serif);
+  font-size: 1.6rem;
+  line-height: 1.05;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arr-coming-detail,
+.arr-coming-empty {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--tile-sub);
+}

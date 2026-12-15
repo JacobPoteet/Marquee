@@ -61,3 +61,16 @@ pages:
           - { name: Prowlarr, url: "http://prowlarr.lan:9696", icon: prowlarr }
           - { name: Plex, url: "https://app.plex.tv", check: "http://plex.lan:32400/identity", icon: plex }
           - { name: NAS, url: "http://nas.lan:5000", check: "nas.lan:445", icon: synology }
+
+      # Library counts from Sonarr, Radarr and Prowlarr: series, movies and
+      # today's grabs, with what is missing or downloading underneath. Give
+      # any of the three. Each app's API key is under Settings, General; keep
+      # it in .env. A large tile also lists the next episodes and releases.
+      # Uncomment once RADARR_KEY and the others are in .env.
+      # - type: arr
+      #   size: tall
+      #   every: 60
+      #   days: 7
+      #   radarr: { url: "http://radarr.lan:7878", key: "${RADARR_KEY}" }
+      #   sonarr: { url: "http://sonarr.lan:8989", key: "${SONARR_KEY}" }
+      #   prowlarr: { url: "http://prowlarr.lan:9696", key: "${PROWLARR_KEY}" }
