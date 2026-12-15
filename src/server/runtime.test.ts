@@ -45,6 +45,33 @@ function start(providers: Providers, text = twoClocks): WidgetRuntime {
 }
 
 describe("WidgetRuntime", () => {
+  it("checks at once when a provider's open connection wakes it, and stops the connection with the widget", async () => {
+    let wake = () => {};
+    let signal: AbortSignal | undefined;
+    const fetch = vi.fn(async () => ({ n: fetch.mock.calls.length }));
+    const listen = vi.fn((_widget: unknown, context: { signal: AbortSignal; wake: () => void }) => {
+      wake = context.wake;
+      signal = context.signal;
+    });
+    start({ clock: { every: () => 60_000, fetch, listen } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // The next check still waits a full interval from the woken one.
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    runtime.apply(config("pages: [{ name: Home, widgets: [] }]"));
+    expect(signal?.aborted).toBe(true);
+    wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("runs one instance per widget with a provider and caches the result", async () => {
     const fetch = vi.fn(async (widget: { timezone?: string }) => ({ zone: widget.timezone ?? "local" }));
     start({ clock: { every: () => 5000, fetch } });

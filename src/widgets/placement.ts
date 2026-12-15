@@ -39,6 +39,7 @@ const growsFromSmall: Partial<Record<string, TileSize>> = {
   tautulli: "large",
   qbittorrent: "tall",
   homebridge: "tall",
+  protect: "wide",
   arr: "large",
   news: "large",
   stocks: "wide",

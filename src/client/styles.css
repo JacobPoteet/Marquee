@@ -1101,6 +1101,156 @@ number-flow-react::part(number) {
   font-weight: 600;
 }
 
+/* Cameras: UniFi Protect snapshots, the featured one big */
+.cam {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* A wide tile sets the others in a column beside the big frame. */
+.cam-wide:not(.is-alone) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+/* A large tile sets them in a strip below it. */
+.cam-large:not(.is-alone) {
+  grid-template-rows: minmax(0, 2.2fr) minmax(0, 1fr);
+}
+
+/* A tall tile stacks them full width, a little smaller than the big frame. */
+.cam-tall:not(.is-alone) {
+  grid-template-rows: minmax(0, 1.4fr) repeat(var(--cam-count), minmax(0, 1fr));
+}
+
+.cam-thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(var(--cam-count), minmax(0, 1fr));
+}
+
+.cam-wide .cam-thumbs {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(var(--cam-count), minmax(0, 1fr));
+}
+
+.cam-tall .cam-thumbs {
+  display: contents;
+}
+
+.cam-thumbs > li {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.cam-shot {
+  position: relative;
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  background: var(--color-slate);
+  outline: 0 solid var(--color-clay-light);
+  transition: outline-width 300ms ease;
+}
+
+.cam-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Something is there: the frame goes clay. */
+.cam-shot.is-live {
+  outline-width: 0.3rem;
+  outline-offset: -0.3rem;
+}
+
+.cam-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-grey-400);
+  font-size: 1.2rem;
+}
+
+.cam-shot.is-offline .cam-blank {
+  color: var(--color-clay-light);
+}
+
+.cam-shot figcaption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  padding: 2.4rem 1rem 0.7rem;
+  background: linear-gradient(to top, rgb(20 20 19 / 0.72), rgb(20 20 19 / 0));
+  color: var(--color-ivory);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.cam-shot.is-big figcaption {
+  padding: 3rem 1.2rem 0.9rem;
+  font-size: 1.4rem;
+}
+
+.cam-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-shot.is-big .cam-name {
+  font-family: var(--font-serif);
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.cam-event {
+  flex: none;
+  padding: 0.2rem 0.7rem;
+  border-radius: 99rem;
+  background: var(--color-clay);
+  color: var(--color-ivory);
+  white-space: nowrap;
+}
+
+.cam-event.is-corner {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  font-size: 1.05rem;
+}
+
+.cam-empty {
+  margin: auto;
+  color: var(--tile-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam-shot {
+    transition: none;
+  }
+}
+
 /* Homelab */
 
 .tile-homelab {

@@ -26,6 +26,11 @@ export type Provider<W extends Widget = Widget> = {
   // and the provider fetches it with the widget's own credentials. Return
   // null for a name the provider did not hand out itself.
   asset?: (widget: W, name: string, signal: AbortSignal, memory: Map<string, unknown>) => Promise<Asset | null>;
+  // A connection the widget keeps open beside its checks, such as a feed of
+  // camera events. Called once as the widget starts; `signal` aborts when it
+  // stops or its config changes. `wake` asks for a check now rather than at
+  // the next one, for news that should not wait.
+  listen?: (widget: W, context: { signal: AbortSignal; memory: Map<string, unknown>; wake: () => void }) => void;
   // How busy the widget is, from its data, so its tile can grow while
   // something happens. Widgets without it stay quiet.
   activity?: Activity<W>;

@@ -149,6 +149,20 @@ pages:
       #   hide: [Bedroom Fan]
       #   alert: 10
 
+      # UniFi Protect cameras, straight from the console. Snapshots refresh
+      # every `every` seconds, and every few seconds while a camera sees
+      # something. A doorbell ring raises an alert; `motion` picks what else
+      # grows the tile: smart (people, vehicles, animals, packages), all, or
+      # off. Make an API key in UniFi OS under Settings, Control Plane,
+      # Integrations. The console's certificate is self-signed, so it is not
+      # checked unless verify_tls is true. Uncomment once PROTECT_KEY is in .env.
+      # - type: protect
+      #   size: wide
+      #   url: "https://unifi.local"
+      #   key: "${PROTECT_KEY}"
+      #   cameras: [Front Door, Driveway, Backyard]
+      #   motion: smart
+
       # Proxmox VE: CPU, memory and the fullest storage as bars, and how many
       # guests are running. Make an API token under Datacenter, Permissions,
       # API Tokens and give it the PVEAuditor role on / so it can only read.

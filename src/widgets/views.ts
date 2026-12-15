@@ -6,6 +6,7 @@ import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
+import { Protect, ProtectSummary } from "./protect/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
 import { News } from "./news/View.tsx";
 import { Search } from "./search/View.tsx";
@@ -61,4 +62,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   news: { component: News, title: "News" },
   search: { component: Search },
   homebridge: { component: Homebridge, aside: HomebridgeSummary, title: "Home" },
+  protect: { component: Protect, aside: ProtectSummary, title: "Cameras" },
 };

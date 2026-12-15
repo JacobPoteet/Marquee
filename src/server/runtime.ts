@@ -26,6 +26,8 @@ type Instance = {
   // when the tile gets it; `state.level` is what it granted.
   wanted: Level;
   running: boolean;
+  // A wake came while a check ran, so another follows at once.
+  again: boolean;
 };
 
 // A fetch gets its interval to finish, but never more than 15 s.
@@ -196,10 +198,23 @@ export class WidgetRuntime {
       rawSince: this.#now(),
       wanted: "quiet",
       running: false,
+      again: false,
     };
     this.#instances.set(id, instance);
     this.#watchLevels();
     this.#emit(id, instance.state);
+    provider.listen?.(widget, { signal: instance.stop.signal, memory: instance.memory, wake: () => this.#wake(id, instance) });
+    void this.#run(id, instance);
+  }
+
+  // A check now, for a provider whose open connection heard news.
+  #wake(id: string, instance: Instance): void {
+    if (this.#instances.get(id) !== instance || instance.state.status === "loading") return;
+    if (instance.running) {
+      instance.again = true;
+      return;
+    }
+    if (instance.timer) clearTimeout(instance.timer);
     void this.#run(id, instance);
   }
 
@@ -241,7 +256,8 @@ export class WidgetRuntime {
     instance.state = next;
     if (changed) this.#emit(id, next);
     this.#direct();
-    const wait = next.status === "ok" && instance.provider.next ? Math.max(1000, instance.provider.next(instance.widget, next.data)) : every;
+    const wait = instance.again ? 0 : next.status === "ok" && instance.provider.next ? Math.max(1000, instance.provider.next(instance.widget, next.data)) : every;
+    instance.again = false;
     instance.timer = setTimeout(() => void this.#run(id, instance), wait);
   }
 
