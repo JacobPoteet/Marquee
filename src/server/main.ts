@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
-import { EditGate } from "./edit-gate.ts";
+import { EditGate, MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { WidgetRuntime } from "./runtime.ts";
 import { ConfigStore } from "./store.ts";
 import { providers } from "../widgets/providers.ts";
@@ -34,6 +34,7 @@ if (clientRoot && !existsSync(clientRoot)) {
 
 const gate = new EditGate(process.env.MARQUEE_EDIT_CODE);
 console.log(gate.enabled ? "Editing from the wall is on (MARQUEE_EDIT_CODE is set)" : "Editing from the wall is off; set MARQUEE_EDIT_CODE in .env to turn it on");
+if (gate.weak) console.warn(`MARQUEE_EDIT_CODE is shorter than ${MIN_CODE_LENGTH} characters, so it is easy to guess. Use a longer one.`);
 
 // Widgets with a provider fetch on their own timers, restarting when their config changes.
 const runtime = new WidgetRuntime(providers);
