@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, and, on the roadmap, live widgets for your homelab services, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -44,6 +44,10 @@ pages:
 ```
 
 With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
+
+### Homelab status
+
+The `homelab` tile checks each service every 30 seconds from the server and links to it. While everything is up it shows a row of green chips; a service that goes down gets its own card saying what failed and for how long. A `tall` or `large` tile also shows each service's last 24 checks. Any HTTP answer below 500 counts as up, so an app showing its login page is up. Set `check` to test another URL or a plain `host:port`, and `icon` to a [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) name such as `sonarr`. Marquee fetches each icon once and serves it itself.
 
 ### Edit bookmarks from the wall
 

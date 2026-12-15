@@ -4,6 +4,7 @@ import type { WidgetOf, WidgetType } from "./schemas.ts";
 import type { EditApi } from "../client/useEdit.ts";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
+import { Homelab, HomelabSummary } from "./homelab/View.tsx";
 
 // What every widget view receives. `state` is present only for widgets with a
 // provider; the tile frame already handles its loading and error states, so
@@ -23,10 +24,14 @@ export type View<T extends WidgetType> = {
   // as its edit button.
   ownsTitle?: boolean;
   title?: string;
+  // A short status the frame shows beside the tile's name once there is data,
+  // such as "All 11 up".
+  aside?: ComponentType<ViewProps<T>>;
 };
 
 // Client side: the view for every widget type.
 export const views: { [T in WidgetType]: View<T> } = {
   clock: { component: Clock },
   bookmarks: { component: Bookmarks, ownsTitle: true, title: "Bookmarks" },
+  homelab: { component: Homelab, aside: HomelabSummary, title: "Homelab" },
 };

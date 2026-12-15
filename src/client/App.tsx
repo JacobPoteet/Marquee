@@ -46,6 +46,8 @@ function Tile({ widget, index, state, edit }: TileProps) {
   const view = views[widget.type];
   const title = widget.title ?? view.title;
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
+  const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
+  const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit };
   const failed = state?.status === "error";
   const waiting = state?.status === "loading";
 
@@ -58,7 +60,11 @@ function Tile({ widget, index, state, edit }: TileProps) {
       {(title && !view.ownsTitle) || state?.status === "stale" ? (
         <div className="tile-head">
           {title && !view.ownsTitle && <h2 className="tile-title">{title}</h2>}
-          {state?.status === "stale" && <Age since={state.updatedAt} reason={state.error} />}
+          {state?.status === "stale" ? (
+            <Age since={state.updatedAt} reason={state.error} />
+          ) : (
+            Aside && state?.status === "ok" && <Aside {...props} />
+          )}
         </div>
       ) : null}
       {failed ? (
@@ -69,7 +75,7 @@ function Tile({ widget, index, state, edit }: TileProps) {
       ) : waiting ? (
         <span className="tile-waiting">Loading</span>
       ) : (
-        <View widget={widget} state={state} title={title ?? ""} page={0} index={index} edit={edit} />
+        <View {...props} />
       )}
     </section>
   );
