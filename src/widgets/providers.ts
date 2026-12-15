@@ -2,6 +2,7 @@ import type { Providers } from "./provider.ts";
 import { arrProvider } from "./arr/provider.ts";
 import { homelabProvider } from "./homelab/provider.ts";
 import { piholeProvider } from "./pihole/provider.ts";
+import { proxmoxProvider } from "./proxmox/provider.ts";
 import { qbittorrentProvider } from "./qbittorrent/provider.ts";
 import { tautulliProvider } from "./tautulli/provider.ts";
 
@@ -13,4 +14,5 @@ export const providers: Providers = {
   qbittorrent: qbittorrentProvider,
   tautulli: tautulliProvider,
   pihole: piholeProvider,
+  proxmox: proxmoxProvider,
 };
