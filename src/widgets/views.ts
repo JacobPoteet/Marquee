@@ -6,6 +6,7 @@ import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
+import { News } from "./news/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
@@ -52,4 +53,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   proxmox: { component: Proxmox, aside: ProxmoxSummary, title: "Proxmox" },
   weather: { component: Weather },
   stocks: { component: Stocks, aside: StocksSession, title: "Markets" },
+  news: { component: News, title: "News" },
 };

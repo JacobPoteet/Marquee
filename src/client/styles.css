@@ -1910,6 +1910,188 @@ a {
   }
 }
 
+/* News */
+
+.news {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.news a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.news-top {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--tile-edge);
+}
+
+.news-top-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.news-top-label {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--down);
+  white-space: nowrap;
+}
+
+.news-top-title {
+  font-family: var(--font-serif);
+  font-size: min(2.1rem, 9cqh, 6.5cqw);
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.news-top-summary {
+  font-size: 1rem;
+  color: var(--tile-sub);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Rows that do not fit wrap into a clipped second column, so none shows
+   cut in half. */
+.news-rows {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 100vw;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.news-rows > li {
+  width: 100%;
+}
+
+.news-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.news-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.news-meta {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.news-row:hover .news-title,
+.news-top:hover .news-top-title,
+.news-crawl-item:hover .news-crawl-title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.news-small .news-title {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: min(1.5rem, 10cqw);
+  -webkit-line-clamp: 3;
+}
+
+.news-failed {
+  font-size: 0.85rem;
+  color: var(--down);
+}
+
+.news-empty {
+  margin: auto 0 0;
+  color: var(--tile-sub);
+}
+
+.news-crawl {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
+}
+
+.news-crawl-track {
+  display: flex;
+  width: max-content;
+  animation: stk-crawl linear infinite;
+}
+
+.news-crawl:hover .news-crawl-track {
+  animation-play-state: paused;
+}
+
+.news-crawl-run {
+  display: flex;
+  gap: 3rem;
+  padding-right: 3rem;
+}
+
+.news-crawl-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+}
+
+.news-crawl-title {
+  font-family: var(--font-serif);
+  font-size: min(2rem, 24cqh);
+  line-height: 1.1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .news-crawl-track {
+    animation: none;
+    width: auto;
+  }
+  .news-crawl-run {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .news-crawl-item {
+    white-space: normal;
+  }
+  .news-crawl-run[aria-hidden] {
+    display: none;
+  }
+}
+
 /* Stocks on a phone or portrait screen, after the rules above. */
 @media (max-aspect-ratio: 1/1), (max-width: 700px) {
   /* Sized by width here, since the tile takes its content's height. */
@@ -1925,4 +2107,10 @@ a {
   .stk-crawl-price { font-size: 1.75rem; }
   .stk-crawl { min-height: 3rem; }
   .size-small .stk-session, .size-tall .stk-session { display: none; }
+  .news-top-title { font-size: 1.5rem; }
+  .news-crawl-title { font-size: 1.35rem; }
+  .news-crawl { min-height: 3rem; }
+  .news-small .news-title { font-size: 1.25rem; }
+  /* Tiles grow to their content here, so cap the list. */
+  .news-rows > li:nth-child(n + 9), .news-tall .news-rows > li:nth-child(n + 5) { display: none; }
 }

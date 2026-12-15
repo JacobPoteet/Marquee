@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, stock quotes, and, on the roadmap, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, stock quotes, headlines from any news feeds, and, on the roadmap, camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -52,6 +52,10 @@ Weather comes from Open-Meteo, which needs no key or account: give it a `latitud
 ### Stocks
 
 The `stocks` tile lists `symbols` as Yahoo Finance writes them (`AAPL`, `^GSPC`, `BTC-USD`), each with a label of your own if you like: `{ symbol: "^GSPC", label: "S&P 500" }`. Each row shows the day's sparkline against the previous close, the price and the change, in olive or clay, plus any pre-market or after-hours move. `view: crawl` turns the tile into one scrolling line for a long list, and a `small` tile shows the first symbol large. The name carries the market's session: pre-market, open, after hours or closed. Quotes refresh every 15 seconds while the market is open, every minute around it and every 15 minutes when it is shut. Yahoo needs no key. A symbol it doesn't know shows on its own row and leaves the rest alone.
+
+### News
+
+The `news` tile reads any RSS or Atom `feeds`, each a URL or `{ url, name }` to name it yourself. A story newer than `top_minutes` (10 by default) takes the top slot with its first sentence and a countdown to when it leaves; mark a feed `top: false` to keep it out of that slot. Under it, headlines show their source and age, newest first. When two feeds carry the same story it shows once, naming the other feed. Stories older than `max_age` hours (24) drop off, and a feed that fails is named at the foot while the rest carry on. `view: crawl` turns the tile into one scrolling line, which pauses under the mouse. Feeds refresh every `every` minutes (5). Yahoo's news feed is `https://news.yahoo.com/rss/`, and it names the original publisher, such as Associated Press.
 
 ### Homelab status
 
