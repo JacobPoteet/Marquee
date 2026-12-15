@@ -11,7 +11,8 @@ export const protectSchema = z.object({
   type: z.literal("protect"),
   ...placement("large"),
   // Camera pictures are wide, and a wide or tall tile crops them, so the tile
-  // is square: large with every camera and what they saw lately, or small.
+  // is square: large with every camera, or small. Nothing sits under the
+  // pictures; what a camera sees is a label on its frame.
   // A large tile still gives way to small when a busy neighbour needs room.
   size: z.enum(["small", "large"]).default("large"),
   busy: z.enum(["large", "auto", "none"]).default("auto"),
@@ -51,13 +52,8 @@ export type Camera = {
   event?: CameraEvent;
 };
 
-// One ring or detection, newest first in the tile's list.
-export type Seen = CameraEvent & { camera: string };
-
 export type ProtectData = {
   cameras: Camera[];
-  // What the cameras saw in the last half hour, newest first.
-  recent: Seen[];
   // The camera to show biggest: the one with the freshest event, or the one
   // a spotlight picked, or the first.
   featured: string | null;

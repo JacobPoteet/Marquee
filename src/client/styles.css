@@ -1106,11 +1106,13 @@ number-flow-react::part(number) {
 
 /* Cameras: UniFi Protect snapshots, the featured one big. Every frame keeps
    the cameras' 16:9 shape, so nothing is cropped; the tile is always square. */
+/* The pictures and nothing else, centred in the room the tile has. */
 .cam {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 0.8rem;
 }
 
@@ -1222,44 +1224,6 @@ number-flow-react::part(number) {
   top: 0.6rem;
   left: 0.6rem;
   font-size: 1.05rem;
-}
-
-.cam-recent {
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-  list-style: none;
-  margin: 0;
-  padding: 0.2rem 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  font-size: 1.2rem;
-}
-
-.cam-recent > li {
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-}
-
-.cam-recent-what {
-  color: var(--tile-ink);
-}
-
-.cam-recent-where {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--tile-sub);
-}
-
-.cam-recent-when {
-  margin-left: auto;
-  flex: none;
-  color: var(--tile-sub);
-  font-variant-numeric: tabular-nums;
 }
 
 .cam-empty {

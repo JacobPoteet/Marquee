@@ -77,8 +77,7 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
   const featured =
     data.cameras.find((c) => c.id === data.featured) ?? data.cameras[0]!;
   // A small tile shows the featured camera alone. A large one sets up to
-  // three more in a row below it, those with a picture first, and lists what
-  // the cameras saw in the room that is left.
+  // three more in a row below it, those with a picture first.
   const thumbs =
     widget.size === "large"
       ? data.cameras
@@ -86,7 +85,6 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
           .sort((a, b) => Number(b.online) - Number(a.online))
           .slice(0, 3)
       : [];
-  const names = new Map(data.cameras.map((c) => [c.id, c.name]));
 
   return (
     <div
@@ -108,21 +106,6 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
                 src={camera.snapshot && asset(camera.snapshot)}
                 now={now}
               />
-            </li>
-          ))}
-        </ul>
-      )}
-      {widget.size === "large" && data.recent.length > 0 && (
-        <ul className="cam-recent" aria-label="Recently seen">
-          {data.recent.map((seen) => (
-            <li key={`${seen.camera}${seen.start}`}>
-              <span className="cam-recent-what">
-                {seen.kind === "ring" ? "Doorbell rang" : NOUN[seen.kind]}
-              </span>
-              <span className="cam-recent-where">
-                {names.get(seen.camera) ?? "A camera"}
-              </span>
-              <span className="cam-recent-when">{ago(seen.start, now)}</span>
             </li>
           ))}
         </ul>

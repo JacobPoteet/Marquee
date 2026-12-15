@@ -1,5 +1,5 @@
 import type { Level } from "../provider.ts";
-import type { CameraEvent, EventKind, ProtectData, Seen } from "./schema.ts";
+import type { CameraEvent, EventKind, ProtectData } from "./schema.ts";
 
 // What Protect's event socket says, kept for half an hour: rings, motion and
 // smart detections, each with its camera and when it began and ended. Protect
@@ -82,22 +82,6 @@ export class Feed {
       latest.set(stored.camera, { start: stored.start, event });
     }
     return new Map([...latest].map(([camera, { event }]) => [camera, event]));
-  }
-
-  // The latest few events that count under `motion`, newest first.
-  recent(motion: Motion, now: number, count: number): Seen[] {
-    this.#prune(now);
-    return [...this.#events.values()]
-      .map((stored) => ({ stored, kind: kindOf(stored, motion) }))
-      .filter((e): e is { stored: Stored; kind: EventKind } => e.kind !== null)
-      .sort((a, b) => b.stored.start - a.stored.start)
-      .slice(0, count)
-      .map(({ stored, kind }) => ({
-        camera: stored.camera,
-        kind,
-        start: new Date(stored.start).toISOString(),
-        ...(stored.end !== null && { end: new Date(stored.end).toISOString() }),
-      }));
   }
 
   #prune(now: number): void {

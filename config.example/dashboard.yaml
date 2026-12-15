@@ -154,7 +154,7 @@ pages:
       # something. A doorbell ring raises an alert; `motion` picks what else
       # grows the tile: smart (people, vehicles, animals, packages), all, or
       # off. The tile is square, small or large, so pictures keep their
-      # shape; large adds the other cameras and a list of what they saw.
+      # shape; large adds the other cameras in a row under it.
       # Make an API key in UniFi OS under Settings, Control Plane,
       # Integrations. The console's certificate is self-signed, so it is not
       # checked unless verify_tls is true. Uncomment once PROTECT_KEY is in .env.
