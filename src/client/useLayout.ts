@@ -1,0 +1,109 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
+import { area, busySize, type TileSize } from "../widgets/placement.ts";
+import { fit, grewIn, pack, sameLayout, type Item, type Layout } from "./layout.ts";
+
+// At most one rearrangement this often; the rest wait in line. An alert
+// jumps the line.
+export const REARRANGE_MS = 20_000;
+// A tile that grew keeps its ring this long, or until the mouse moves.
+export const RING_MS = 10 * 60_000;
+
+// Phones stack the tiles in two columns, so there is no grid to fit: a busy
+// tile only switches to its busy view, in its place in the list.
+const PHONE = "(max-aspect-ratio: 1/1), (max-width: 700px)";
+
+export type Placement = { size: TileSize; col?: number; row?: number; ring: boolean };
+
+export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number): Placement[] {
+  const phone = useMedia(PHONE);
+  const items = useMemo(
+    () =>
+      widgets.map((widget, i): Item => {
+        const id = widgetId(page, i);
+        return { id, size: widget.size, busy: busySize(widget), level: states[id]?.level ?? "quiet", shrink: widget.shrink };
+      }),
+    [widgets, states, page],
+  );
+  // The wall's shape without levels: when it changes, the config did, and
+  // the new layout applies at once.
+  const shape = items.map((i) => `${i.id}:${i.size}:${i.busy}:${i.shrink}`).join(" ");
+
+  const [applied, setApplied] = useState<{ shape: string; layout: Layout | null } | null>(null);
+  const [rings, setRings] = useState<ReadonlySet<string>>(new Set());
+  const last = useRef(0);
+
+  useEffect(() => {
+    if (phone) return;
+    const current = applied?.shape === shape ? applied.layout : null;
+    const target = fit(items, current ?? undefined);
+    if (applied?.shape === shape && sameLayout(current, target)) return;
+
+    // Only a tile that grew past its configured size rings; one that only
+    // won back room it gave up does not.
+    const busy = (id: string) => {
+      const item = items.find((i) => i.id === id);
+      const place = target?.[id];
+      return item !== undefined && place !== undefined && area(place.size) > area(item.size);
+    };
+    const grew = current && target ? grewIn(current, target).filter(busy) : [];
+
+    const apply = () => {
+      last.current = Date.now();
+      const commit = () => setApplied({ shape, layout: target });
+      if (current && target && document.startViewTransition) {
+        document.startViewTransition(() => flushSync(commit));
+      } else {
+        commit();
+      }
+      setRings((old) => {
+        const kept = [...old].filter(busy);
+        return kept.length === old.size && grew.length === 0 ? old : new Set([...kept, ...grew]);
+      });
+    };
+
+    const alert = grew.some((id) => items.find((i) => i.id === id)?.level === "alert");
+    const wait = last.current + REARRANGE_MS - Date.now();
+    if (applied?.shape !== shape || alert || wait <= 0) {
+      apply();
+      return;
+    }
+    const timer = setTimeout(apply, wait);
+    return () => clearTimeout(timer);
+  }, [items, shape, applied, phone]);
+
+  // The ring stays until you move the mouse, or RING_MS passes.
+  useEffect(() => {
+    if (rings.size === 0) return;
+    const clear = () => setRings(new Set());
+    const timer = setTimeout(clear, RING_MS);
+    // A move in the first moments is the hand that was already on the mouse.
+    const start = setTimeout(() => window.addEventListener("pointermove", clear, { once: true }), 6_000);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(start);
+      window.removeEventListener("pointermove", clear);
+    };
+  }, [rings]);
+
+  if (phone) {
+    return items.map((item) => ({ size: item.busy && item.level !== "quiet" ? item.busy : item.size, ring: false }));
+  }
+  const layout = applied?.shape === shape ? applied.layout : pack(items);
+  return items.map((item) => {
+    const place = layout?.[item.id];
+    return place ? { size: place.size, col: place.col, row: place.row, ring: rings.has(item.id) } : { size: item.size, ring: false };
+  });
+}
+
+function useMedia(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = () => setMatches(list.matches);
+    list.addEventListener("change", change);
+    return () => list.removeEventListener("change", change);
+  }, [query]);
+  return matches;
+}

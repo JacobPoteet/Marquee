@@ -3,9 +3,11 @@ import { widgetId, type Widget, type WidgetState } from "../shared/schema.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
+import { span } from "../widgets/placement.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
+import { useLayout, type Placement } from "./useLayout.ts";
 
 export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
@@ -13,6 +15,7 @@ export function App() {
   const config = state?.config ?? null;
 
   const pageWidgets = config?.pages[0]?.widgets;
+  const places = useLayout(pageWidgets ?? NONE, widgets, 0);
   const [floating, setFloating] = useState<string | null>(null);
 
   // Typing anywhere on the wall opens search: the search tile takes the key,
@@ -41,7 +44,15 @@ export function App() {
       {config?.pages[0] && (
         <main className="wall">
           {config.pages[0].widgets.map((widget, index) => (
-            <Tile key={index} widget={widget} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} />
+            <Tile
+              key={index}
+              widget={widget}
+              place={places[index]}
+              index={index}
+              state={widgets[widgetId(0, index)]}
+              edit={edit}
+              page={config.pages[0]!.widgets}
+            />
           ))}
         </main>
       )}
@@ -62,11 +73,15 @@ export function App() {
   );
 }
 
-type TileProps = { widget: Widget; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[] };
+const NONE: readonly Widget[] = [];
+
+type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[] };
 
 // The frame every widget shares: the glass tile, its italic name, and the
 // loading, stale and error states, so a widget's view only draws its data.
-function Tile({ widget, index, state, edit, page }: TileProps) {
+function Tile({ widget: configured, place, index, state, edit, page }: TileProps) {
+  // The view draws at the size the wall gave the tile, which follows activity.
+  const widget = place && place.size !== configured.size ? ({ ...configured, size: place.size } as Widget) : configured;
   const view = views[widget.type];
   const title = widget.title ?? view.title;
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
@@ -79,7 +94,12 @@ function Tile({ widget, index, state, edit, page }: TileProps) {
 
   return (
     <section
-      className={`tile size-${widget.size} tile-${widget.type}${failed ? " tile-error" : ""}${status === "stale" ? " tile-stale" : ""}`}
+      className={`tile size-${widget.size} tile-${widget.type}${failed ? " tile-error" : ""}${status === "stale" ? " tile-stale" : ""}${place?.ring ? " tile-ring" : ""}`}
+      style={{
+        gridColumn: place?.col === undefined ? undefined : `${place.col + 1} / span ${span[widget.size].w}`,
+        gridRow: place?.row === undefined ? undefined : `${place.row + 1} / span ${span[widget.size].h}`,
+        viewTransitionName: `tile-${index}`,
+      }}
       aria-label={title ?? widget.type}
       aria-busy={waiting || undefined}
     >
