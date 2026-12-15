@@ -283,6 +283,12 @@ a {
   scrollbar-color: transparent transparent;
 }
 
+/* Contents that would only just overflow shrink to fit (useFit.ts). */
+.bookmarks > *,
+.lab > * {
+  zoom: var(--fit, 1);
+}
+
 /* Bookmarks */
 
 .bookmarks {

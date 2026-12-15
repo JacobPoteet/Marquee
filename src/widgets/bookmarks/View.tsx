@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { WidgetOf } from "../schemas.ts";
 import type { BookmarkOp, EditApi } from "../../client/useEdit.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { useFit } from "../useFit.ts";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];
@@ -23,6 +24,7 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
 
   const links = widget.groups.flatMap((group) => group.links);
   const grouped = widget.groups.length > 1 && (links.length > 4 || editing);
+  const fit = useFit<HTMLDivElement>();
 
   // Runs an action once this browser is unlocked, asking for the code first if needed.
   const gated = useCallback(
@@ -138,7 +140,7 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
       </div>
 
       {grouped ? (
-        <div className="bookmarks bookmarks-grouped">
+        <div className="bookmarks bookmarks-grouped" ref={fit}>
           {widget.groups.map((group) => (
             <div
               className="bookmark-group"
@@ -154,7 +156,7 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
           ))}
         </div>
       ) : (
-        <div className="bookmarks">
+        <div className="bookmarks" ref={fit}>
           {widget.groups.flatMap((group) => group.links.map((link, i) => chip(link, { group: group.name, index: i })))}
         </div>
       )}

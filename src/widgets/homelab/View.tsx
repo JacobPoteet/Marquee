@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { HomelabData, ServiceStatus } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { useFit } from "../useFit.ts";
 
 type Service = ViewProps<"homelab">["widget"]["services"][number];
 type Row = { service: Service; status: ServiceStatus | undefined };
@@ -31,9 +32,10 @@ export function Homelab(props: ViewProps<"homelab">) {
   const down = all.filter((row) => row.status && !row.status.up);
   const roomy = props.widget.size === "tall" || props.widget.size === "large";
   const rest = all.filter((row) => !down.includes(row));
+  const fit = useFit<HTMLDivElement>();
 
   return (
-    <div className="lab">
+    <div className="lab" ref={fit}>
       {down.length > 0 && (
         <div className="lab-alerts">
           {down.map((row) => (
