@@ -1,0 +1,81 @@
+# The project page's demo wall. Every address below is made up: the demo
+# answers each widget's checks itself, in the browser, with sample data.
+# Edit it on the page and the wall updates the way it does when you save
+# config/dashboard.yaml.
+title: Marquee demo
+tiles: ivory
+# Ten times faster than the defaults (gap 20, hold 2), so you see the
+# director work in seconds. idle can go no lower than a minute.
+director:
+  gap: 2
+  idle: 1
+  hold: 0.5
+pages:
+  - name: Home
+    widgets:
+      - type: clock
+        size: large
+        weather: { latitude: 39.1, longitude: -94.6, units: fahrenheit }
+      - type: homelab
+        size: wide
+        services:
+          - { name: Proxmox, url: "https://proxmox.lan:8006" }
+          - { name: Plex, url: "http://plex.lan:32400" }
+          - { name: NAS, url: "http://nas.lan:5000" }
+          - { name: Pi-hole, url: "http://pihole.lan" }
+          - { name: Home Assistant, url: "http://ha.lan:8123" }
+      - type: stocks
+        size: tall
+        movers: true
+        headlines: false
+        symbols:
+          - { symbol: ACME, label: Acme }
+          - { symbol: GLBX, label: Globex }
+          - { symbol: INIT, label: Initech }
+          - { symbol: UMBR, label: Umbrella }
+      - type: tautulli
+        size: small
+        url: "http://tautulli.lan:8181"
+        key: demo
+      - type: news
+        size: wide
+        feeds:
+          - { url: "https://news.example/rss", name: Valley Gazette }
+          - { url: "https://wire.example/rss", name: Wire Service }
+      - type: qbittorrent
+        size: small
+        clients:
+          - { url: "http://qbit.lan:8080" }
+      - type: arr
+        size: wide
+        sonarr: { url: "http://sonarr.lan:8989", key: demo }
+        radarr: { url: "http://radarr.lan:7878", key: demo }
+        prowlarr: { url: "http://prowlarr.lan:9696", key: demo }
+      - type: homebridge
+        size: wide
+        url: "http://homebridge.lan:8581"
+      - type: bookmarks
+        size: wide
+        groups:
+          - name: Developer
+            links:
+              - { name: GitHub, abbr: GH, url: "https://github.com" }
+              - { name: MDN, abbr: MD, url: "https://developer.mozilla.org" }
+          - name: Reading
+            links:
+              - { name: Hacker News, abbr: HN, url: "https://news.ycombinator.com" }
+      - type: pihole
+        size: small
+        url: "http://pihole.lan"
+      - type: proxmox
+        size: small
+        url: "https://proxmox.lan:8006"
+        token_id: "marquee@pve!wall"
+        token_secret: demo
+      - type: search
+        size: wide
+      - type: weather
+        size: wide
+        latitude: 39.1
+        longitude: -94.6
+        units: fahrenheit

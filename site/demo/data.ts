@@ -1,0 +1,291 @@
+import type { ArrData, Upcoming } from "../../src/widgets/arr/schema.ts";
+import type { Accessory, HomebridgeData } from "../../src/widgets/homebridge/schema.ts";
+import type { HomelabData } from "../../src/widgets/homelab/schema.ts";
+import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
+import type { PiholeData } from "../../src/widgets/pihole/schema.ts";
+import type { ProxmoxData } from "../../src/widgets/proxmox/schema.ts";
+import type { QbittorrentData } from "../../src/widgets/qbittorrent/schema.ts";
+import type { Mover, Quote, StocksData } from "../../src/widgets/stocks/schema.ts";
+import type { Stream, TautulliData } from "../../src/widgets/tautulli/schema.ts";
+import type { Widget } from "../../src/widgets/schemas.ts";
+import type { WeatherData } from "../../src/widgets/weather/location.ts";
+
+// The sample data the demo's widgets answer with, in place of the real APIs.
+// Each event is a switch the page flips; the data follows the switches and
+// the clock. Names, prices and headlines are made up.
+
+export const events = {
+  outage: "The NAS stops answering",
+  watch: "Someone starts watching Plex",
+  watch2: "A second viewer joins",
+  download: "A download starts",
+  breaking: "Two feeds run the same story",
+  imported: "Sonarr imports an episode",
+  leak: "The leak sensor gets wet",
+  hot: "Proxmox runs above 90%",
+} as const;
+
+export type EventName = keyof typeof events;
+export type Switches = Record<EventName, number | null>;
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const started = Date.now();
+
+const iso = (ms: number) => new Date(ms).toISOString();
+// A gentle wave, so numbers drift between checks the way live ones do.
+const wave = (now: number, period: number, phase = 0) => Math.sin((now / period) * 2 * Math.PI + phase);
+
+export function sample(widget: Widget, on: Switches, now: number, memory: Map<string, unknown>): unknown {
+  switch (widget.type) {
+    case "clock":
+      return { ...weather(now), show: (memory.get("forecast") as "hourly" | "days" | undefined) ?? "hourly" };
+    case "weather":
+      return weather(now);
+    case "homelab":
+      return homelab(widget.services.map((s) => s.name), on, now);
+    case "stocks":
+      return stocks(widget.symbols, now);
+    case "tautulli":
+      return tautulli(on, now);
+    case "news":
+      return news(on, now);
+    case "qbittorrent":
+      return qbittorrent(on, now);
+    case "arr":
+      return arr(on, now);
+    case "homebridge":
+      return homebridge(on, now);
+    case "pihole":
+      return pihole(now);
+    case "proxmox":
+      return proxmox(on, now);
+    default:
+      return {};
+  }
+}
+
+function weather(now: number): WeatherData {
+  const base = new Date(now);
+  base.setMinutes(0, 0, 0);
+  const hours = Array.from({ length: 24 }, (_, i) => {
+    const at = base.getTime() + i * HOUR;
+    const hour = new Date(at).getHours();
+    const day = hour >= 7 && hour < 18;
+    // Warmest mid-afternoon, coolest before dawn.
+    const temp = Math.round(41 + 9 * Math.sin(((hour - 9) / 24) * 2 * Math.PI));
+    const code = i >= 14 && i <= 18 ? 61 : i >= 10 ? 3 : 2;
+    return { at: iso(at), temp, code, day, rain: code === 61 ? 70 : code === 3 ? 30 : 10 };
+  });
+  const days = Array.from({ length: 10 }, (_, i) => {
+    const date = new Date(base.getTime() + (i + 1) * 24 * HOUR).toISOString().slice(0, 10);
+    const codes = [61, 3, 2, 0, 71, 3, 2, 0, 1, 63];
+    const high = [46, 44, 49, 52, 38, 40, 45, 50, 53, 47][i]!;
+    return { date, high, low: high - 11, code: codes[i]!, rain: codes[i]! >= 51 ? 65 : 10 };
+  });
+  const current = hours[0]!;
+  return {
+    now: { temp: current.temp, feels: current.temp - 4, code: 2, day: current.day, wind: 8, humidity: 62 },
+    today: { high: 50, low: 36, rain: 70 },
+    hours,
+    days,
+    units: "F",
+    wind: "mph",
+  };
+}
+
+function homelab(names: string[], on: Switches, now: number): HomelabData {
+  return {
+    services: names.map((name, i) => {
+      // The wall counts a service as down once it has failed for a minute.
+      // The demo starts the NAS's failure 54 seconds back so you wait six.
+      if (name === "NAS" && on.outage !== null) return { up: false, reason: "Refused the connection", since: iso(on.outage - 54_000) };
+      const since = name === "NAS" && lastOutageEnd ? lastOutageEnd : started - (i + 2) * 26 * HOUR;
+      return { up: true, ms: Math.round(14 + 9 * i + 6 * wave(now, 17_000, i)), since: iso(since) };
+    }),
+  };
+}
+let lastOutageEnd: number | null = null;
+export function outageEnded(at: number) {
+  lastOutageEnd = at;
+}
+
+const companies: Record<string, { name: string; close: number; drift: number }> = {
+  ACME: { name: "Acme Corporation", close: 184.2, drift: 0.012 },
+  GLBX: { name: "Globex Industries", close: 62.75, drift: -0.018 },
+  INIT: { name: "Initech Systems", close: 311.4, drift: 0.004 },
+  UMBR: { name: "Umbrella Biotech", close: 27.9, drift: -0.006 },
+};
+
+function stocks(symbols: Array<{ symbol: string; label?: string | undefined }>, now: number): StocksData {
+  const quotes = symbols.map(({ symbol, label }, s): Quote => {
+    const company = companies[symbol] ?? { name: symbol, close: 100, drift: 0.01 };
+    // A day of five-minute prices: a trend, a slower swell and some chop.
+    const spark = Array.from({ length: 64 }, (_, i) => {
+      const t = i / 63;
+      const value = company.close * (1 + company.drift * t + 0.006 * Math.sin(t * 9 + s) + 0.002 * Math.sin(t * 41 + s * 3));
+      return Math.round(value * 100) / 100;
+    });
+    const price = Math.round(spark[63]! * (1 + 0.0015 * wave(now, 23_000, s)) * 100) / 100;
+    spark[63] = price;
+    const change = Math.round((price - company.close) * 100) / 100;
+    return {
+      symbol,
+      label: label ?? symbol,
+      name: company.name,
+      price,
+      change,
+      percent: Math.round((change / company.close) * 10_000) / 100,
+      extended: null,
+      spark,
+      previousClose: company.close,
+      session: "open",
+    };
+  });
+  const mover = (symbol: string, name: string, price: number, percent: number): Mover => ({ symbol, name, price, percent });
+  return {
+    session: "open",
+    quotes,
+    story: null,
+    movers: {
+      trending: [mover("HOOLI", "Hooli", 142.1, 3.4), mover("STRK", "Stark Dynamics", 88.6, -1.2), mover("WAYN", "Wayne Holdings", 205.3, 0.8), mover("CYBD", "Cyberdyne", 61.4, 5.9), mover("SOYL", "Soylent Foods", 12.7, -2.6)],
+      gainers: [mover("CYBD", "Cyberdyne", 61.4, 5.9), mover("TYRL", "Tyrell", 34.2, 4.8), mover("HOOLI", "Hooli", 142.1, 3.4), mover("OSCP", "Oscorp", 77.9, 3.1), mover("VAND", "Vandelay Imports", 19.5, 2.7)],
+      losers: [mover("MASS", "Massive Dynamic", 48.3, -6.2), mover("SOYL", "Soylent Foods", 12.7, -2.6), mover("ROXC", "Roxxon Energy", 92.4, -2.1), mover("STRK", "Stark Dynamics", 88.6, -1.2), mover("PIED", "Pied Piper", 9.8, -1.1)],
+    },
+  };
+}
+
+// Blender's open movies, so the demo names real films it may show.
+const films: Array<Omit<Stream, "id" | "progress" | "paused">> = [
+  { title: "Big Buck Bunny", detail: "2008", user: "alex", mode: "Direct play" },
+  { title: "Sintel", detail: "2010", user: "sam", mode: "Transcode" },
+];
+
+function tautulli(on: Switches, now: number): TautulliData {
+  const streams: Stream[] = [];
+  ([on.watch, on.watch2] as const).forEach((since, i) => {
+    if (since === null) return;
+    // Starts a fifth of the way in and plays at a hundred times speed.
+    const progress = Math.min(0.99, 0.2 + i * 0.35 + (now - since) / (10 * HOUR / 100));
+    streams.push({ id: `s${i}`, ...films[i]!, progress, paused: false });
+  });
+  return { streams, library: { movies: 412, shows: 87 } };
+}
+
+function qbittorrent(on: Switches, now: number): QbittorrentData {
+  const active =
+    on.download === null
+      ? []
+      : [
+          {
+            name: "debian-13.2.0-amd64-DVD-1.iso",
+            client: "qBittorrent",
+            progress: Math.min(0.99, (now - on.download) / 90_000),
+            speed: Math.round(38_000_000 + 6_000_000 * wave(now, 7_000)),
+            eta: Math.max(1, Math.round((90_000 - (now - on.download)) / 1000)),
+          },
+        ];
+  const down = active.reduce((sum, d) => sum + d.speed, 0);
+  const up = 420_000;
+  return { clients: [{ ok: true, name: "qBittorrent", down, up, leeching: active.length, seeding: 23 }], down, up, active };
+}
+
+const headlines: Array<[string, string, number]> = [
+  ["City council approves the riverfront trail extension", "Valley Gazette", 22],
+  ["Crosstown buses run late as crews finish winter repairs", "Valley Gazette", 48],
+  ["Library adds Saturday hours at three branches", "Valley Gazette", 95],
+  ["Rail line plans faster service between the two downtowns", "Wire Service", 130],
+  ["Snow possible Thursday as a cold front moves through", "Wire Service", 185],
+  ["High school robotics team heads to the state final", "Valley Gazette", 260],
+  ["Farmers market moves indoors for the winter", "Valley Gazette", 340],
+];
+
+function news(on: Switches, now: number): NewsData {
+  const stories: Story[] = headlines.map(([title, source, minutes]) => ({
+    title,
+    link: null,
+    source,
+    also: [],
+    published: iso(now - minutes * MIN),
+    summary: "",
+  }));
+  if (on.breaking !== null) {
+    stories.unshift({
+      title: "Water main break closes the Mill Street bridge in both directions",
+      link: null,
+      source: "Wire Service",
+      also: ["Valley Gazette"],
+      published: iso(on.breaking),
+      summary: "Crews expect the bridge to stay shut through the evening rush while they repair the line.",
+    });
+  }
+  return { stories, failed: [], topCandidates: [] };
+}
+
+const calendar = (now: number): Upcoming[] => [
+  { title: "Spring", detail: "S1 E3", at: iso(now + 5 * HOUR), app: "sonarr" },
+  { title: "Charge", detail: "Digital release", at: iso(now + 28 * HOUR), app: "radarr" },
+  { title: "Sprite Fright", detail: "S2 E1", at: iso(now + 50 * HOUR), app: "sonarr" },
+  { title: "Wing It!", detail: "In cinemas", at: iso(now + 4 * 24 * HOUR), app: "radarr" },
+];
+
+function arr(on: Switches, now: number): ArrData {
+  return {
+    sonarr: { ok: true, series: 87, missing: 3, queued: on.imported === null ? 1 : 0 },
+    radarr: { ok: true, movies: 412, missing: 6, queued: 0 },
+    prowlarr: { ok: true, grabs: 14, queries: 236, failures: 0 },
+    upcoming: calendar(now),
+    ...(on.imported !== null && { added: [{ title: "Spring", detail: "S1 E2", at: iso(on.imported), app: "sonarr" }] }),
+  };
+}
+
+function homebridge(on: Switches, now: number): HomebridgeData {
+  const long = iso(started - 3 * HOUR);
+  const thing = (id: string, name: string, kind: Accessory["kind"], state: string, extra: Partial<Accessory> = {}): Accessory => ({
+    id,
+    name,
+    kind,
+    state,
+    on: false,
+    attention: false,
+    since: long,
+    changed: false,
+    ...extra,
+  });
+  const wet = on.leak !== null;
+  return {
+    rooms: [
+      {
+        name: "Entry",
+        accessories: [thing("lock", "Front door", "lock", "Locked"), thing("garage", "Garage", "garage", "Closed")],
+      },
+      {
+        name: "Kitchen",
+        accessories: [
+          thing("leak", "Under the sink", "leak", wet ? "Leak" : "Dry", wet ? { on: true, attention: true, since: iso(on.leak!), changed: true } : {}),
+          thing("lights", "Kitchen lights", "light", "On", { on: true, level: 70 }),
+          thing("temp", "Kitchen", "temperature", `${Math.round(69 + wave(now, 60_000))}°`),
+        ],
+      },
+    ],
+  };
+}
+
+function pihole(now: number): PiholeData {
+  const hourly = Array.from({ length: 24 }, (_, i) => Math.round(420 + 260 * Math.sin(((i - 6) / 24) * 2 * Math.PI) + 40 * Math.sin(i * 1.7)));
+  const total = 48_210 + Math.round((now - started) / 900);
+  const blocked = Math.round(total * 0.183);
+  return { total, blocked, percent: Math.round((blocked / total) * 1000) / 10, domains: 162_448, blocking: true, hourly };
+}
+
+function proxmox(on: Switches, now: number): ProxmoxData {
+  const cpu = on.hot !== null ? 0.94 + 0.03 * wave(now, 5_000) : 0.18 + 0.06 * wave(now, 19_000);
+  const memory = { used: 41.2 * 2 ** 30, total: 64 * 2 ** 30 };
+  return {
+    cpu,
+    memory,
+    storage: { name: "local-zfs", used: 1.31 * 2 ** 40, total: 3.6 * 2 ** 40 },
+    nodes: [{ name: "pve", online: true, cpu, memory }],
+    guests: { running: 11, stopped: 2 },
+  };
+}
