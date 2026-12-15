@@ -2,7 +2,7 @@
 
 A self-hosted wall dashboard configured in one YAML file. A Node server (Hono) loads the config, fetches widget data and pushes both to every open screen over server-sent events; a React client renders them. It runs on Jacob's homelab and on any monitor that can open a browser.
 
-Follows the workflow standard in the user CLAUDE.md: squash merges, `/ship` to land a PR, `/release` to cut one, bugs fixed when found. Deviations are listed at the end.
+Follows the workflow standard in the user CLAUDE.md: squash merges, `/release` to cut a release,  bugs fixed when found. Deviations are listed at the end.
 
 ## Commands
 
