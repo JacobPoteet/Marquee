@@ -143,6 +143,9 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), versi
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 
+  // An API path nothing above matched is a 404, not the page.
+  app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+
   if (clientRoot) {
     app.use("/*", serveStatic({ root: clientRoot }));
     app.get("*", serveStatic({ root: clientRoot, path: "index.html" }));
