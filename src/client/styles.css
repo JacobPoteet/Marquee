@@ -2655,7 +2655,10 @@ a {
 
 .news-row:hover .news-title,
 .news-top:hover .news-top-title,
-.news-crawl-item:hover .news-crawl-title {
+.news-crawl-item:hover .news-crawl-title,
+.stk-row:hover .stk-symbol,
+.stk-single:hover .stk-symbol,
+.stk-crawl-item:hover .stk-symbol {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
@@ -2720,7 +2723,8 @@ a {
   animation: stk-crawl linear infinite;
 }
 
-.news-crawl:hover .news-crawl-track {
+.news-crawl:hover .news-crawl-track,
+.stk-crawl:hover .stk-crawl-track {
   animation-play-state: paused;
 }
 

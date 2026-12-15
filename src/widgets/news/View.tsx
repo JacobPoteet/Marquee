@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { featured, type Featured } from "./featured.ts";
 import type { NewsData, Story } from "./schema.ts";

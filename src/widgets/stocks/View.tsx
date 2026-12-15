@@ -12,6 +12,9 @@ export function StocksSession({ state }: ViewProps<"stocks">) {
 }
 
 type Row = StocksData["quotes"][number];
+
+// The symbol's quote page on Yahoo Finance, which is where its data comes from.
+export const quotePage = (symbol: string) => `https://finance.yahoo.com/quote/${encodeURIComponent(symbol)}/`;
 const failed = (row: Row): row is Extract<Row, { error: string }> => "error" in row;
 
 export function Stocks({ widget, state }: ViewProps<"stocks">) {
@@ -22,23 +25,25 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   return (
     <ul className={`stk-rows stk-${widget.size}`}>
       {data.quotes.map((row) => (
-        <li key={row.symbol} className="stk-row">
-          <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
-            {row.label}
-            {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
-          </span>
-          {failed(row) ? (
-            <span className="stk-failed">{row.error}</span>
-          ) : (
-            <>
-              <Spark quote={row} />
-              <span className="stk-price">{price(row.price)}</span>
-              <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
-                {signed(row.percent, pct)}
-                {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
-              </span>
-            </>
-          )}
+        <li key={row.symbol}>
+          <a className="stk-row" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+            <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
+              {row.label}
+              {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
+            </span>
+            {failed(row) ? (
+              <span className="stk-failed">{row.error}</span>
+            ) : (
+              <>
+                <Spark quote={row} />
+                <span className="stk-price">{price(row.price)}</span>
+                <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
+                  {signed(row.percent, pct)}
+                  {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
+                </span>
+              </>
+            )}
+          </a>
         </li>
       ))}
     </ul>
@@ -49,19 +54,19 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
 function Single({ row }: { row: Row }) {
   if (failed(row)) {
     return (
-      <div className="stk-single">
+      <a className="stk-single" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
         <span className="stk-symbol">{row.label}</span>
         <span className="stk-failed">{row.error}</span>
-      </div>
+      </a>
     );
   }
   return (
-    <div className="stk-single">
+    <a className="stk-single" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
       <span className="stk-symbol" title={row.name}>{row.label}</span>
       <span className="stk-single-price">{price(row.price)}</span>
       <span className={`stk-change ${tone(row.percent)}`}>{signed(row.percent, pct)}</span>
       <Spark quote={row} />
-    </div>
+    </a>
   );
 }
 
@@ -69,7 +74,7 @@ function Single({ row }: { row: Row }) {
 // the loop has no seam; with reduced motion it sits still and wraps.
 function Crawl({ quotes }: { quotes: Row[] }) {
   const items = quotes.map((row) => (
-    <span key={row.symbol} className="stk-crawl-item">
+    <a key={row.symbol} className="stk-crawl-item" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
       <span className="stk-symbol">{row.label}</span>
       {failed(row) ? (
         <span className="stk-failed">{row.error}</span>
@@ -79,7 +84,7 @@ function Crawl({ quotes }: { quotes: Row[] }) {
           <span className={`stk-change ${tone(row.percent)}`}>{signed(row.percent, pct)}</span>
         </>
       )}
-    </span>
+    </a>
   ));
   // About 8 seconds a symbol keeps the pace readable at any count.
   return (
