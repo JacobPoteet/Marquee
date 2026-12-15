@@ -174,7 +174,8 @@ function compare(): void {
     draw(document.querySelector("#grid-pack")!, repacked, document.querySelector("#stats-pack")!);
     draw(document.querySelector("#grid-fit")!, fitted, document.querySelector("#stats-fit")!);
   };
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(update);
+  // A click mid-transition skips the one running, which rejects its promise.
+  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(update).ready.catch(() => undefined);
   else update();
 }
 compare();
