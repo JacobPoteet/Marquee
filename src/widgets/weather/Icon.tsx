@@ -1,11 +1,34 @@
+import type { CSSProperties } from "react";
 import type { Icon } from "./conditions.ts";
 
+// How much an icon moves. "full" is for a lone icon (the tile's now, the
+// clock); "subtle" for a row of them, where only rain, snow and fog stir;
+// "still" draws the plain figure. styles.css holds the motion, and a screen
+// that asks for reduced motion gets the still figure whatever this says.
+export type Motion = "full" | "subtle" | "still";
+
 // Line icons on a 24-unit grid, drawn in the tile's ink. Clear and partly
-// cloudy switch to a moon at night.
-export function WeatherIcon({ icon, day = true, className }: { icon: Icon; day?: boolean; className?: string }) {
+// cloudy switch to a moon at night. Every moving part rests where the still
+// drawing puts it. `phase` (in seconds) starts the loop part way through, so
+// a row of like icons does not move in step.
+export function WeatherIcon({
+  icon,
+  day = true,
+  className,
+  motion = "still",
+  phase = 0,
+}: {
+  icon: Icon;
+  day?: boolean;
+  className?: string;
+  motion?: Motion;
+  phase?: number;
+}) {
+  const classes = ["wx-icon", `wx-icon-${icon}`, motion !== "still" && `wx-motion-${motion}`, className].filter(Boolean).join(" ");
+  const style = phase ? ({ "--wx-phase": `${-phase}s` } as CSSProperties) : undefined;
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {paths(icon, day)}
+    <svg className={classes} style={style} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths(icon, day, motion === "full")}
     </svg>
   );
 }
@@ -26,44 +49,58 @@ function sun(cx: number, cy: number, r: number, ray: number) {
   return (
     <>
       <circle cx={cx} cy={cy} r={r} />
-      {rays}
+      <g className="wx-rays">{rays}</g>
     </>
   );
 }
 
 function drops(kind: "drizzle" | "rain" | "snow" | "storm") {
   if (kind === "snow") {
-    return [8, 12, 16].map((x, i) => <circle key={x} cx={x} cy={i === 1 ? 21.5 : 20.5} r={0.6} fill="currentColor" />);
+    return [8, 12, 16].map((x, i) => <circle key={x} className="wx-flake" cx={x} cy={i === 1 ? 21.5 : 20.5} r={0.6} fill="currentColor" />);
   }
-  if (kind === "storm") return <path d="M12.5 17.5 10.5 21h3l-2 3" />;
+  if (kind === "storm") return <path className="wx-bolt" d="M12.5 17.5 10.5 21h3l-2 3" />;
   const len = kind === "drizzle" ? 1 : 2.2;
-  return [8.5, 12.5, 16.5].map((x) => <path key={x} d={`M${x} 19.5l-0.6 ${len}`} />);
+  return [8.5, 12.5, 16.5].map((x) => <path key={x} className="wx-drop" d={`M${x} 19.5l-0.6 ${len}`} />);
 }
 
-function paths(icon: Icon, day: boolean) {
+function paths(icon: Icon, day: boolean, stars: boolean) {
   switch (icon) {
     case "clear":
-      return day ? sun(12, 12, 4, 2.2) : <path d={moon} />;
+      if (day) return sun(12, 12, 4, 2.2);
+      return (
+        <>
+          <path className="wx-moon" d={moon} />
+          {/* Two stars in the moon's hollow, only while it moves: the still
+              figure is the moon alone. */}
+          {stars && (
+            <g className="wx-stars" fill="currentColor" stroke="none">
+              <circle className="wx-star" cx={17.5} cy={5} r={0.55} />
+              <circle className="wx-star" cx={20.5} cy={9} r={0.45} />
+            </g>
+          )}
+        </>
+      );
     case "partly":
       return (
         <>
-          {day ? sun(9, 8.5, 3, 1.5) : <path d="M14 9.2A5 5 0 1 1 7.6 3a4 4 0 0 0 6.4 6.2z" />}
-          <path d={smallCloud} />
+          {day ? sun(9, 8.5, 3, 1.5) : <path className="wx-moon" d="M14 9.2A5 5 0 1 1 7.6 3a4 4 0 0 0 6.4 6.2z" />}
+          <path className="wx-cloud" d={smallCloud} />
         </>
       );
     case "cloudy":
-      return <path d={cloud} />;
+      return <path className="wx-cloud" d={cloud} />;
     case "fog":
       return (
         <>
-          <path d="M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 7 3.5 3.5 0 0 0 7 14z" />
-          <path d="M4 18h16M6 21h12" />
+          <path className="wx-cloud" d="M7 14h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 7 3.5 3.5 0 0 0 7 14z" />
+          <path className="wx-mist" d="M4 18h16" />
+          <path className="wx-mist" d="M6 21h12" />
         </>
       );
     default:
       return (
         <>
-          <path d="M7 16h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9 3.5 3.5 0 0 0 7 16z" />
+          <path className="wx-cloud" d="M7 16h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.1 9 3.5 3.5 0 0 0 7 16z" />
           {drops(icon)}
         </>
       );
