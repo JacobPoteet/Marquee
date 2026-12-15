@@ -9,6 +9,7 @@ import { Homelab, HomelabSummary } from "./homelab/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
+import { Stocks, StocksSession } from "./stocks/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
 import { Weather } from "./weather/View.tsx";
 
@@ -50,4 +51,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   pihole: { component: Pihole, title: "Pi-hole" },
   proxmox: { component: Proxmox, aside: ProxmoxSummary, title: "Proxmox" },
   weather: { component: Weather },
+  stocks: { component: Stocks, aside: StocksSession, title: "Markets" },
 };

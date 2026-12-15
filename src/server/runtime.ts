@@ -123,7 +123,8 @@ export class WidgetRuntime {
     const changed = !sameView(instance.state, next);
     instance.state = next;
     if (changed) this.#emit(id, next);
-    instance.timer = setTimeout(() => void this.#run(id, instance), every);
+    const wait = next.status === "ok" && instance.provider.next ? Math.max(1000, instance.provider.next(instance.widget, next.data)) : every;
+    instance.timer = setTimeout(() => void this.#run(id, instance), wait);
   }
 
   #emit(id: string, state: WidgetState): void {

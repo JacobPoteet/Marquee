@@ -11,6 +11,10 @@ export type Provider<W extends Widget = Widget> = {
   // Such a widget gets no timer and no state, and its tile shows no loading.
   enabled?: (widget: W) => boolean;
   every: (widget: W) => number;
+  // After a fetch that worked, how long to wait before the next one, when it
+  // depends on what came back, such as quotes that refresh faster while a
+  // market is open. Defaults to `every`; a failed fetch always waits `every`.
+  next?: (widget: W, data: unknown) => number;
   fetch: (widget: W, signal: AbortSignal, memory: Map<string, unknown>) => Promise<unknown>;
   // Config keys the browser must never see, such as `key`, `password` or a
   // nested `sonarr.key`, or `clients.*.password` for every item of a list.

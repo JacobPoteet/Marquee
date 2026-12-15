@@ -1,0 +1,122 @@
+import type { ViewProps } from "../views.ts";
+import type { Quote, StocksData } from "./schema.ts";
+
+const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
+
+// "After hours" beside the tile's name.
+export function StocksSession({ state }: ViewProps<"stocks">) {
+  const data = state?.data as StocksData | undefined;
+  if (!data?.session) return null;
+  return <span className={`stk-session stk-session-${data.session}`}>{SESSION[data.session]}</span>;
+}
+
+type Row = StocksData["quotes"][number];
+const failed = (row: Row): row is Extract<Row, { error: string }> => "error" in row;
+
+export function Stocks({ widget, state }: ViewProps<"stocks">) {
+  const data = state?.data as StocksData | undefined;
+  if (!data) return null;
+  if (widget.view === "crawl") return <Crawl quotes={data.quotes} />;
+  if (widget.size === "small") return <Single row={data.quotes[0]!} />;
+  return (
+    <ul className={`stk-rows stk-${widget.size}`}>
+      {data.quotes.map((row) => (
+        <li key={row.symbol} className="stk-row">
+          <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
+            {row.label}
+            {widget.size === "large" && !failed(row) && row.name !== row.label && <span className="stk-name">{row.name}</span>}
+          </span>
+          {failed(row) ? (
+            <span className="stk-failed">{row.error}</span>
+          ) : (
+            <>
+              <Spark quote={row} />
+              <span className="stk-price">{price(row.price)}</span>
+              <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
+                {signed(row.percent, pct)}
+                {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// A small tile: the first symbol, large.
+function Single({ row }: { row: Row }) {
+  if (failed(row)) {
+    return (
+      <div className="stk-single">
+        <span className="stk-symbol">{row.label}</span>
+        <span className="stk-failed">{row.error}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="stk-single">
+      <span className="stk-symbol" title={row.name}>{row.label}</span>
+      <span className="stk-single-price">{price(row.price)}</span>
+      <span className={`stk-change ${tone(row.percent)}`}>{signed(row.percent, pct)}</span>
+      <Spark quote={row} />
+    </div>
+  );
+}
+
+// One line of quotes that scrolls along the tile. The list is drawn twice so
+// the loop has no seam; with reduced motion it sits still and wraps.
+function Crawl({ quotes }: { quotes: Row[] }) {
+  const items = quotes.map((row) => (
+    <span key={row.symbol} className="stk-crawl-item">
+      <span className="stk-symbol">{row.label}</span>
+      {failed(row) ? (
+        <span className="stk-failed">{row.error}</span>
+      ) : (
+        <>
+          <span className="stk-crawl-price">{price(row.price)}</span>
+          <span className={`stk-change ${tone(row.percent)}`}>{signed(row.percent, pct)}</span>
+        </>
+      )}
+    </span>
+  ));
+  // About 4 seconds a symbol keeps the pace readable at any count.
+  return (
+    <div className="stk-crawl" aria-label="Quotes">
+      <div className="stk-crawl-track" style={{ animationDuration: `${Math.max(20, quotes.length * 4)}s` }}>
+        <span className="stk-crawl-run">{items}</span>
+        <span className="stk-crawl-run" aria-hidden="true">
+          {items}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// The day so far, with a dotted line at the previous close.
+function Spark({ quote }: { quote: Quote }) {
+  const values = quote.spark;
+  if (values.length < 2) return <span className="stk-spark" />;
+  const lo = Math.min(...values, quote.previousClose);
+  const hi = Math.max(...values, quote.previousClose);
+  const span = hi - lo || 1;
+  const y = (v: number) => (40 - ((v - lo) / span) * 36 - 2).toFixed(1);
+  const points = values.map((v, i) => `${((i / (values.length - 1)) * 120).toFixed(1)},${y(v)}`).join(" ");
+  return (
+    <svg className={`stk-spark ${tone(quote.percent)}`} viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="0" x2="120" y1={y(quote.previousClose)} y2={y(quote.previousClose)} className="stk-spark-base" vectorEffect="non-scaling-stroke" />
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+const tone = (n: number) => (n > 0.005 ? "is-up" : n < -0.005 ? "is-down" : "is-flat");
+
+// Two decimals, more for prices under a dollar, and none past 10,000.
+function price(n: number): string {
+  const digits = n >= 10_000 ? 0 : n < 1 ? 4 : 2;
+  return n.toLocaleString([], { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+const pct = (n: number) => `${Math.abs(n).toFixed(2)}%`;
+// A true minus sign, as the canvas sets it.
+const signed = (n: number, format: (n: number) => string) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${format(Math.abs(n))}`;
