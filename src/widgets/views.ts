@@ -6,6 +6,7 @@ import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
+import { Pihole } from "./pihole/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
 
@@ -40,4 +41,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   arr: { component: Arr, title: "Library" },
   qbittorrent: { component: Qbittorrent, title: "Downloads" },
   tautulli: { component: Tautulli, aside: TautulliSummary, title: "Plex" },
+  pihole: { component: Pihole, title: "Pi-hole" },
 };
