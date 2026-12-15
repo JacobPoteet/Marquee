@@ -1,12 +1,13 @@
 import type { ViewProps } from "../views.ts";
-import { condition } from "./conditions.ts";
+import { condition, intensity } from "./conditions.ts";
 import { WeatherIcon } from "./Icon.tsx";
+import { Sky } from "./Sky.tsx";
 import type { WeatherData } from "./location.ts";
 
 // Now in big serif with the sky and today's range; the next 12 hours across
-// the tile; and, on tall and large tiles, the next five days. The now icon
-// moves, the hourly row stirs a little, each hour out of step with the next,
-// and the daily row stays still.
+// the tile; and, on tall and large tiles, the next five days. The weather now
+// is a small living sky (Sky.tsx). The hourly icons stir a little, each hour
+// out of step with the next, and the daily row stays still.
 export function Weather({ widget, state }: ViewProps<"weather">) {
   const data = state?.data as WeatherData | undefined;
   if (!data) return null;
@@ -17,7 +18,7 @@ export function Weather({ widget, state }: ViewProps<"weather">) {
   return (
     <div className={`wx wx-${widget.size}`}>
       <div className="wx-now">
-        <WeatherIcon className="wx-now-icon" icon={now.icon} day={data.now.day} motion="full" />
+        <Sky className="wx-now-scene" icon={now.icon} day={data.now.day} intensity={intensity(data.now.code)} />
         <span className="wx-now-temp">{data.now.temp}°</span>
         <span className="wx-now-words">
           <span className="wx-now-sky">{now.words}</span>
@@ -73,7 +74,7 @@ export function ClockWeather({ data }: { data: WeatherData }) {
   const now = condition(data.now.code);
   return (
     <div className="clock-wx">
-      <WeatherIcon className="clock-wx-icon" icon={now.icon} day={data.now.day} motion="full" />
+      <Sky className="clock-wx-scene" icon={now.icon} day={data.now.day} intensity={intensity(data.now.code)} />
       <span className="clock-wx-temp">{data.now.temp}°</span>
       <span className="clock-wx-words">
         <span className="clock-wx-sky">{now.words}</span>

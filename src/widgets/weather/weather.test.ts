@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../../server/config.ts";
 import type { WidgetOf } from "../schemas.ts";
-import { condition } from "./conditions.ts";
+import { condition, intensity } from "./conditions.ts";
 import type { Location } from "./location.ts";
 import { forecast } from "./openmeteo.ts";
 import { clockProvider } from "./provider.ts";
@@ -95,6 +95,13 @@ describe("forecast", () => {
 });
 
 describe("conditions", () => {
+  it("grades rain and snow light, moderate or heavy for the living sky", () => {
+    expect([61, 63, 65].map(intensity)).toEqual(["light", "moderate", "heavy"]);
+    expect([71, 73, 75].map(intensity)).toEqual(["light", "moderate", "heavy"]);
+    expect([51, 80, 82, 99].map(intensity)).toEqual(["light", "light", "heavy", "heavy"]);
+    expect(intensity(3)).toBe("moderate");
+  });
+
   it("names every WMO code Open-Meteo sends, and an unknown one plainly", () => {
     for (const code of [0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99]) {
       expect(condition(code).words).not.toBe("Unsettled");
