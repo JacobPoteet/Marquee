@@ -17,8 +17,15 @@ export function useConfigState(): { state: ConfigState | null; widgets: WidgetSt
   useEffect(() => {
     let events: EventSource;
     let lastSeen = Date.now();
+    let build: string | null | undefined;
     const open = () => {
       events = new EventSource("/api/events");
+      events.addEventListener("hello", (event) => {
+        lastSeen = Date.now();
+        const next = (JSON.parse((event as MessageEvent<string>).data) as { build: string | null }).build;
+        if (build === undefined) build = next;
+        else if (next !== null && next !== build) reloadForUpgrade();
+      });
       events.addEventListener("config", (event) => {
         lastSeen = Date.now();
         setState(JSON.parse((event as MessageEvent<string>).data) as ConfigState);
@@ -64,4 +71,10 @@ export function useConfigState(): { state: ConfigState | null; widgets: WidgetSt
   }, []);
 
   return { state, widgets, connected, refresh };
+}
+
+// The server now serves a newer client than this screen runs. Reloading picks
+// it up; the short wait spreads the reloads of many screens a little.
+export function reloadForUpgrade(): void {
+  setTimeout(() => window.location.reload(), 1000 + Math.random() * 4000);
 }

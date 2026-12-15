@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app.ts";
+import { buildId, createApp } from "./app.ts";
 import { EditGate } from "./edit-gate.ts";
 import { WidgetRuntime } from "./runtime.ts";
 import { ConfigStore } from "./store.ts";
@@ -37,6 +37,29 @@ describe("routes", () => {
     const page = await app.request("/somewhere");
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("<title>Marquee</title>");
+  });
+});
+
+describe("build id", () => {
+  it("names the built client, changes with it, and is null in dev", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "marquee-build-"));
+    writeFileSync(join(dir, "index.html"), '<script src="/assets/index-aaa.js"></script>');
+    const first = buildId(dir);
+    expect(first).toMatch(/^[0-9a-f]{12}$/);
+    writeFileSync(join(dir, "index.html"), '<script src="/assets/index-bbb.js"></script>');
+    expect(buildId(dir)).not.toBe(first);
+    expect(buildId(null)).toBeNull();
+  });
+
+  it("opens each event stream with the build", async () => {
+    const { app } = await setup();
+    const response = await app.request("/api/events");
+    const reader = response.body!.getReader();
+    const { value } = await reader.read();
+    await reader.cancel();
+    const text = new TextDecoder().decode(value);
+    expect(text.startsWith("event: hello\n")).toBe(true);
+    expect(text).toMatch(/"build":"[0-9a-f]{12}"/);
   });
 });
 
