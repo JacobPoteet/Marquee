@@ -84,3 +84,14 @@ pages:
       #   every: 5
       #   clients:
       #     - { name: qBittorrent, url: "http://qbittorrent.lan:8080", username: admin, password: "${QB_PASSWORD}" }
+
+      # What is playing on Plex, read through Tautulli: a row per stream with
+      # its poster, who is watching, direct play or transcode, and progress.
+      # Nobody watching, the tile says so and counts what is ready. The API
+      # key is in Tautulli under Settings, Web Interface. `link` is where a
+      # click goes. Uncomment once TAUTULLI_KEY is in .env.
+      # - type: tautulli
+      #   size: tall
+      #   url: "http://tautulli.lan:8181"
+      #   key: "${TAUTULLI_KEY}"
+      #   link: "https://app.plex.tv"

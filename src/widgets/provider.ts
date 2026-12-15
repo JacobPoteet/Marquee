@@ -13,7 +13,14 @@ export type Provider<W extends Widget = Widget> = {
   // nested `sonarr.key`, or `clients.*.password` for every item of a list.
   // Values written as ${NAME} are stripped too, whatever their key.
   secret?: readonly string[];
+  // Files the tile shows that need a credential to fetch, such as posters
+  // behind an API key. A screen asks for /api/widgets/<id>/assets/<name>,
+  // and the provider fetches it with the widget's own credentials. Return
+  // null for a name the provider did not hand out itself.
+  asset?: (widget: W, name: string, signal: AbortSignal, memory: Map<string, unknown>) => Promise<Asset | null>;
 };
+
+export type Asset = { body: Uint8Array<ArrayBuffer>; type: string };
 
 export type Providers = { [T in WidgetType]?: Provider<WidgetOf<T>> };
 

@@ -2,6 +2,7 @@ import type { Providers } from "./provider.ts";
 import { arrProvider } from "./arr/provider.ts";
 import { homelabProvider } from "./homelab/provider.ts";
 import { qbittorrentProvider } from "./qbittorrent/provider.ts";
+import { tautulliProvider } from "./tautulli/provider.ts";
 
 // Server side: the providers for widget types that fetch data. Kept apart
 // from views.ts so the browser bundle never pulls in server code.
@@ -9,4 +10,5 @@ export const providers: Providers = {
   homelab: homelabProvider,
   arr: arrProvider,
   qbittorrent: qbittorrentProvider,
+  tautulli: tautulliProvider,
 };

@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -56,6 +56,10 @@ The `arr` tile shows how many movies Radarr has, how many series Sonarr has and 
 ### Downloads
 
 The `qbittorrent` tile shows download speed and each active download with its progress, or "Idle" and how many torrents are seeding. List one or more Web UIs under `clients`, each with its `url` and, unless the Web UI lets Marquee in without a login, a `username` and `password` (keep the password in `.env`). A client that can't connect says why in qBittorrent's own terms, such as "Username or password refused" or "Answered 401: Unauthorized", while the others keep their numbers.
+
+### Plex
+
+The `tautulli` tile reads Plex through Tautulli; Marquee never calls Plex itself. While someone watches it lists each stream with its poster, the viewer, how far in they are, and whether it plays direct or transcodes. Nobody watching, it says "Nothing playing" and how many movies and shows are ready. Give it Tautulli's `url` and its API key (Settings, Web Interface) as `${TAUTULLI_KEY}`, and optionally a `link` for clicks, such as `https://app.plex.tv`. Posters come through Marquee's server, so the key never reaches a screen.
 
 ### Edit bookmarks from the wall
 
