@@ -1110,3 +1110,159 @@ a {
     transition: none;
   }
 }
+
+/* Plex (Tautulli) */
+
+.plex-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plex-idle {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.plex-idle-head {
+  font-family: var(--font-serif);
+  font-size: min(2.9rem, 15cqw, 22cqh);
+  line-height: 1;
+}
+
+.plex-idle-sub {
+  font-size: 1.05rem;
+  color: var(--tile-sub);
+}
+
+.plex {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.plex-streams {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.plex-small .plex-streams,
+.plex-wide .plex-streams {
+  margin-top: auto;
+  gap: 0.75rem;
+}
+
+/* A wide tile sets its streams side by side. */
+.plex-wide .plex-streams {
+  flex-direction: row;
+  gap: 2rem;
+}
+
+.plex-wide .plex-streams > li {
+  flex: 1;
+  min-width: 0;
+}
+
+.plex-stream {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.plex-stream:not(:has(.plex-poster)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.plex-poster {
+  display: block;
+  width: 3.9rem;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.6rem;
+  object-fit: cover;
+  background: var(--color-grey-600);
+}
+
+.plex-stream-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.plex-stream-title {
+  font-family: var(--font-serif);
+  font-size: min(1.75rem, 12cqw);
+  line-height: 1.05;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plex-stream-sub {
+  display: flex;
+  overflow: hidden;
+  gap: 0.3em;
+  font-size: 0.95rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+/* The name gives way first; how the stream plays always shows. */
+.plex-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plex-mode {
+  flex: none;
+  font-weight: 600;
+  color: var(--up);
+}
+
+.plex-mode.is-transcode {
+  color: var(--down);
+}
+
+.plex-progress {
+  height: 0.3rem;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: var(--tile-edge);
+  overflow: hidden;
+}
+
+.plex-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tile-ink);
+  transition: width 1s ease;
+}
+
+/* A paused stream's bar stops looking live. */
+.plex-stream.is-paused .plex-progress > span {
+  background: var(--tile-sub);
+}
+
+.plex-more {
+  font-size: 0.9rem;
+  color: var(--tile-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plex-progress > span {
+    transition: none;
+  }
+}
