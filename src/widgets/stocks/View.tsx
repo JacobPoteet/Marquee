@@ -16,7 +16,7 @@ const failed = (row: Row): row is Extract<Row, { error: string }> => "error" in 
 export function Stocks({ widget, state }: ViewProps<"stocks">) {
   const data = state?.data as StocksData | undefined;
   if (!data) return null;
-  if (widget.view === "crawl") return <Crawl quotes={data.quotes} />;
+  if (widget.view === "crawl" || widget.view === "ticker") return <Crawl quotes={data.quotes} />;
   if (widget.size === "small") return <Single row={data.quotes[0]!} />;
   return (
     <ul className={`stk-rows stk-${widget.size}`}>

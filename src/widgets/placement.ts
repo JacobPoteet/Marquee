@@ -44,9 +44,15 @@ const growsFromSmall: Partial<Record<string, TileSize>> = {
 
 type Placed = { type: string; size: TileSize; busy: (typeof busySizes)[number]; view?: unknown };
 
+// A widget shown as a ticker runs along the bottom of the screen, outside the
+// grid, so the fitter leaves it out.
+export function isTicker(widget: object): boolean {
+  return "view" in widget && widget.view === "ticker";
+}
+
 // The size a widget takes while busy, or null when it never grows.
 export function busySize(widget: Placed): TileSize | null {
-  if (widget.busy === "none") return null;
+  if (widget.busy === "none" || isTicker(widget)) return null;
   let size: TileSize | undefined;
   if (widget.busy !== "auto") size = widget.busy;
   else if (!(widget.type in growsFromSmall)) return null;

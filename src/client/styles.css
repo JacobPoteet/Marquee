@@ -276,6 +276,13 @@ a {
   line-height: 1.1;
 }
 
+/* A tile that scrolls shows its scrollbar only under the mouse, so the wall
+   carries no scrollbars nobody is using. */
+.bookmarks:not(:hover),
+.lab:not(:hover) {
+  scrollbar-color: transparent transparent;
+}
+
 /* Bookmarks */
 
 .bookmarks {
@@ -358,6 +365,88 @@ a {
 .bookmark-host {
   font-size: 0.8rem;
   color: var(--tile-sub);
+}
+
+/* Tickers: a news or stocks crawl with `view: ticker` runs in a full-width
+   band along the bottom edge, and the grid above gets shorter to make room. */
+
+.screen-ticker {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen-ticker > .wall {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding-bottom: 1.25rem;
+}
+
+.tickers {
+  display: flex;
+  flex-direction: column;
+}
+
+.tile.tile-band {
+  flex: none;
+  height: 4.25rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 0 2.5rem;
+  border-radius: 0;
+  border-width: 1px 0 0;
+}
+
+.tile-band .tile-head {
+  flex: none;
+}
+
+.tile-band .tile-title {
+  font-size: 1.6rem;
+}
+
+.tile-band .news-crawl-wrap,
+.tile-band .stk-crawl {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.tile-band .news-pinned {
+  flex: 0 1 30%;
+}
+
+.tile-band .news-crawl-title {
+  font-size: 1.45rem;
+}
+
+.tile-band .stk-crawl-price {
+  font-size: 1.6rem;
+}
+
+/* The ticker covers the bottom-left corner, so the button moves to the top. */
+:root:has(.tickers) .backdrop-next {
+  top: 0.6rem;
+  bottom: auto;
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  .screen-ticker {
+    height: auto;
+    display: block;
+  }
+  .tickers {
+    position: sticky;
+    bottom: 0;
+  }
+  .tile.tile-band {
+    min-height: 0;
+    height: 3.75rem;
+    padding: 0 1rem;
+    gap: 1rem;
+  }
 }
 
 /* Next background: sits in the wall's bottom-left margin, clear of the tiles,

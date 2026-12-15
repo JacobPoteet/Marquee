@@ -818,7 +818,8 @@
                       "type": "string",
                       "enum": [
                         "rows",
-                        "crawl"
+                        "crawl",
+                        "ticker"
                       ]
                     },
                     "source": {
@@ -909,7 +910,8 @@
                       "type": "string",
                       "enum": [
                         "rows",
-                        "crawl"
+                        "crawl",
+                        "ticker"
                       ]
                     },
                     "max_age": {

@@ -3,7 +3,7 @@ import { widgetId, type Widget, type WidgetState } from "../shared/schema.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
-import { span } from "../widgets/placement.ts";
+import { isTicker, span } from "../widgets/placement.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
@@ -16,6 +16,8 @@ export function App() {
 
   const pageWidgets = config?.pages[0]?.widgets;
   const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0);
+  // News or stocks shown as a ticker, in a band under the grid.
+  const tickers = (pageWidgets ?? NONE).flatMap((widget, index) => (isTicker(widget) ? [{ widget, index }] : []));
   const [floating, setFloating] = useState<string | null>(null);
 
   // Typing anywhere on the wall opens search: the search tile takes the key,
@@ -42,19 +44,30 @@ export function App() {
     <>
       <Backdrop background={config?.background} />
       {config?.pages[0] && (
-        <main className="wall">
-          {config.pages[0].widgets.map((widget, index) => (
-            <Tile
-              key={index}
-              widget={widget}
-              place={places[index]}
-              index={index}
-              state={widgets[widgetId(0, index)]}
-              edit={edit}
-              page={config.pages[0]!.widgets}
-            />
-          ))}
-        </main>
+        <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
+          <main className="wall">
+            {config.pages[0].widgets.map((widget, index) =>
+              isTicker(widget) ? null : (
+                <Tile
+                  key={index}
+                  widget={widget}
+                  place={places[index]}
+                  index={index}
+                  state={widgets[widgetId(0, index)]}
+                  edit={edit}
+                  page={config.pages[0]!.widgets}
+                />
+              ),
+            )}
+          </main>
+          {tickers.length > 0 && (
+            <footer className="tickers">
+              {tickers.map(({ widget, index }) => (
+                <Tile key={index} widget={widget} place={undefined} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} band />
+              ))}
+            </footer>
+          )}
+        </div>
       )}
       {floating !== null && pageWidgets && (
         <div className="search-floating">
@@ -80,11 +93,12 @@ export function App() {
 
 const NONE: readonly Widget[] = [];
 
-type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[] };
+type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[]; band?: boolean };
 
 // The frame every widget shares: the glass tile, its italic name, and the
 // loading, stale and error states, so a widget's view only draws its data.
-function Tile({ widget: configured, place, index, state, edit, page }: TileProps) {
+// A `band` tile is a ticker: one line across the bottom of the screen.
+function Tile({ widget: configured, place, index, state, edit, page, band = false }: TileProps) {
   // The view draws at the size the wall gave the tile, which follows activity.
   const widget = place && place.size !== configured.size ? ({ ...configured, size: place.size } as Widget) : configured;
   const view = views[widget.type];
@@ -99,7 +113,7 @@ function Tile({ widget: configured, place, index, state, edit, page }: TileProps
 
   return (
     <section
-      className={`tile size-${widget.size} tile-${widget.type}${failed ? " tile-error" : ""}${status === "stale" ? " tile-stale" : ""}${place?.ring ? " tile-ring" : ""}`}
+      className={`tile ${band ? "tile-band" : `size-${widget.size}`} tile-${widget.type}${failed ? " tile-error" : ""}${status === "stale" ? " tile-stale" : ""}${place?.ring ? " tile-ring" : ""}`}
       style={{
         gridColumn: place?.col === undefined ? undefined : `${place.col + 1} / span ${span[widget.size].w}`,
         gridRow: place?.row === undefined ? undefined : `${place.row + 1} / span ${span[widget.size].h}`,

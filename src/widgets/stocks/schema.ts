@@ -14,8 +14,9 @@ export const stocksSchema = z.object({
   title: z.string().default("Markets"),
   symbols: z.array(symbol).min(1),
   // rows: a row per symbol with a day sparkline. crawl: one line that
-  // scrolls along the tile, for many symbols.
-  view: z.enum(["rows", "crawl"]).default("rows"),
+  // scrolls along the tile, for many symbols. ticker: that line in a band
+  // along the bottom of the screen, outside the grid, so `size` does not apply.
+  view: z.enum(["rows", "crawl", "ticker"]).default("rows"),
   // Where quotes come from. Yahoo needs no key.
   source: z.enum(["yahoo"]).default("yahoo"),
 });
