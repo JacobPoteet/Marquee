@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Marquee: a wall dashboard that makes room for what's happening</title>
+    <meta name="description" content="Marquee is a self-hosted dashboard for a spare monitor, set up in one YAML file. When something happens, its tile grows and the quiet tiles make room." />
+    <meta property="og:title" content="Marquee" />
+    <meta property="og:description" content="A self-hosted wall dashboard, set up in one YAML file, that grows the tile where something is happening." />
+    <meta property="og:type" content="website" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141413'/%3E%3Crect x='5' y='7' width='12' height='12' rx='2' fill='%23faf9f5'/%3E%3Crect x='19' y='7' width='8' height='5' rx='1.5' fill='%23b0aea5'/%3E%3Crect x='19' y='14' width='8' height='5' rx='1.5' fill='%23d97757'/%3E%3Crect x='5' y='21' width='22' height='4' rx='1.5' fill='%23b0aea5'/%3E%3C/svg%3E" />
+    <script type="module" src="./page.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="wordmark" href="#">Marquee</a>
+        <nav class="nav" aria-label="Sections">
+          <a href="#demo">The wall</a>
+          <a href="#fitter" class="opt">Making room</a>
+          <a href="#director" class="opt">Pacing</a>
+          <a href="#setup">Set it up</a>
+          <a href="https://github.com/JacobPoteet/Marquee">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap">
+        <p class="kicker">Self-hosted wall dashboard</p>
+        <h1>A screen that makes room for <em>whatever is happening.</em></h1>
+        <p class="lede">
+          Marquee fills a spare monitor with your clock, weather, homelab, media, markets and news, set up in one YAML file.
+          When a service goes down or someone starts a movie, that tile grows and the quiet ones step aside.
+        </p>
+      </section>
+
+      <section id="demo" class="demo wrap" aria-label="Live demo">
+        <div class="demo-grid">
+          <figure class="monitor">
+            <div class="screen">
+              <iframe id="wall" src="./demo/" title="Marquee demo wall, running in your browser" width="1600" height="900"></iframe>
+            </div>
+            <figcaption>
+              The real Marquee, running in your browser on made-up data, ten times faster than a real wall.
+              <a href="./demo/">Open it full screen</a>
+            </figcaption>
+          </figure>
+
+          <aside class="panel" aria-label="Demo controls">
+            <div class="panel-head">
+              <h2 class="panel-title">Make something happen</h2>
+              <button id="autoplay" type="button" class="toggle-small" aria-pressed="true">Autoplay</button>
+            </div>
+            <ul class="switches">
+              <li><button type="button" data-event="outage" aria-pressed="false"><span>The NAS stops answering</span><i>alert</i></button></li>
+              <li><button type="button" data-event="watch" aria-pressed="false"><span>Someone starts watching Plex</span></button></li>
+              <li><button type="button" data-event="watch2" aria-pressed="false"><span>A second viewer joins</span></button></li>
+              <li><button type="button" data-event="download" aria-pressed="false"><span>A download starts</span></button></li>
+              <li><button type="button" data-event="breaking" aria-pressed="false"><span>Two feeds run the same story</span></button></li>
+              <li><button type="button" data-event="imported" aria-pressed="false"><span>Sonarr imports an episode</span></button></li>
+              <li><button type="button" data-event="leak" aria-pressed="false"><span>The leak sensor gets wet</span><i>alert</i></button></li>
+              <li><button type="button" data-event="hot" aria-pressed="false"><span>Proxmox runs above 90%</span><i>alert</i></button></li>
+            </ul>
+            <h2 class="panel-title">Director's log</h2>
+            <ol id="log" class="log" aria-live="polite"></ol>
+          </aside>
+        </div>
+
+        <details class="yaml">
+          <summary>Edit the demo's <code>dashboard.yaml</code></summary>
+          <p>
+            Marquee rereads the file each time you save it, and every open screen updates in place. Change a size, a title or the order of
+            the widgets. A typo leaves the last good layout up with the problem printed over it, since nobody watches the terminal while the wall runs.
+          </p>
+          <div class="yaml-actions">
+            <button id="yaml-break" type="button">Break it: <code>size: huge</code></button>
+            <button id="yaml-reset" type="button">Put it back</button>
+          </div>
+          <textarea id="yaml" spellcheck="false" aria-label="dashboard.yaml"></textarea>
+        </details>
+      </section>
+
+      <section class="story wrap">
+        <div class="story-text">
+          <h2>Why build another dashboard</h2>
+          <p>
+            I ran <a href="https://gethomepage.dev">Homepage</a> on the monitor beside my desk, mostly as a screensaver. It works as a bookmark
+            page with widgets bolted on: four stock quotes on a slow refresh, a row of service tiles, and a Plex box that said
+            &ldquo;No Active Streams&rdquo; in the same square whether a movie played or not. I wanted quotes that refresh, a news crawl and my cameras.
+          </p>
+          <p>
+            Above all I wanted the thing worth looking at to get bigger, and nothing to move while nothing happens. That idea drives most of
+            the code: the server decides how busy each widget is, the director paces the changes, and the fitter on each screen finds the room.
+          </p>
+        </div>
+      </section>
+
+      <section id="fitter" class="section wrap">
+        <div class="section-head">
+          <p class="kicker">Space follows activity</p>
+          <h2>Make room without losing your place</h2>
+          <p>
+            Every tile has a home: the spot it takes on a quiet wall. When one grows, something has to give. The easy answer packs all the
+            tiles again from the top-left corner, the way a CSS grid with dense flow would. It finds room, and it scatters the wall: your eyes
+            go to where Markets lives and find Downloads there instead.
+          </p>
+          <p>
+            Marquee's fitter searches for the arrangement that moves tiles the least. A move costs its distance from home, and a growing tile
+            pays three times as much to move, so it stays put and its neighbours shift. Quiet tiles listed last shrink first.
+            Both grids below use the same tile sizes. Only the placement differs.
+          </p>
+        </div>
+        <div class="compare">
+          <div class="chips-row">
+            <span class="chips-label">Busy now</span>
+            <div id="busy-chips" class="chips"></div>
+          </div>
+          <div class="compare-grids">
+            <figure>
+              <figcaption><b>Packed from scratch</b><span id="stats-pack" class="stats"></span></figcaption>
+              <div id="grid-pack" class="mini-grid"></div>
+            </figure>
+            <figure>
+              <figcaption><b>Marquee's fitter</b><span id="stats-fit" class="stats"></span></figcaption>
+              <div id="grid-fit" class="mini-grid"></div>
+            </figure>
+          </div>
+          <p class="note">Both grids run in your browser on Marquee's own <code>layout.ts</code>: <code>pack</code> on the left, <code>fit</code> on the right. A clay edge marks a tile that grew.</p>
+        </div>
+      </section>
+
+      <section id="director" class="section wrap">
+        <div class="section-head">
+          <p class="kicker">Pacing</p>
+          <h2>One change at a time</h2>
+          <p>
+            If every poll could resize a tile, the wall would twitch all day. The server's director grants one grow or shrink at a time,
+            20 seconds apart, and the tile that has waited longest goes first. An alert skips the line. Every screen gets the same grant at the
+            same moment, so two monitors never disagree.
+          </p>
+        </div>
+        <div class="rules">
+          <dl>
+            <div><dt>Homelab</dt><dd>grows once a service has been down for a minute, and shrinks two minutes after it comes back</dd></div>
+            <div><dt>Proxmox</dt><dd>grows after five minutes above 90% CPU or memory</dd></div>
+            <div><dt>Plex</dt><dd>grows while anyone streams: wide for one, large for two or more</dd></div>
+            <div><dt>Downloads</dt><dd>grows while anything downloads, and settles 30 seconds after the queue empties</dd></div>
+            <div><dt>Home</dt><dd>alerts at once on a leak, smoke or CO, and after ten minutes on a door left open</dd></div>
+            <div><dt>News</dt><dd>grows while a top story holds the top slot, or when two feeds carry one story within 15 minutes</dd></div>
+          </dl>
+          <div class="rules-side">
+            <p>
+              Each widget waits before it grows or shrinks back, so a service that drops out for twenty seconds never makes the wall pulse. When a tile grows for a real
+              reason, it pulses a clay ring four times and keeps the ring until you move the mouse, so you can see what changed while you were away.
+            </p>
+            <p>
+              After ten minutes with nothing moving, the director shows off one widget at a time for two minutes: the clock's forecast, the
+              market's movers, the shows coming this week. Anything real ends the show. Leave the demo alone for a minute to see it.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section wrap">
+        <div class="section-head">
+          <p class="kicker">Architecture</p>
+          <h2>The server holds the keys</h2>
+          <p>
+            The wall hangs where anyone can walk up to it, with no login. So the browser never talks to Sonarr, Proxmox or your cameras.
+            The server calls each API on its own timer, strips every credential, and pushes the result to each screen over server-sent events.
+          </p>
+        </div>
+        <div class="arch" role="img" aria-label="dashboard.yaml and .env feed the Marquee server. The server calls your homelab and web APIs, one timer per widget, and pushes widget data to every screen over server-sent events.">
+          <div class="arch-col">
+            <div class="box"><code>dashboard.yaml</code><span>layout and widgets, reread on save</span></div>
+            <div class="box"><code>.env</code><span>API keys, written as <code>${NAME}</code></span></div>
+          </div>
+          <div class="arrow" aria-hidden="true"></div>
+          <div class="box box-server">
+            <b>Marquee server</b>
+            <span>Node and Hono, no build step</span>
+            <ul>
+              <li>validates the file, keeps the last good one</li>
+              <li>one timer per widget, one call per API however many screens</li>
+              <li>works out how busy each widget is</li>
+              <li>the director grants each change</li>
+            </ul>
+          </div>
+          <div class="arrow" aria-hidden="true"><span>SSE</span></div>
+          <div class="arch-col">
+            <div class="box"><b>Office monitor</b><span>React, data only, no keys</span></div>
+            <div class="box"><b>Second screen</b><span>the same wall, the same moment</span></div>
+          </div>
+        </div>
+        <ul class="facts">
+          <li><b>One poll, many screens.</b> Two screens on a rate-limited API cost the same calls as one.</li>
+          <li><b>Levels on the server, layout on the screen.</b> Every screen agrees on what is busy, and each fits it to its own shape. A phone stacks the tiles instead.</li>
+          <li><b>Edits keep your comments.</b> Add a bookmark from the wall and Marquee rewrites only that YAML node, after an edit code you set.</li>
+        </ul>
+      </section>
+
+      <section class="section wrap">
+        <div class="section-head">
+          <p class="kicker">Widgets</p>
+          <h2>What it shows today</h2>
+        </div>
+        <ul class="widgets">
+          <li><b>Clock</b>with the weather and a forecast chart</li>
+          <li><b>Weather</b>a small living sky, from Open-Meteo with no key</li>
+          <li><b>Bookmarks</b>with each site's icon, editable from the wall</li>
+          <li><b>Search</b>start typing anywhere on the wall</li>
+          <li><b>Homelab</b>up or down for each service, with how long</li>
+          <li><b>Library</b>Sonarr, Radarr and Prowlarr counts and the calendar</li>
+          <li><b>Downloads</b>qBittorrent speed and each download's progress</li>
+          <li><b>Plex</b>who is watching what, through Tautulli</li>
+          <li><b>Pi-hole</b>the share blocked and a bar per hour</li>
+          <li><b>Proxmox</b>CPU, memory, storage and guests</li>
+          <li><b>Home</b>Homebridge locks, doors, sensors and lights by room</li>
+          <li><b>Cameras</b>UniFi Protect snapshots and doorbell rings</li>
+          <li><b>Markets</b>quotes with the day's sparkline, a crawl or a ticker</li>
+          <li><b>News</b>any RSS or Atom feeds, as rows, a crawl or a ticker</li>
+        </ul>
+      </section>
+
+      <section id="setup" class="section wrap setup">
+        <div class="section-head">
+          <p class="kicker">Set it up</p>
+          <h2>One file, one command</h2>
+          <p>
+            You need Node 22.18 or newer. Marquee runs its TypeScript through Node's own type stripping, so the server has no build step.
+            Leave the terminal open while the wall runs. A Proxmox LXC script and a Docker image arrive with v1.0.
+          </p>
+        </div>
+        <div class="setup-grid">
+          <pre class="code"><code>git clone https://github.com/JacobPoteet/Marquee.git
+cd Marquee
+npm install
+cp -r config.example config   <span class="c"># your dashboard</span>
+cp .env.example .env          <span class="c"># your secrets</span>
+npm start                     <span class="c"># http://localhost:3000</span></code></pre>
+          <pre class="code"><code><span class="c"># yaml-language-server: $schema=../dashboard.schema.json</span>
+title: Office wall
+pages:
+  - name: Home
+    widgets:
+      - type: clock
+        size: large
+      - type: homelab
+        size: wide
+        services:
+          - { name: Sonarr, url: "http://sonarr.lan:8989" }
+      - type: tautulli
+        size: small         <span class="c"># grows while someone watches</span>
+        url: "http://tautulli.lan:8181"
+        key: ${TAUTULLI_KEY}</code></pre>
+        </div>
+        <p class="note">
+          The schema line gives you autocomplete and red squiggles in VS Code. The
+          <a href="https://github.com/JacobPoteet/Marquee#configure-it">README</a> covers every widget, and
+          <code>config.example/dashboard.yaml</code> lists every option.
+        </p>
+      </section>
+    </main>
+
+    <footer class="foot wrap">
+      <span>Marquee is MIT licensed, and early: the <a href="https://github.com/JacobPoteet/Marquee/milestones">milestones</a> list what comes next.</span>
+      <a href="https://github.com/JacobPoteet/Marquee">github.com/JacobPoteet/Marquee</a>
+    </footer>
+  </body>
+</html>
