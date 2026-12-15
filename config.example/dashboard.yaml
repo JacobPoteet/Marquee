@@ -157,3 +157,11 @@ pages:
       #     - https://www.theverge.com/rss/index.xml
       #   top_minutes: 10
       #   max_age: 24
+
+      # A search box. Typing anywhere on the wall opens search even without
+      # this tile; the tile puts the box on the wall and picks the engine:
+      # google, duckduckgo, bing, brave, kagi, startpage, or a URL with
+      # {query} where the words go. Bookmarks and services match first.
+      # - type: search
+      #   size: wide
+      #   engine: duckduckgo

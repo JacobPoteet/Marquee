@@ -1,6 +1,8 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { widgetId, type Widget, type WidgetState } from "../shared/schema.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
+import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
+import { engineName } from "../widgets/search/match.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
@@ -9,6 +11,23 @@ export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
   const edit = useEdit(refresh);
   const config = state?.config ?? null;
+
+  const pageWidgets = config?.pages[0]?.widgets;
+  const [floating, setFloating] = useState<string | null>(null);
+
+  // Typing anywhere on the wall opens search: the search tile takes the key,
+  // or, with none on the page, a floating box opens.
+  useEffect(() => {
+    if (!pageWidgets) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!startsSearch(event)) return;
+      const taken = !window.dispatchEvent(new CustomEvent(TYPE_TO_SEARCH, { detail: event.key, cancelable: true }));
+      event.preventDefault();
+      if (!taken) setFloating((open) => open ?? event.key);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pageWidgets]);
 
   useEffect(() => {
     if (!config) return;
@@ -22,9 +41,14 @@ export function App() {
       {config?.pages[0] && (
         <main className="wall">
           {config.pages[0].widgets.map((widget, index) => (
-            <Tile key={index} widget={widget} index={index} state={widgets[widgetId(0, index)]} edit={edit} />
+            <Tile key={index} widget={widget} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} />
           ))}
         </main>
+      )}
+      {floating !== null && pageWidgets && (
+        <div className="search-floating">
+          <SearchBox widgets={pageWidgets} engine="google" engineLabel={engineName("google")} newTab initial={floating} autoFocus onDone={() => setFloating(null)} />
+        </div>
       )}
       {state && state.errors.length > 0 && <ConfigErrors errors={state.errors} />}
       {!connected && state && (
@@ -38,16 +62,16 @@ export function App() {
   );
 }
 
-type TileProps = { widget: Widget; index: number; state: WidgetState | undefined; edit: EditApi };
+type TileProps = { widget: Widget; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[] };
 
 // The frame every widget shares: the glass tile, its italic name, and the
 // loading, stale and error states, so a widget's view only draws its data.
-function Tile({ widget, index, state, edit }: TileProps) {
+function Tile({ widget, index, state, edit, page }: TileProps) {
   const view = views[widget.type];
   const title = widget.title ?? view.title;
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
-  const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit };
+  const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page };
   // A view that owns its state draws through loading and failure itself.
   const status = view.ownsState ? undefined : state?.status;
   const failed = status === "error";

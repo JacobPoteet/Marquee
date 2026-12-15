@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, stock quotes, headlines from any news feeds, and, on the roadmap, camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, stock quotes, headlines from any news feeds, and, on the roadmap, camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -56,6 +56,10 @@ The `stocks` tile lists `symbols` as Yahoo Finance writes them (`AAPL`, `^GSPC`,
 ### News
 
 The `news` tile reads any RSS or Atom `feeds`, each a URL or `{ url, name }` to name it yourself. A story newer than `top_minutes` (10 by default) takes the top slot with its first sentence and a countdown to when it leaves; mark a feed `top: false` to keep it out of that slot. Under it, headlines show their source and age, newest first. When two feeds carry the same story it shows once, naming the other feed. Stories older than `max_age` hours (24) drop off, and a feed that fails is named at the foot while the rest carry on. `view: crawl` turns the tile into one scrolling line, which pauses under the mouse. Feeds refresh every `every` minutes (5). Yahoo's news feed is `https://news.yahoo.com/rss/`, and it names the original publisher, such as Associated Press.
+
+### Search
+
+Start typing anywhere on the wall and search opens with what you typed. Bookmarks, homelab services and tiles that link to their app come first, best match on top, and the last choice searches the web. Enter opens the highlighted one, the arrow keys move, and Escape closes. A `search` tile puts the box on the wall and picks the engine: `google` (the default), `duckduckgo`, `bing`, `brave`, `kagi`, `startpage`, or any URL with `{query}` where the words go, such as a SearXNG instance, named with `engine_name`. Results open in a new tab unless `new_tab: false`. With no search tile, typing opens a floating box that searches Google.
 
 ### Homelab status
 
