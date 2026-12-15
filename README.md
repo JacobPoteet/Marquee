@@ -85,6 +85,14 @@ The `pihole` tile reads the Pi-hole v6 API: the share of queries blocked over th
 
 The `proxmox` tile shows CPU, memory and the fullest storage as bars, with how many guests are running and stopped. A bar above 90% turns clay, and an offline node is named. Make an API token under Datacenter, Permissions, API Tokens, give it the PVEAuditor role on `/` so it can only read, and set `token_id` (such as `marquee@pve!wall`) and `token_secret` as `${PROXMOX_TOKEN_SECRET}`. Proxmox's own certificate is self-signed, so Marquee does not check it unless you set `verify_tls: true`. A cluster shows its nodes together, and a `large` tile lists each one.
 
+### Autocomplete in your editor
+
+`dashboard.schema.json` describes every widget and field. Start `config/dashboard.yaml` with this line, as the example does, and an editor with YAML support (VS Code with Red Hat's YAML extension, for one) suggests widget types and fields, shows each field's default, and underlines a misspelt key or a size that doesn't exist:
+
+```yaml
+# yaml-language-server: $schema=../dashboard.schema.json
+```
+
 ### Edit bookmarks from the wall
 
 Set `MARQUEE_EDIT_CODE` in `.env` and restart. The bookmarks tile then shows **+ Add**, and `B` anywhere opens it: paste a link and Marquee fills in the site's name and icon. Click the tile's name, or right-click a bookmark, to rename, drag or remove bookmarks. Each browser asks for the code once, and every change is written into `dashboard.yaml` with your comments kept. Changing the code signs every browser out. Without a code the wall is read-only.
@@ -105,6 +113,7 @@ npm run dev     # server on :3000 and Vite on :5173, both reloading on save
 npm test        # vitest
 npm run check   # tsc
 npm run lint    # oxlint
+npm run schema  # rewrite dashboard.schema.json after changing a widget's fields
 ```
 
 ## License

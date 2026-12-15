@@ -1,0 +1,830 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/JacobPoteet/Marquee/blob/main/dashboard.schema.json",
+  "title": "Marquee dashboard.yaml",
+  "type": "object",
+  "properties": {
+    "title": {
+      "default": "Marquee",
+      "type": "string"
+    },
+    "tiles": {
+      "default": "ivory",
+      "type": "string",
+      "enum": [
+        "ivory",
+        "slate"
+      ]
+    },
+    "background": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string"
+        },
+        "folder": {
+          "type": "string"
+        },
+        "every": {
+          "default": 60,
+          "type": "number",
+          "minimum": 1
+        },
+        "blur": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "dim": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "pages": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "widgets": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "clock"
+                    },
+                    "size": {
+                      "default": "large",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "format": {
+                      "default": "12h",
+                      "type": "string",
+                      "enum": [
+                        "12h",
+                        "24h"
+                      ]
+                    },
+                    "timezone": {
+                      "type": "string"
+                    },
+                    "seconds": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "weather": {
+                      "type": "object",
+                      "properties": {
+                        "latitude": {
+                          "type": "number",
+                          "minimum": -90,
+                          "maximum": 90
+                        },
+                        "longitude": {
+                          "type": "number",
+                          "minimum": -180,
+                          "maximum": 180
+                        },
+                        "units": {
+                          "default": "fahrenheit",
+                          "type": "string",
+                          "enum": [
+                            "fahrenheit",
+                            "celsius"
+                          ]
+                        },
+                        "every": {
+                          "default": 10,
+                          "type": "number",
+                          "minimum": 5
+                        }
+                      },
+                      "required": [
+                        "latitude",
+                        "longitude"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "bookmarks"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "links": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "url": {
+                                  "type": "string",
+                                  "format": "uri"
+                                },
+                                "abbr": {
+                                  "type": "string",
+                                  "maxLength": 4
+                                },
+                                "icon": {
+                                  "type": "string",
+                                  "format": "uri"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "url"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "links"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "groups"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "homelab"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "every": {
+                      "default": 30,
+                      "type": "number",
+                      "minimum": 5
+                    },
+                    "services": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "check": {
+                            "type": "string"
+                          },
+                          "icon": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "services"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "arr"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "every": {
+                      "default": 60,
+                      "type": "number",
+                      "minimum": 15
+                    },
+                    "days": {
+                      "default": 7,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 31
+                    },
+                    "sonarr": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "radarr": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "prowlarr": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "key": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "url",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "qbittorrent"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "every": {
+                      "default": 5,
+                      "type": "number",
+                      "minimum": 2
+                    },
+                    "clients": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "default": "qBittorrent",
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "username": {
+                            "type": "string"
+                          },
+                          "password": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "clients"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tautulli"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Plex",
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "key": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "link": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "every": {
+                      "default": 10,
+                      "type": "number",
+                      "minimum": 5
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "url",
+                    "key"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "pihole"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Pi-hole",
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "password": {
+                      "type": "string"
+                    },
+                    "every": {
+                      "default": 60,
+                      "type": "number",
+                      "minimum": 10
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "proxmox"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Proxmox",
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "token_id": {
+                      "type": "string",
+                      "pattern": "^[^@\\s]+@[^!\\s]+![^\\s]+$"
+                    },
+                    "token_secret": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "verify_tls": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "storage": {
+                      "type": "string"
+                    },
+                    "every": {
+                      "default": 15,
+                      "type": "number",
+                      "minimum": 5
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "url",
+                    "token_id",
+                    "token_secret"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "weather"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "latitude": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "longitude": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    },
+                    "units": {
+                      "default": "fahrenheit",
+                      "type": "string",
+                      "enum": [
+                        "fahrenheit",
+                        "celsius"
+                      ]
+                    },
+                    "every": {
+                      "default": 10,
+                      "type": "number",
+                      "minimum": 5
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "latitude",
+                    "longitude"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "stocks"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Markets",
+                      "type": "string"
+                    },
+                    "symbols": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "symbol": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "symbol"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "view": {
+                      "default": "rows",
+                      "type": "string",
+                      "enum": [
+                        "rows",
+                        "crawl"
+                      ]
+                    },
+                    "source": {
+                      "default": "yahoo",
+                      "type": "string",
+                      "enum": [
+                        "yahoo"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "symbols"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "news"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "News",
+                      "type": "string"
+                    },
+                    "feeds": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "top": {
+                                "default": true,
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "url"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "view": {
+                      "default": "rows",
+                      "type": "string",
+                      "enum": [
+                        "rows",
+                        "crawl"
+                      ]
+                    },
+                    "max_age": {
+                      "default": 24,
+                      "type": "number",
+                      "minimum": 1
+                    },
+                    "top_minutes": {
+                      "default": 10,
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "every": {
+                      "default": 5,
+                      "type": "number",
+                      "minimum": 1
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "feeds"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "search"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "engine": {
+                      "default": "google",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "google",
+                            "duckduckgo",
+                            "bing",
+                            "brave",
+                            "kagi",
+                            "startpage"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      ]
+                    },
+                    "engine_name": {
+                      "type": "string"
+                    },
+                    "new_tab": {
+                      "default": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "name",
+          "widgets"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "pages"
+  ],
+  "additionalProperties": false
+}

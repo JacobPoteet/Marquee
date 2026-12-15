@@ -13,6 +13,7 @@ npm run serve   # the server alone, over an existing dist/client
 npm test        # vitest, src/**/*.test.ts
 npm run check   # tsc --noEmit
 npm run lint    # oxlint
+npm run schema  # rewrite dashboard.schema.json from the zod schema
 ```
 
 `tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. Browser preview: `.claude/launch.json`, server `marquee`. GitView tasks: `gitview.toml`.
@@ -21,7 +22,7 @@ npm run lint    # oxlint
 
 | Path | Holds |
 |---|---|
-| `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use |
+| `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use. `json-schema.ts` turns it into `dashboard.schema.json` for editors |
 | `src/widgets/<type>/` | One folder per widget type: `schema.ts`, `View.tsx`, and `provider.ts` when it fetches data. `schemas.ts`, `providers.ts` and `views.ts` list them; a test fails when a folder or a view is missing |
 | `src/widgets/provider.ts` | The provider contract (`fetch`, `secret` paths, `asset` for files behind a credential, `enabled` for a widget that fetches only when configured to, `next` for a schedule that follows the data) and the `WidgetState` a tile receives (loading, ok, stale, error) |
 | `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
@@ -42,6 +43,7 @@ npm run lint    # oxlint
 | A provider returns only the fields its tile shows, and lists its credential keys in `secret`. `${NAME}` values are stripped from the client config whatever their key | `ConfigStore.state` goes to every browser; only `ConfigStore.config` holds secrets |
 | Import `providers.ts` only from the server and `views.ts` only from the client | The browser bundle must never pull in server code |
 | A widget that needs a secret ships commented out in `config.example/dashboard.yaml`, with a test that uncomments it through `exampleWithWidget` | Marquee falls back to the example when `config/dashboard.yaml` is missing, and an unset `${NAME}` would break it |
+| Run `npm run schema` after changing any field, and commit `dashboard.schema.json`. A test fails while it is stale, and validates the example against it | Editors read it for autocomplete; a stale copy would flag valid config |
 | Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
 | Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
 | Follow the UI/UX plan: Instrument Serif for numbers and tile names, Instrument Sans for the rest, warm greys with olive for healthy or rising and clay for trouble or falling | The look was planned and approved before it was built; the wiki's spec links the plan |
