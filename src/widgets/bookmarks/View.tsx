@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { WidgetOf } from "../../shared/schema.ts";
-import type { BookmarkOp, EditApi } from "../useEdit.ts";
+import type { WidgetOf } from "../schemas.ts";
+import type { BookmarkOp, EditApi } from "../../client/useEdit.ts";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];

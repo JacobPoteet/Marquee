@@ -5,20 +5,22 @@ import { resolve } from "node:path";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { listPhotos, readPhoto } from "./backgrounds.ts";
-import { applyBookmarkEdit, bookmarkEdit } from "./bookmarks.ts";
+import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import type { EditGate } from "./edit-gate.ts";
+import type { WidgetRuntime } from "./runtime.ts";
 import { fetchPreview } from "./preview.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
   store: ConfigStore;
   gate: EditGate;
+  runtime: WidgetRuntime;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true, version }));
@@ -28,7 +30,7 @@ export function createApp({ store, gate, version, clientRoot }: AppOptions): Hon
   // Background photos from the folder named in the config. Read on each
   // request, so a photo dropped into the folder joins the rotation without a restart.
   const photoFolder = () => {
-    const folder = store.state.config?.background?.folder;
+    const folder = store.config?.background?.folder;
     return folder ? resolve(store.dir, folder) : null;
   };
 
@@ -45,18 +47,24 @@ export function createApp({ store, gate, version, clientRoot }: AppOptions): Hon
     return c.body(photo.body, 200, { "content-type": photo.type, "cache-control": "public, max-age=3600" });
   });
 
-  // One stream per open screen. The server pushes a `config` event on every
-  // reload, and widget data will travel the same stream.
+  // One stream per open screen. On connect it carries the config and every
+  // widget's latest data; after that, a `config` event on each reload and a
+  // `widget` event whenever one widget's data changes.
   app.get("/api/events", (c) =>
     streamSSE(c, async (stream) => {
       await stream.writeSSE({ event: "config", data: JSON.stringify(store.state) });
-      const unsubscribe = store.subscribe((state) => {
+      await stream.writeSSE({ event: "widgets", data: JSON.stringify(runtime.states) });
+      const unsubscribeConfig = store.subscribe((state) => {
         void stream.writeSSE({ event: "config", data: JSON.stringify(state) });
+      });
+      const unsubscribeWidgets = runtime.subscribe((id, state) => {
+        void stream.writeSSE({ event: "widget", data: JSON.stringify({ id, state }) });
       });
       let open = true;
       stream.onAbort(() => {
         open = false;
-        unsubscribe();
+        unsubscribeConfig();
+        unsubscribeWidgets();
       });
       // A ping every 25 s keeps proxies from closing an idle stream, and lets
       // the screen notice a stream that died without closing.

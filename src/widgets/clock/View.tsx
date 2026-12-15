@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { WidgetOf } from "../../shared/schema.ts";
+import type { WidgetOf } from "../schemas.ts";
 
 export function Clock({ widget }: { widget: WidgetOf<"clock"> }) {
   const now = useNow(widget.seconds ? 1000 : 10_000);

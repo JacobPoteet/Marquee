@@ -1,13 +1,12 @@
-import { useEffect } from "react";
-import type { Widget } from "../shared/schema.ts";
+import { useEffect, useState, type ComponentType } from "react";
+import { widgetId, type Widget, type WidgetState } from "../shared/schema.ts";
+import { views, type ViewProps } from "../widgets/views.ts";
 import { Backdrop } from "./Backdrop.tsx";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
-import { Bookmarks } from "./widgets/Bookmarks.tsx";
-import { Clock } from "./widgets/Clock.tsx";
 
 export function App() {
-  const { state, connected, refresh } = useConfigState();
+  const { state, widgets, connected, refresh } = useConfigState();
   const edit = useEdit(refresh);
   const config = state?.config ?? null;
 
@@ -23,7 +22,7 @@ export function App() {
       {config?.pages[0] && (
         <main className="wall">
           {config.pages[0].widgets.map((widget, index) => (
-            <Tile key={index} widget={widget} index={index} edit={edit} />
+            <Tile key={index} widget={widget} index={index} state={widgets[widgetId(0, index)]} edit={edit} />
           ))}
         </main>
       )}
@@ -39,30 +38,62 @@ export function App() {
   );
 }
 
-const defaultTitles: Partial<Record<Widget["type"], string>> = { bookmarks: "Bookmarks" };
+type TileProps = { widget: Widget; index: number; state: WidgetState | undefined; edit: EditApi };
 
-type TileProps = { widget: Widget; index: number; edit: EditApi };
+// The frame every widget shares: the glass tile, its italic name, and the
+// loading, stale and error states, so a widget's view only draws its data.
+function Tile({ widget, index, state, edit }: TileProps) {
+  const view = views[widget.type];
+  const title = widget.title ?? view.title;
+  const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
+  const failed = state?.status === "error";
+  const waiting = state?.status === "loading";
 
-function Tile({ widget, index, edit }: TileProps) {
-  const title = widget.title ?? defaultTitles[widget.type];
-  // Bookmarks draws its own heading, which doubles as its edit button.
-  const ownsTitle = widget.type === "bookmarks";
   return (
-    <section className={`tile size-${widget.size} tile-${widget.type}`} aria-label={title ?? widget.type}>
-      {title && !ownsTitle && <h2 className="tile-title">{title}</h2>}
-      <TileBody widget={widget} title={title ?? ""} index={index} edit={edit} />
+    <section
+      className={`tile size-${widget.size} tile-${widget.type}${failed ? " tile-error" : ""}${state?.status === "stale" ? " tile-stale" : ""}`}
+      aria-label={title ?? widget.type}
+      aria-busy={waiting || undefined}
+    >
+      {(title && !view.ownsTitle) || state?.status === "stale" ? (
+        <div className="tile-head">
+          {title && !view.ownsTitle && <h2 className="tile-title">{title}</h2>}
+          {state?.status === "stale" && <Age since={state.updatedAt} reason={state.error} />}
+        </div>
+      ) : null}
+      {failed ? (
+        <div className="tile-problem">
+          <span className="tile-problem-head">Can't connect</span>
+          <span className="tile-problem-reason">{state.error}</span>
+        </div>
+      ) : waiting ? (
+        <span className="tile-waiting">Loading</span>
+      ) : (
+        <View widget={widget} state={state} title={title ?? ""} page={0} index={index} edit={edit} />
+      )}
     </section>
   );
 }
 
-function TileBody({ widget, title, index, edit }: TileProps & { title: string }) {
-  switch (widget.type) {
-    case "clock":
-      return <Clock widget={widget} />;
-    case "bookmarks":
-      // Only the first page shows today, so its index is always 0.
-      return <Bookmarks widget={widget} title={title} page={0} index={index} edit={edit} />;
-  }
+// "4 min old" on a tile whose last fetch failed, with the reason on hover.
+function Age({ since, reason }: { since: string | undefined; reason: string | undefined }) {
+  const now = useNow(30_000);
+  const minutes = since ? Math.max(1, Math.round((now - Date.parse(since)) / 60_000)) : null;
+  const label = minutes === null ? "Out of date" : minutes < 60 ? `${minutes} min old` : `${Math.round(minutes / 60)} h old`;
+  return (
+    <span className="tile-age" title={reason}>
+      {label}
+    </span>
+  );
+}
+
+function useNow(intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), intervalMs);
+    return () => clearInterval(id);
+  }, [intervalMs]);
+  return now;
 }
 
 function ConfigErrors({ errors }: { errors: string[] }) {

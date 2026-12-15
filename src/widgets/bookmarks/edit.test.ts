@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyBookmarkEdit, type BookmarkEdit } from "./bookmarks.ts";
-import { parseConfig } from "./config.ts";
+import { applyBookmarkEdit, type BookmarkEdit } from "./edit.ts";
+import { parseConfig } from "../../server/config.ts";
 
 const file = `# My wall
 title: Marquee

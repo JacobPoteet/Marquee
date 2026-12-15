@@ -1,0 +1,14 @@
+import { z } from "zod";
+import { bookmarksSchema } from "./bookmarks/schema.ts";
+import { clockSchema } from "./clock/schema.ts";
+
+// Every widget type's config schema. Adding a widget: make its folder under
+// src/widgets/<type>/ with schema.ts and View.tsx (and provider.ts if it
+// fetches data), then list it here, in providers.ts if it has one, and in views.ts.
+export const widgetSchema = z.discriminatedUnion("type", [clockSchema, bookmarksSchema]);
+
+export type Widget = z.infer<typeof widgetSchema>;
+export type WidgetType = Widget["type"];
+export type WidgetOf<T extends WidgetType> = Extract<Widget, { type: T }>;
+
+export const widgetTypes = widgetSchema.options.map((option) => option.shape.type.value) as WidgetType[];
