@@ -21,11 +21,9 @@ export function Clock({ widget, state }: ViewProps<"clock">) {
   const period = parts.find((part) => part.type === "dayPeriod")?.value.toLowerCase();
   const weather = state?.data as WeatherData | undefined;
   const date = now.toLocaleDateString([], { ...zone, weekday: "long", month: "long", day: "numeric" });
-  // A large clock with weather sets the time smaller and gives the room to
-  // the forecast, taking turns between the hours and the days.
-  const turn = useTurn(widget.swap * 1000);
-  const kind =
-    widget.size !== "large" || !weather || widget.forecast === "none" ? null : widget.forecast === "auto" ? (turn % 2 === 0 ? "hourly" : "days") : widget.forecast;
+  // While the director shows the clock off, a large clock sets the time
+  // smaller and gives the room to the forecast it picked.
+  const kind = state?.spotlight && widget.size === "large" && weather && widget.forecast !== "none" ? (weather.show ?? "hourly") : null;
   return (
     <div className={`clock${kind ? " has-forecast" : ""}`}>
       <div className="clock-top">
@@ -48,21 +46,6 @@ export function Clock({ widget, state }: ViewProps<"clock">) {
       {weather && kind && <ClockForecast data={weather} kind={kind} />}
     </div>
   );
-}
-
-// Which turn of `ms` the wall clock is in, so every screen swaps together.
-function useTurn(ms: number): number {
-  const [turn, setTurn] = useState(() => Math.floor(Date.now() / ms));
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const next = () => {
-      setTurn(Math.floor(Date.now() / ms));
-      timer = setTimeout(next, ms - (Date.now() % ms) + 20);
-    };
-    timer = setTimeout(next, ms - (Date.now() % ms) + 20);
-    return () => clearTimeout(timer);
-  }, [ms]);
-  return turn;
 }
 
 function useNow(intervalMs: number): Date {

@@ -10,10 +10,9 @@ export const clockSchema = z.object({
   seconds: z.boolean().default(false),
   // Shows now, and today's high and low, under the date.
   weather: location.optional(),
-  // A large clock with weather gives most of the tile to a forecast and sets
-  // the time smaller. auto takes turns between the next 24 hours and the
-  // next 10 days, `swap` seconds each; hourly or days keeps one; none keeps
-  // the large time with the weather now under it.
+  // On a still wall the director may show off a large clock's forecast for
+  // a while, the time set smaller over it. auto shows the next 24 hours one
+  // turn and the next 10 days the next; hourly or days keeps to one; none
+  // keeps the clock as it is.
   forecast: z.enum(["auto", "hourly", "days", "none"]).default("auto"),
-  swap: z.number().min(5).default(20),
 });

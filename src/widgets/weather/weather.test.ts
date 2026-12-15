@@ -135,3 +135,34 @@ describe("example", () => {
     expect(result.ok && result.config.pages[0]!.widgets.some((w) => w.type === "weather")).toBe(true);
   });
 });
+
+describe("clock forecast spotlight", () => {
+  const clock = (extra: string) => {
+    const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: clock, weather: { latitude: 40.7, longitude: -74 }${extra} }] }]`, {});
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    return result.config.pages[0]!.widgets[0] as WidgetOf<"clock">;
+  };
+  const spot = clockProvider.spotlight!;
+
+  it("offers a large clock's forecast, the hours one turn and the days the next", () => {
+    const memory = new Map<string, unknown>();
+    const large = clock("");
+    expect(spot.has(large, {}, memory, 0)).toBe(true);
+    spot.start!(large, memory, 0);
+    expect(memory.get("forecast")).toBe("hourly");
+    spot.start!(large, memory, 0);
+    expect(memory.get("forecast")).toBe("days");
+    spot.start!(large, memory, 0);
+    expect(memory.get("forecast")).toBe("hourly");
+  });
+
+  it("keeps to one forecast when asked, and offers none on a small clock or with forecast: none", () => {
+    const memory = new Map<string, unknown>();
+    const days = clock(", forecast: days");
+    spot.start!(days, memory, 0);
+    spot.start!(days, memory, 0);
+    expect(memory.get("forecast")).toBe("days");
+    expect(spot.has(clock(", size: small"), {}, new Map(), 0)).toBe(false);
+    expect(spot.has(clock(", forecast: none"), {}, new Map(), 0)).toBe(false);
+  });
+});

@@ -151,11 +151,6 @@
                         "days",
                         "none"
                       ]
-                    },
-                    "swap": {
-                      "default": 20,
-                      "type": "number",
-                      "minimum": 5
                     }
                   },
                   "required": [

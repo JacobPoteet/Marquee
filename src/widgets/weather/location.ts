@@ -22,5 +22,8 @@ export type WeatherData = {
   hours: Hour[];
   days: Day[];
   units: "F" | "C";
+  // The clock's forecast while the director shows it off: the hours or the
+  // days. Only the clock sets it.
+  show?: "hourly" | "days";
   wind: "mph" | "km/h";
 };

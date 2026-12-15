@@ -38,7 +38,8 @@ background:
 # How the wall paces its changes. One tile grows or shrinks at a time, `gap`
 # seconds apart; a down service skips the line. After `idle` minutes with
 # nothing moving, a widget with something to show takes a turn in the
-# spotlight for `hold` minutes: what Sonarr and Radarr have coming, a fresh
+# spotlight for `hold` minutes: what Sonarr and Radarr have coming, the
+# clock's forecast, a fresh
 # story about your stocks or the market's movers, the forecast when rain or
 # snow is due, more headlines. spotlight: false keeps a still wall still.
 director:
@@ -59,10 +60,9 @@ pages:
         #   latitude: 40.71
         #   longitude: -74.01
         #   units: fahrenheit
-        # With weather, a large clock shows a forecast that takes turns
-        # between the next 24 hours and the next 10 days, swap seconds each.
+        # With weather, the director may show off a large clock's forecast
+        # on a still wall: the next 24 hours one turn, the next 10 days the next.
         # forecast: auto   # or hourly, days, none
-        # swap: 20
 
       - type: bookmarks
         size: wide
