@@ -141,8 +141,8 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
       ) : null}
       {failed ? (
         <div className="tile-problem">
-          <span className="tile-problem-head">Can't connect</span>
-          <span className="tile-problem-reason">{state?.error}</span>
+          <span className="tile-problem-head">Not answering</span>
+          <span className="tile-problem-reason">{state?.error ? `${state.error}. Marquee keeps trying every ${every(state.every)}.` : `Marquee keeps trying.`}</span>
         </div>
       ) : waiting ? (
         <span className="tile-waiting">Loading</span>
@@ -153,16 +153,24 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
   );
 }
 
-// "4 min old" on a tile whose last fetch failed, with the reason on hover.
+// "4 min old" in clay on a tile whose last fetch failed. The figures under it
+// go grey, so an old rise or fall stops looking like news. The reason shows on
+// hover and is read out with the label.
 function Age({ since, reason }: { since: string | undefined; reason: string | undefined }) {
   const now = useNow(30_000);
   const minutes = since ? Math.max(1, Math.round((now - Date.parse(since)) / 60_000)) : null;
   const label = minutes === null ? "Out of date" : minutes < 60 ? `${minutes} min old` : `${Math.round(minutes / 60)} h old`;
   return (
-    <span className="tile-age" title={reason}>
+    <span className="tile-age" title={reason ? `Not updating: ${reason}` : undefined} aria-label={reason ? `${label}, not updating: ${reason}` : label}>
       {label}
     </span>
   );
+}
+
+// "30 s" or "5 min": how often the server asks again.
+function every(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
 }
 
 function useNow(intervalMs: number): number {

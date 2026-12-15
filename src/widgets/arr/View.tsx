@@ -41,7 +41,7 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
                   </>
                 ) : (
                   <>
-                    <span className="arr-number arr-number-down">Can't connect</span>
+                    <span className="arr-number arr-number-down">Not answering</span>
                     <span className="arr-label">
                       {stat.app}: {stat.error}
                     </span>

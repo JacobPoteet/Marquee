@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardConfig } from "../shared/schema.ts";
 import type { Providers, WidgetState } from "../widgets/provider.ts";
 import { parseConfig } from "./config.ts";
-import { WidgetRuntime } from "./runtime.ts";
+import { describe as describeError, WidgetRuntime } from "./runtime.ts";
 
 // The runtime runs whatever providers it is given, so these tests hand the
 // clock widget a fake one.
@@ -299,5 +299,23 @@ pages:
     expect(JSON.stringify(result.clientConfig)).not.toContain("hunter2");
     expect(result.clientConfig.pages[0]!.widgets[0]).not.toHaveProperty("format");
     expect(result.clientConfig.pages[0]!.widgets[0]).toHaveProperty("size", "large");
+  });
+});
+
+describe("describe", () => {
+  const live = new AbortController().signal;
+  const failed = (code: string) => new TypeError("fetch failed", { cause: Object.assign(new Error(`connect ${code} 192.168.1.9:80`), { code }) });
+
+  it("names the socket's reason behind Node's bare fetch failed", () => {
+    expect(describeError(failed("ECONNREFUSED"), live)).toBe("Refused the connection");
+    expect(describeError(failed("ENOTFOUND"), live)).toBe("Name not found");
+    expect(describeError(failed("EHOSTUNREACH"), live)).toBe("Can't reach its address");
+    expect(describeError(failed("EPIPE"), live)).toBe("Can't reach it (EPIPE)");
+    expect(describeError(new TypeError("fetch failed"), live)).toBe("Can't reach it");
+  });
+
+  it("keeps a provider's own words", () => {
+    expect(describeError(new Error("API key refused"), live)).toBe("API key refused");
+    expect(describeError("nope", live)).toBe("The request failed");
   });
 });

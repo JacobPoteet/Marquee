@@ -291,15 +291,17 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
-/* A stale tile greys its numbers and says how old they are. */
+/* A stale tile greys its figures, olive and clay included, so an old rise or
+   fall stops reading as news, and says in clay how old they are. */
 .tile-stale > :not(.tile-head) {
-  opacity: 0.55;
+  opacity: 0.6;
+  filter: grayscale(1);
 }
 
 .tile-age {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--tile-sub);
+  color: var(--down);
   white-space: nowrap;
 }
 
