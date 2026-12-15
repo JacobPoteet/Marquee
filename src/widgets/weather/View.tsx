@@ -2,6 +2,7 @@ import type { ViewProps } from "../views.ts";
 import { condition, intensity } from "./conditions.ts";
 import { WeatherIcon } from "./Icon.tsx";
 import { Sky } from "./Sky.tsx";
+import { Num } from "../Num.tsx";
 import type { WeatherData } from "./location.ts";
 
 // Now in big serif with the sky and today's range; the next 12 hours across
@@ -19,7 +20,7 @@ export function Weather({ widget, state }: ViewProps<"weather">) {
     <div className={`wx wx-${widget.size}`}>
       <div className="wx-now">
         <Sky className="wx-now-scene" icon={now.icon} day={data.now.day} intensity={intensity(data.now.code)} />
-        <span className="wx-now-temp">{data.now.temp}°</span>
+        <span className="wx-now-temp"><Num value={data.now.temp} suffix="°" /></span>
         <span className="wx-now-words">
           <span className="wx-now-sky">{now.words}</span>
           <span>
@@ -75,7 +76,7 @@ export function ClockWeather({ data }: { data: WeatherData }) {
   return (
     <div className="clock-wx">
       <Sky className="clock-wx-scene" icon={now.icon} day={data.now.day} intensity={intensity(data.now.code)} />
-      <span className="clock-wx-temp">{data.now.temp}°</span>
+      <span className="clock-wx-temp"><Num value={data.now.temp} suffix="°" /></span>
       <span className="clock-wx-words">
         <span className="clock-wx-sky">{now.words}</span>
         <span>

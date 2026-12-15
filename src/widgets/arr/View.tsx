@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { AppResult, ArrData, Upcoming } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { Num } from "../Num.tsx";
 
 // One big number, or why there isn't one.
 type Stat = { app: string; url: string; label: string; value: number } | { app: string; url: string; error: string };
@@ -33,7 +34,7 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
               <a className="arr-stat" href={stat.url} target="_blank" rel="noreferrer">
                 {"value" in stat ? (
                   <>
-                    <span className="arr-number">{stat.value.toLocaleString()}</span>
+                    <span className="arr-number"><Num value={stat.value} /></span>
                     <span className="arr-label">{stat.label}</span>
                   </>
                 ) : (

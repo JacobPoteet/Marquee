@@ -2,6 +2,7 @@ import type { ViewProps } from "../views.ts";
 import type { Quote, StocksData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { age, useNow } from "../news/View.tsx";
+import { Num } from "../Num.tsx";
 
 const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
 
@@ -49,9 +50,9 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
               ) : (
                 <>
                   <Spark quote={row} />
-                  <span className="stk-price">{price(row.price)}</span>
+                  <span className="stk-price"><Price value={row.price} /></span>
                   <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
-                    {signed(row.percent, pct)}
+                    <Percent value={row.percent} />
                     {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
                   </span>
                 </>
@@ -77,8 +78,8 @@ function Single({ row }: { row: Row }) {
   return (
     <a className="stk-single" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
       <span className="stk-symbol" title={row.name}>{row.label}</span>
-      <span className="stk-single-price">{price(row.price)}</span>
-      <span className={`stk-change ${tone(row.percent)}`}>{signed(row.percent, pct)}</span>
+      <span className="stk-single-price"><Price value={row.price} /></span>
+      <span className={`stk-change ${tone(row.percent)}`}><Percent value={row.percent} /></span>
       <Spark quote={row} />
     </a>
   );
@@ -138,5 +139,15 @@ function price(n: number): string {
   return n.toLocaleString([], { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 const pct = (n: number) => `${Math.abs(n).toFixed(2)}%`;
+
+// A price and a day's change that roll to each new quote.
+function Price({ value }: { value: number }) {
+  const digits = value >= 10_000 ? 0 : value < 1 ? 4 : 2;
+  return <Num value={value} format={{ minimumFractionDigits: digits, maximumFractionDigits: digits }} />;
+}
+
+function Percent({ value }: { value: number }) {
+  return <Num value={Math.abs(value)} prefix={value > 0 ? "+" : value < 0 ? "−" : ""} suffix="%" format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />;
+}
 // A true minus sign, as the canvas sets it.
 const signed = (n: number, format: (n: number) => string) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${format(Math.abs(n))}`;

@@ -1,5 +1,6 @@
 import type { ViewProps } from "../views.ts";
 import type { PiholeData } from "./schema.ts";
+import { Num } from "../Num.tsx";
 
 // The share of queries blocked, big, with the counts under it and a bar per
 // hour of blocked queries. Blocking switched off is the one thing worth a
@@ -14,7 +15,9 @@ export function Pihole({ widget, state }: ViewProps<"pihole">) {
   return (
     <a className={`hole hole-${widget.size}`} href={href} target="_blank" rel="noreferrer">
       <span className="hole-figure">
-        <span className="hole-percent">{data.percent < 10 ? data.percent.toFixed(1) : Math.round(data.percent)}%</span>
+        <span className="hole-percent">
+          <Num value={data.percent / 100} format={{ style: "percent", maximumFractionDigits: data.percent < 10 ? 1 : 0, minimumFractionDigits: data.percent < 10 ? 1 : 0 }} />
+        </span>
         <span className="hole-sub">
           {data.blocked.toLocaleString()} of {data.total.toLocaleString()} queries blocked in the last 24 hours
         </span>

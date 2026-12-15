@@ -163,12 +163,44 @@ a {
   line-height: 1;
 }
 
+/* Rolling numbers (Num.tsx) keep the line height of the text around them.
+   NumberFlow pads each number for its fade mask, so the element is held to
+   one line and its digits lifted back by the top padding. */
+number-flow-react {
+  line-height: inherit;
+  height: 1lh;
+  font-variant-numeric: tabular-nums;
+}
+
+number-flow-react::part(number) {
+  margin-top: calc(-2 * round(nearest, 0.125em, 1px));
+}
+
+/* A big figure is the number alone, so it drops the line's strut and sits on
+   its own box, as the plain text did. */
+.clock-digits,
+.arr-number,
+.hole-percent,
+.stk-price,
+.stk-single-price,
+.wx-now-temp,
+.clock-wx-temp {
+  display: flex;
+  align-items: flex-end;
+}
+
+.stk-price {
+  justify-content: flex-end;
+}
+
 /* Space follows activity: tiles slide to their new cells, and one that grew
    pulses a clay ring four times, then keeps it until the mouse moves. */
 
+/* Tiles move on a spring (springs.ts): a growing tile stretches a touch past
+   its new size and settles back. */
 ::view-transition-group(*) {
-  animation-duration: 350ms;
-  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  animation-duration: var(--spring-move-duration, 350ms);
+  animation-timing-function: var(--spring-move-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 ::view-transition-old(*),
