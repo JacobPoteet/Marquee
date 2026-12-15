@@ -3,10 +3,12 @@ import type { Widget, WidgetType, WidgetOf } from "./schemas.ts";
 // A provider is the server half of a widget that shows live data. The server
 // calls `fetch` every `every(widget)` milliseconds for each widget of its type,
 // and sends the result to every open screen. `fetch` returns only what the
-// tile shows, never a credential.
+// tile shows, never a credential. `memory` belongs to one widget on the wall
+// and lasts until its config changes, for anything a provider must remember
+// between fetches, such as a history of checks.
 export type Provider<W extends Widget = Widget> = {
   every: (widget: W) => number;
-  fetch: (widget: W, signal: AbortSignal) => Promise<unknown>;
+  fetch: (widget: W, signal: AbortSignal, memory: Map<string, unknown>) => Promise<unknown>;
   // Config keys the browser must never see, such as `key` or `password`.
   // Values written as ${NAME} are stripped too, whatever their key.
   secret?: readonly string[];

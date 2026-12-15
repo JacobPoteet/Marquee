@@ -16,6 +16,7 @@ type Instance = {
   state: WidgetState;
   timer: NodeJS.Timeout | null;
   stop: AbortController;
+  memory: Map<string, unknown>;
 };
 
 // A fetch gets its interval to finish, but never more than 15 s.
@@ -74,6 +75,7 @@ export class WidgetRuntime {
       state: { status: "loading", every },
       timer: null,
       stop: new AbortController(),
+      memory: new Map(),
     };
     this.#instances.set(id, instance);
     this.#emit(id, instance.state);
@@ -95,7 +97,7 @@ export class WidgetRuntime {
     const signal = AbortSignal.any([instance.stop.signal, timeout.signal]);
     let next: WidgetState;
     try {
-      const data = await instance.provider.fetch(instance.widget, signal);
+      const data = await instance.provider.fetch(instance.widget, signal, instance.memory);
       next = { status: "ok", data, updatedAt: new Date(this.#now()).toISOString(), every };
     } catch (error) {
       const message = describe(error, signal);
