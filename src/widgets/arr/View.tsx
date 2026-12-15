@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { AppResult, ArrData, Upcoming } from "./schema.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 // One big number, or why there isn't one.
 type Stat = { app: string; url: string; label: string; value: number } | { app: string; url: string; error: string };
@@ -93,7 +94,7 @@ function JustAdded({ added }: { added: Upcoming[] }) {
       <ul>
         {added.map((item) => (
           <li key={`${item.app}${item.title}${item.detail}`} className="arr-coming-item">
-            <span className="arr-coming-name">{item.title}</span>
+            <ScrollText className="arr-coming-name">{item.title}</ScrollText>
             <span className="arr-coming-detail">
               {item.detail}, {item.app === "sonarr" ? "Sonarr" : "Radarr"}, {ago(Date.parse(item.at), now)}
             </span>
@@ -119,7 +120,7 @@ function Coming({ upcoming, days }: { upcoming: Upcoming[]; days: number }) {
         <ul>
           {upcoming.map((item) => (
             <li key={`${item.app}${item.title}${item.detail}${item.at}`} className="arr-coming-item">
-              <span className="arr-coming-name">{item.title}</span>
+              <ScrollText className="arr-coming-name">{item.title}</ScrollText>
               <span className="arr-coming-detail">
                 {item.detail}, {when(item.at, item.app === "radarr")}
               </span>

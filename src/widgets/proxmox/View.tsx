@@ -1,5 +1,6 @@
 import type { ViewProps } from "../views.ts";
 import type { ProxmoxData, Usage } from "./schema.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 // A use above this turns its bar clay.
 const HIGH = 0.9;
@@ -68,7 +69,7 @@ function Bar({ label, value, detail, hint }: { label: string; value: number; det
   return (
     <span className={`pve-bar${high ? " is-high" : ""}`} title={hint}>
       <span className="pve-bar-label">
-        <span>{label}</span>
+        <ScrollText className="pve-bar-name">{label}</ScrollText>
         <span className="pve-bar-detail">{detail}</span>
       </span>
       <span className="pve-track" role="meter" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>

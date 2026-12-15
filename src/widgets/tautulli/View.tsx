@@ -2,6 +2,7 @@ import { useState } from "react";
 import { widgetId } from "../../shared/schema.ts";
 import type { ViewProps } from "../views.ts";
 import type { TautulliData } from "./schema.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 // "3 streaming" beside the tile's name while anyone watches.
 export function TautulliSummary({ state }: ViewProps<"tautulli">) {
@@ -42,9 +43,9 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
             <a className={`plex-stream${stream.paused ? " is-paused" : ""}`} href={href} target="_blank" rel="noreferrer">
               {posters && <Poster src={stream.poster ? asset(stream.poster) : undefined} square={stream.square} />}
               <span className="plex-stream-text">
-                <span className="plex-stream-title">{stream.title}</span>
+                <ScrollText className="plex-stream-title">{stream.title}</ScrollText>
                 <span className="plex-stream-sub">
-                  <span className="plex-who">{[stream.detail, stream.user, stream.paused && "paused"].filter(Boolean).join(", ")},</span>
+                  <ScrollText className="plex-who">{[stream.detail, stream.user, stream.paused && "paused"].filter(Boolean).join(", ")},</ScrollText>
                   <span className={`plex-mode${stream.mode === "Transcode" ? " is-transcode" : ""}`}>{stream.mode}</span>
                 </span>
                 <span className="plex-progress" role="progressbar" aria-valuenow={Math.round(stream.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`${stream.title} progress`}>

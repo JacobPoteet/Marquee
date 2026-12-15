@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { HomelabData, ServiceStatus } from "./schema.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 type Service = ViewProps<"homelab">["widget"]["services"][number];
 type Row = { service: Service; status: ServiceStatus | undefined };
@@ -46,7 +47,7 @@ export function Homelab(props: ViewProps<"homelab">) {
             <li key={row.service.name}>
               <a className="lab-row" href={row.service.url} target="_blank" rel="noreferrer">
                 <ServiceIcon service={row.service} />
-                <span className="lab-row-name">{row.service.name}</span>
+                <ScrollText className="lab-row-name">{row.service.name}</ScrollText>
                 <History status={row.status} />
               </a>
             </li>
