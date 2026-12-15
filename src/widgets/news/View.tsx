@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+﻿import { useEffect, useState, type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { featured, type Featured } from "./featured.ts";
 import type { NewsData, Story } from "./schema.ts";
@@ -62,7 +62,7 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
       <span className="news-meta">{meta(story, now)}</span>
     </a>
   ));
-  // Long headlines: about 9 seconds each keeps them readable.
+  // Long headlines: about 18 seconds each, near 45 px a second, keeps them readable from across a room.
   return (
     <div className="news-crawl-wrap">
       {lead && (
@@ -79,7 +79,7 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
 function Track({ items }: { items: ReactNode[] }) {
   return (
     <div className="news-crawl" aria-label="Headlines">
-      <div className="news-crawl-track" style={{ animationDuration: `${Math.max(30, items.length * 9)}s` }}>
+      <div className="news-crawl-track" style={{ animationDuration: `${Math.max(60, items.length * 18)}s` }}>
         <span className="news-crawl-run">{items}</span>
         <span className="news-crawl-run" aria-hidden="true">
           {items}

@@ -81,10 +81,10 @@ function Crawl({ quotes }: { quotes: Row[] }) {
       )}
     </span>
   ));
-  // About 4 seconds a symbol keeps the pace readable at any count.
+  // About 8 seconds a symbol keeps the pace readable at any count.
   return (
     <div className="stk-crawl" aria-label="Quotes">
-      <div className="stk-crawl-track" style={{ animationDuration: `${Math.max(20, quotes.length * 4)}s` }}>
+      <div className="stk-crawl-track" style={{ animationDuration: `${Math.max(40, quotes.length * 8)}s` }}>
         <span className="stk-crawl-run">{items}</span>
         <span className="stk-crawl-run" aria-hidden="true">
           {items}
