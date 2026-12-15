@@ -1,5 +1,5 @@
 import { widgetId, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
-import type { Provider, Providers, WidgetState } from "../widgets/provider.ts";
+import type { Asset, Provider, Providers, WidgetState } from "../widgets/provider.ts";
 import type { Widget } from "../widgets/schemas.ts";
 
 // Runs every widget that has a provider. Each widget on the wall gets its own
@@ -54,6 +54,14 @@ export class WidgetRuntime {
 
   get states(): WidgetStates {
     return Object.fromEntries([...this.#instances].map(([id, instance]) => [id, instance.state]));
+  }
+
+  // A file one widget's tile shows, fetched by its provider. Null when the
+  // widget, its provider's asset hook or the name is unknown.
+  async asset(id: string, name: string): Promise<Asset | null> {
+    const instance = this.#instances.get(id);
+    if (!instance?.provider.asset) return null;
+    return instance.provider.asset(instance.widget, name, AbortSignal.timeout(MAX_FETCH_MS), instance.memory);
   }
 
   subscribe(listener: Listener): () => void {

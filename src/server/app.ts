@@ -49,6 +49,19 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), versi
     return c.body(photo.body, 200, { "content-type": photo.type, "cache-control": "public, max-age=3600" });
   });
 
+  // A file a widget's tile shows, such as a Plex poster, fetched by the
+  // widget's provider with credentials the screen never sees.
+  app.get("/api/widgets/:id/assets/:name", async (c) => {
+    const asset = await runtime.asset(c.req.param("id"), c.req.param("name")).catch(() => null);
+    if (!asset) return c.notFound();
+    return c.body(asset.body, 200, {
+      "content-type": asset.type,
+      "cache-control": "public, max-age=86400",
+      "content-security-policy": "default-src 'none'",
+      "x-content-type-options": "nosniff",
+    });
+  });
+
   // A dashboard-icons icon by name. The CSP stops an SVG opened on its own
   // from running script on Marquee's origin.
   app.get("/api/icons/:name", async (c) => {
