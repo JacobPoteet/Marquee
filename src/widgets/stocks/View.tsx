@@ -3,6 +3,8 @@ import type { Quote, StocksData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { age, useNow } from "../news/View.tsx";
 import { Num } from "../Num.tsx";
+import { motion } from "motion/react";
+import { arrive, pressRow } from "../press.tsx";
 
 const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
 
@@ -29,18 +31,18 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   return (
     <>
       {story && (
-        <a key={story.published} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} target="_blank" rel="noreferrer">
+        <motion.a key={story.published} {...arrive} whileHover={pressRow.whileHover} whileTap={pressRow.whileTap} style={{ originY: 0 }} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} target="_blank" rel="noreferrer">
           <span className="stk-story-head">
             <span className="stk-story-dot" aria-hidden="true" />
             Yahoo Finance, {age(story.published, now)}
           </span>
           <span className="stk-story-title">{story.title}</span>
-        </a>
+        </motion.a>
       )}
       <ul className={`stk-rows stk-${widget.size}${story ? " is-compact" : ""}`}>
         {data.quotes.map((row) => (
           <li key={row.symbol}>
-            <a className="stk-row" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+            <motion.a {...pressRow} className="stk-row" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
               <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
                 {row.label}
                 {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
@@ -57,7 +59,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
                   </span>
                 </>
               )}
-            </a>
+            </motion.a>
           </li>
         ))}
       </ul>

@@ -4,6 +4,8 @@ import type { WidgetOf } from "../schemas.ts";
 import type { BookmarkOp, EditApi } from "../../client/useEdit.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { useFit } from "../useFit.ts";
+import { motion } from "motion/react";
+import { press } from "../press.tsx";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];
@@ -203,7 +205,8 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
 
 function Bookmark({ link, onContextMenu }: { link: Link; onContextMenu?: () => void }) {
   return (
-    <a
+    <motion.a
+      {...press}
       className="bookmark"
       href={link.url}
       target="_blank"
@@ -221,7 +224,7 @@ function Bookmark({ link, onContextMenu }: { link: Link; onContextMenu?: () => v
         <ScrollText className="bookmark-name">{link.name}</ScrollText>
         <ScrollText className="bookmark-host">{hostOf(link.url)}</ScrollText>
       </span>
-    </a>
+    </motion.a>
   );
 }
 

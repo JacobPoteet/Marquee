@@ -6,11 +6,14 @@ import "@fontsource-variable/instrument-sans/wght.css";
 import { App } from "./App.tsx";
 import { installSprings } from "./springs.ts";
 import "./styles.css";
+import { MotionConfig } from "motion/react";
 
 installSprings();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </StrictMode>,
 );

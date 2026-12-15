@@ -1,6 +1,7 @@
 import type { ViewProps } from "../views.ts";
 import type { PiholeData } from "./schema.ts";
 import { Num } from "../Num.tsx";
+import { Fill } from "../press.tsx";
 
 // The share of queries blocked, big, with the counts under it and a bar per
 // hour of blocked queries. Blocking switched off is the one thing worth a
@@ -40,7 +41,7 @@ function Bars({ hourly }: { hourly: number[] }) {
   return (
     <span className="hole-bars" role="img" aria-label="Blocked queries per hour over the last 24 hours">
       {hourly.map((count, i) => (
-        <span key={i} style={{ height: `${Math.max(4, (count / max) * 100)}%` }} title={`${count.toLocaleString()} blocked, ${i === 23 ? "this hour" : `${23 - i} h ago`}`} />
+        <Fill key={i} axis="y" share={Math.max(0.04, count / max)} delay={i * 0.025} title={`${count.toLocaleString()} blocked, ${i === 23 ? "this hour" : `${23 - i} h ago`}`} />
       ))}
     </span>
   );

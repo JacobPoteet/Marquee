@@ -1,6 +1,7 @@
 import type { ViewProps } from "../views.ts";
 import type { Download, QbittorrentData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { Fill } from "../press.tsx";
 
 // Quiet, the tile is one word, "Idle", and how much is seeding. While
 // anything downloads it shows the speed big and the downloads under it with
@@ -78,7 +79,7 @@ function Item({ download, showClient }: { download: Download; showClient: boolea
         {download.name}
       </ScrollText>
       <span className="qb-bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={download.name}>
-        <span style={{ width: `${percent}%` }} />
+        <Fill share={percent / 100} />
       </span>
       <span className="qb-item-detail">{detail.join(", ")}</span>
     </li>

@@ -3,6 +3,8 @@ import { widgetId } from "../../shared/schema.ts";
 import type { ViewProps } from "../views.ts";
 import type { TautulliData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { motion } from "motion/react";
+import { arrive, Fill, pressRow } from "../press.tsx";
 
 // "3 streaming" beside the tile's name while anyone watches.
 export function TautulliSummary({ state }: ViewProps<"tautulli">) {
@@ -40,7 +42,7 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
       <ul className="plex-streams">
         {shown.map((stream) => (
           <li key={stream.id}>
-            <a className={`plex-stream${stream.paused ? " is-paused" : ""}`} href={href} target="_blank" rel="noreferrer">
+            <motion.a {...arrive} whileHover={pressRow.whileHover} whileTap={pressRow.whileTap} className={`plex-stream${stream.paused ? " is-paused" : ""}`} href={href} target="_blank" rel="noreferrer">
               {posters && <Poster src={stream.poster ? asset(stream.poster) : undefined} square={stream.square} />}
               <span className="plex-stream-text">
                 <ScrollText className="plex-stream-title">{stream.title}</ScrollText>
@@ -49,10 +51,10 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
                   <span className={`plex-mode${stream.mode === "Transcode" ? " is-transcode" : ""}`}>{stream.mode}</span>
                 </span>
                 <span className="plex-progress" role="progressbar" aria-valuenow={Math.round(stream.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`${stream.title} progress`}>
-                  <span style={{ width: `${stream.progress * 100}%` }} />
+                  <Fill share={stream.progress} />
                 </span>
               </span>
-            </a>
+            </motion.a>
           </li>
         ))}
       </ul>

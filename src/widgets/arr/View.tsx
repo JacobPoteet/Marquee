@@ -3,6 +3,8 @@ import type { ViewProps } from "../views.ts";
 import type { AppResult, ArrData, Upcoming } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { Num } from "../Num.tsx";
+import { motion } from "motion/react";
+import { press } from "../press.tsx";
 
 // One big number, or why there isn't one.
 type Stat = { app: string; url: string; label: string; value: number } | { app: string; url: string; error: string };
@@ -31,7 +33,7 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
         <ul className="arr-stats">
           {stats.map((stat) => (
             <li key={stat.app}>
-              <a className="arr-stat" href={stat.url} target="_blank" rel="noreferrer">
+              <motion.a {...press} style={{ originX: 0 }} className="arr-stat" href={stat.url} target="_blank" rel="noreferrer">
                 {"value" in stat ? (
                   <>
                     <span className="arr-number"><Num value={stat.value} /></span>
@@ -45,7 +47,7 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
                     </span>
                   </>
                 )}
-              </a>
+              </motion.a>
             </li>
           ))}
         </ul>

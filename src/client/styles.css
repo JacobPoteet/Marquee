@@ -2443,12 +2443,6 @@ number-flow-react::part(number) {
   padding-bottom: 0.8rem;
   border-bottom: 1px solid var(--tile-edge);
   overflow: hidden;
-  animation: stk-story-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes stk-story-in {
-  from { opacity: 0; transform: translateY(-0.75rem); max-height: 0; padding-bottom: 0; }
-  to { opacity: 1; transform: none; max-height: 12rem; padding-bottom: 0.8rem; }
 }
 
 .stk-story-head {
@@ -2500,7 +2494,6 @@ number-flow-react::part(number) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stk-story,
   .stk-story-dot {
     animation: none;
   }
