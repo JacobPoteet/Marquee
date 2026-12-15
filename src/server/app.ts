@@ -1,7 +1,9 @@
 import { Hono, type Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { listPhotos, readPhoto } from "./backgrounds.ts";
@@ -24,8 +26,9 @@ export type AppOptions = {
 
 export function createApp({ store, gate, runtime, icons = new IconCache(), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
+  const build = buildId(clientRoot);
 
-  app.get("/api/health", (c) => c.json({ ok: true, version }));
+  app.get("/api/health", (c) => c.json({ ok: true, version, build }));
 
   app.get("/api/config", (c) => c.json(store.state));
 
@@ -80,6 +83,9 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), versi
   // `widget` event whenever one widget's data changes.
   app.get("/api/events", (c) =>
     streamSSE(c, async (stream) => {
+      // Which client build this server serves. A screen still running an
+      // older one reloads, so an upgrade reaches a wall nobody touches.
+      await stream.writeSSE({ event: "hello", data: JSON.stringify({ build }) });
       await stream.writeSSE({ event: "config", data: JSON.stringify(store.state) });
       await stream.writeSSE({ event: "widgets", data: JSON.stringify(runtime.states) });
       const unsubscribeConfig = store.subscribe((state) => {
@@ -152,4 +158,15 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), versi
   }
 
   return app;
+}
+
+// A short hash of the built index.html, which names every hashed asset, so it
+// changes with any change to the client. Null in dev, where Vite reloads.
+export function buildId(clientRoot: string | null): string | null {
+  if (!clientRoot) return null;
+  try {
+    return createHash("sha256").update(readFileSync(join(clientRoot, "index.html"))).digest("hex").slice(0, 12);
+  } catch {
+    return null;
+  }
 }
