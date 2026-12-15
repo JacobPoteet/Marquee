@@ -1782,9 +1782,10 @@ a {
   gap: min(1.1rem, 3cqw);
 }
 
-.clock-wx-icon {
-  width: min(3rem, 9cqh);
-  height: min(3rem, 9cqh);
+/* The living sky is 4:3 and a little taller than the line icon it replaces. */
+.clock-wx-scene {
+  height: min(6.5rem, 20cqh);
+  aspect-ratio: 4 / 3;
   flex: none;
 }
 
@@ -1825,9 +1826,9 @@ a {
   gap: min(1.1rem, 3cqw);
 }
 
-.wx-now-icon {
-  width: min(3.5rem, 18cqh, 14cqw);
-  height: min(3.5rem, 18cqh, 14cqw);
+.wx-now-scene {
+  height: min(6.5rem, 28cqh, 20cqw);
+  aspect-ratio: 4 / 3;
   flex: none;
 }
 
@@ -1947,10 +1948,9 @@ a {
   font-size: min(5.5rem, 34cqw, 30cqh);
 }
 
-.wx-small .wx-now-icon,
-.wx-tall .wx-now-icon {
-  width: min(3rem, 16cqw);
-  height: min(3rem, 16cqw);
+.wx-small .wx-now-scene,
+.wx-tall .wx-now-scene {
+  height: min(5rem, 22cqw);
 }
 
 .wx-small .wx-now-words,
@@ -2162,6 +2162,185 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .wx-icon * { animation: none !important; }
   .wx-stars { display: none; }
+}
+
+/* The living sky (Sky.tsx): the weather now as a small scene. Colours are
+   set per tile theme; motion is transform and opacity only, and every part
+   rests where the still scene draws it. */
+
+.sky {
+  --sky-cloud-top: #ffffff;
+  --sky-cloud-base: #9ba6b6;
+  --sky-cloud-shadow: rgb(46 58 80 / 0.24);
+  --sky-sun-in: #ffe08a;
+  --sky-sun-out: #f3a52b;
+  --sky-ray: rgb(238 158 36 / 0.55);
+  --sky-glow: rgb(255 196 84 / 0.5);
+  --sky-moon: #cfc29b;
+  --sky-moon-edge: rgb(80 70 40 / 0.4);
+  --sky-moon-glow: rgb(120 130 190 / 0.4);
+  --sky-star: #6d7689;
+  --sky-drop: #46698f;
+  --sky-flake: #ffffff;
+  --sky-flake-edge: #74839a;
+  --sky-mist: rgb(140 150 166 / 0.5);
+  --sky-flash: rgb(255 246 214 / 0.95);
+  --sky-bolt: #ffcc4d;
+  --sky-bolt-edge: #c98b00;
+  display: block;
+  overflow: hidden;
+}
+
+.sky-night {
+  --sky-cloud-top: #e6e9f1;
+  --sky-cloud-base: #7f8aa1;
+}
+
+.sky-dark {
+  --sky-cloud-top: #d3d9e2;
+  --sky-cloud-base: #5f6a7d;
+  --sky-cloud-shadow: rgb(34 42 58 / 0.3);
+}
+
+:root[data-tiles="slate"] .sky {
+  --sky-cloud-top: #f6f7f9;
+  --sky-cloud-base: #aab3c1;
+  --sky-cloud-shadow: rgb(0 0 0 / 0.25);
+  --sky-moon: #f2ecd9;
+  --sky-moon-edge: rgb(255 255 255 / 0);
+  --sky-moon-glow: rgb(200 210 255 / 0.3);
+  --sky-star: #ffffff;
+  --sky-drop: #b6cbe3;
+  --sky-flake-edge: rgb(255 255 255 / 0);
+  --sky-mist: rgb(230 236 244 / 0.4);
+}
+
+:root[data-tiles="slate"] .sky-dark {
+  --sky-cloud-top: #b4bcc8;
+  --sky-cloud-base: #5b6576;
+}
+
+.sky-cloud-top { stop-color: var(--sky-cloud-top); }
+.sky-cloud-base { stop-color: var(--sky-cloud-base); }
+.sky-cloud-shadow { fill: var(--sky-cloud-shadow); }
+.sky-sun-in { stop-color: var(--sky-sun-in); }
+.sky-sun-out { stop-color: var(--sky-sun-out); }
+.sky-glow-in { stop-color: var(--sky-glow); }
+.sky-glow-out { stop-color: var(--sky-glow); stop-opacity: 0; }
+.sky-moon .sky-glow-in, .sky-moon .sky-glow-out { stop-color: var(--sky-moon-glow); }
+.sky-night .sky-glow-in { stop-color: var(--sky-moon-glow); }
+.sky-night .sky-glow-out { stop-color: var(--sky-moon-glow); stop-opacity: 0; }
+.sky-flash-in { stop-color: var(--sky-flash); }
+.sky-flash-out { stop-color: var(--sky-flash); stop-opacity: 0; }
+.sky-mist-mid { stop-color: var(--sky-mist); }
+.sky-mist-edge { stop-color: var(--sky-mist); stop-opacity: 0; }
+.sky-rays { fill: var(--sky-ray); }
+.sky-moon-face { fill: var(--sky-moon); stroke: var(--sky-moon-edge); stroke-width: 1; }
+.sky-star { fill: var(--sky-star); }
+/* Strokes are bold for their box: on the clock a unit is under a pixel. */
+.sky-drop { stroke: var(--sky-drop); stroke-width: 2.2; stroke-linecap: round; }
+.sky-rain-drizzle .sky-drop { stroke-width: 2.6; }
+.sky-flake-body { fill: var(--sky-flake); stroke: var(--sky-flake-edge); stroke-width: 0.9; }
+.sky-bolt { fill: var(--sky-bolt); stroke: var(--sky-bolt-edge); stroke-width: 0.6; stroke-linejoin: round; opacity: 0; }
+.sky-flash { opacity: 0; }
+
+.sky-glow,
+.sky-rays,
+.sky-moon-body {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Clouds cross the scene, the far ones slowest, each bobbing on its own clock. */
+.sky-drift { animation: sky-drift var(--sky-cross) linear var(--sky-start) infinite; }
+.sky-bob { animation: sky-bob var(--sky-bob) ease-in-out infinite alternate; }
+.sky-back { opacity: 0.6; }
+.sky-mid { opacity: 0.85; }
+
+.sky-glow { animation: sky-breathe 7s ease-in-out infinite alternate; }
+.sky-rays { animation: sky-turn 90s linear infinite; }
+.sky-moon-body { animation: sky-sway 14s ease-in-out infinite alternate; }
+.sky-star { animation: sky-twinkle var(--sky-twinkle) ease-in-out var(--sky-start) infinite alternate; }
+.sky-mist-band { animation: sky-mist var(--sky-slide) ease-in-out var(--sky-start) infinite alternate; }
+.sky-drop { animation: sky-rain var(--sky-fall) linear var(--sky-start) infinite; }
+.sky-flake { animation: sky-snow var(--sky-fall) linear var(--sky-start) infinite; }
+.sky-flake-body { animation: sky-flutter var(--sky-sway) ease-in-out infinite alternate; }
+.sky-flash { animation: sky-flash 7s linear infinite; }
+.sky-bolt { animation: sky-bolt 7s linear infinite; }
+
+@keyframes sky-drift {
+  from { transform: translateX(var(--sky-from)); }
+  to { transform: translateX(var(--sky-to)); }
+}
+
+@keyframes sky-bob {
+  from { transform: translateY(-1.2px); }
+  to { transform: translateY(1.2px); }
+}
+
+@keyframes sky-breathe {
+  from { transform: scale(0.9); opacity: 0.75; }
+  to { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes sky-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sky-sway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+
+@keyframes sky-twinkle {
+  from { opacity: 0.15; }
+  to { opacity: 1; }
+}
+
+@keyframes sky-mist {
+  from { transform: translateX(calc(var(--sky-dir) * -6px)); }
+  to { transform: translateX(calc(var(--sky-dir) * 6px)); }
+}
+
+@keyframes sky-rain {
+  0% { transform: translate(var(--sky-x0), var(--sky-y0)); opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--sky-x1), var(--sky-y1)); opacity: 0; }
+}
+
+@keyframes sky-snow {
+  0% { transform: translateY(var(--sky-y0)); opacity: 0; }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(var(--sky-y1)); opacity: 0; }
+}
+
+@keyframes sky-flutter {
+  from { transform: translateX(calc(var(--sky-sway-by) * -1)); }
+  to { transform: translateX(var(--sky-sway-by)); }
+}
+
+/* Lightning: the clouds light from behind, flicker, and the bolt shows. */
+@keyframes sky-flash {
+  0%, 76%, 100% { opacity: 0; }
+  77% { opacity: 0.9; }
+  79% { opacity: 0.2; }
+  81% { opacity: 0.75; }
+  88% { opacity: 0; }
+}
+
+@keyframes sky-bolt {
+  0%, 76.5%, 100% { opacity: 0; }
+  77% { opacity: 1; }
+  79% { opacity: 0.3; }
+  81% { opacity: 1; }
+  85% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky * { animation: none !important; }
+  .sky .sky-bolt { opacity: 1; }
 }
 
 /* Stocks */

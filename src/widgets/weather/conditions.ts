@@ -26,6 +26,14 @@ const table: Array<[codes: number[], words: string, icon: Icon]> = [
   [[96, 99], "Thunderstorm with hail", "storm"],
 ];
 
+// How hard rain or snow comes down, from the WMO code: the living sky draws
+// more drops for heavier weather.
+const LIGHT = [51, 56, 61, 66, 71, 77, 80, 85];
+const HEAVY = [55, 57, 65, 67, 75, 82, 86, 96, 99];
+export function intensity(code: number): "light" | "moderate" | "heavy" {
+  return LIGHT.includes(code) ? "light" : HEAVY.includes(code) ? "heavy" : "moderate";
+}
+
 export function condition(code: number): { words: string; icon: Icon } {
   const row = table.find(([codes]) => codes.includes(code));
   return row ? { words: row[1], icon: row[2] } : { words: "Unsettled", icon: "cloudy" };
