@@ -190,7 +190,9 @@ pages:
       # as Yahoo writes them, such as ^GSPC for the S&P 500 or BTC-USD. Quotes
       # refresh every 15 s while the market is open and every 15 min when it
       # is shut. A new Yahoo Finance story about the symbols drops in above
-      # the rows now and then (headlines: false turns it off). Commented out so the example makes no calls until you pick
+      # the rows now and then (headlines: false turns it off). view: movers
+      # shows the first symbol large over what is trending on Yahoo Finance
+      # and the day's biggest gainers and losers. Commented out so the example makes no calls until you pick
       # your own symbols.
       # - type: stocks
       #   size: wide

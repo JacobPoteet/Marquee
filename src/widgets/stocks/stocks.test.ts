@@ -6,6 +6,7 @@ import { collect, stocksProvider, type Source } from "./provider.ts";
 import type { Quote, StocksData } from "./schema.ts";
 import { FRESH_MS, GAP_MS, hasStory, lead, READ_MS, SHOW_MS, showStoryNext, type ReadFeed } from "./stories.ts";
 import { sessionAt, thin, yahooQuote } from "./yahoo.ts";
+import { fetchMovers, isStock } from "./movers.ts";
 
 // One trading day in New York: pre 4:00, regular 9:30 to 16:00, post to 20:00.
 const day = Date.UTC(2026, 11, 14) / 1000;
@@ -207,5 +208,37 @@ describe("stories", () => {
     expect(level({} as WidgetOf<"stocks">, data, 999)).toBe("active");
     expect(level({} as WidgetOf<"stocks">, data, 1000)).toBe("quiet");
     expect(level({} as WidgetOf<"stocks">, { ...data, story: null }, 0)).toBe("quiet");
+  });
+});
+
+describe("movers", () => {
+  const screened = (rows: Array<[string, number]>) => ({
+    finance: { result: [{ quotes: rows.map(([symbol, percent]) => ({ symbol, shortName: `${symbol} Inc.`, regularMarketPrice: 10, regularMarketChangePercent: percent })) }] },
+  });
+  const get = async (url: string) => {
+    if (url.includes("trending")) return { finance: { result: [{ quotes: ["^DJI", "NVDA", "BTC-USD", "EURUSD=X", "NET", "BAD"].map((symbol) => ({ symbol })) }] } };
+    if (url.includes("day_gainers")) return screened([["RLAY", 15.6], ["MANE", 13.8]]);
+    return screened([["SLS", -19.5], ["ACI", -11.1]]);
+  };
+  const quoteOf = async (symbol: string) => {
+    if (symbol === "BAD") throw new Error("No such symbol");
+    return { symbol, name: `${symbol} Corp`, price: 100, percent: 2 } as Quote;
+  };
+
+  it("lists trending stocks, leaving out indexes, coins, currencies and symbols with no quote, and the day's gainers and losers", async () => {
+    const movers = await fetchMovers(AbortSignal.timeout(1000), quoteOf, get);
+    expect(movers.trending.map((m) => m.symbol)).toEqual(["NVDA", "NET"]);
+    expect(movers.gainers).toEqual([
+      { symbol: "RLAY", name: "RLAY Inc.", price: 10, percent: 15.6 },
+      { symbol: "MANE", name: "MANE Inc.", price: 10, percent: 13.8 },
+    ]);
+    expect(movers.losers.map((m) => m.percent)).toEqual([-19.5, -11.1]);
+    expect(isStock("^GSPC") || isStock("CL=F") || isStock("ETH-USD")).toBe(false);
+    expect(isStock("BRK-B")).toBe(true);
+  });
+
+  it("takes view: movers in the config", () => {
+    const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: stocks, view: movers, symbols: [VTI] }] }]`, {});
+    expect(result.ok).toBe(true);
   });
 });

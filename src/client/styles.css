@@ -2948,6 +2948,177 @@ number-flow-react::part(number) {
   margin-top: 0.5rem;
 }
 
+/* Markets, movers view: the first symbol across the top, then lists of
+   trending stocks and the day's gainers and losers. */
+.mv {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.mv-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 1.25rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mv-hero-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mv-hero-sub {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 12rem;
+}
+
+.mv-hero-price {
+  font-family: var(--font-serif);
+  font-size: min(3rem, 9cqw, 14cqh);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-hero:hover .stk-symbol {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+/* Across the top: name, the day's line, price, change. */
+.mv-large .mv-hero .stk-spark {
+  grid-column: 2;
+  grid-row: 1;
+  height: min(3rem, 12cqh);
+}
+
+.mv-large .mv-hero-name { grid-column: 1; grid-row: 1; }
+.mv-large .mv-hero-price { grid-column: 3; grid-row: 1; }
+.mv-large .mv-hero .stk-change { grid-column: 4; grid-row: 1; }
+
+/* Wide and tall tiles stack the symbol: name and change on one line, the
+   price large under them. They have no room for the day's line. */
+.mv-wide .mv-hero,
+.mv-tall .mv-hero {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: end;
+  row-gap: 0.5rem;
+}
+
+.mv-wide .mv-hero-name,
+.mv-tall .mv-hero-name { grid-column: 1; grid-row: 1; }
+.mv-wide .mv-hero .stk-change,
+.mv-tall .mv-hero .stk-change { grid-column: 2; grid-row: 1; }
+
+.mv-wide .mv-hero-price,
+.mv-tall .mv-hero-price {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: min(3rem, 30cqh, 16cqw);
+}
+
+.mv-wide .mv-hero .stk-spark,
+.mv-tall .mv-hero .stk-spark {
+  display: none;
+}
+
+/* A wide tile is short: trending keeps its top three, closer together. */
+.mv-wide .mv-row {
+  padding: 0.15rem 0;
+}
+
+.mv-wide .mv-list li:nth-child(n + 4) {
+  display: none;
+}
+
+/* A wide tile sets the symbol on the left and trending beside it. */
+.mv-wide {
+  flex-direction: row;
+  gap: 2rem;
+}
+
+.mv-wide .mv-hero,
+.mv-wide .mv-lists {
+  flex: 1;
+  min-width: 0;
+}
+
+.mv-lists {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  overflow: hidden;
+}
+
+.mv-wide .mv-lists,
+.mv-tall .mv-lists {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.mv-list {
+  min-width: 0;
+}
+
+.mv-list-title {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--tile-sub);
+}
+
+.mv-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.3rem 0;
+  border-top: 1px solid var(--tile-edge);
+  color: inherit;
+  text-decoration: none;
+}
+
+.mv-symbol {
+  font-size: 1.1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mv-row:hover .mv-symbol {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.mv-change {
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-empty {
+  margin: 0;
+  color: var(--tile-sub);
+}
+
 .stk-crawl {
   flex: 1;
   min-height: 0;

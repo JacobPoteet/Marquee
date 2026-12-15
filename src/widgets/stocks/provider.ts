@@ -3,6 +3,8 @@ import type { WidgetOf } from "../schemas.ts";
 import type { Quote, StocksData } from "./schema.ts";
 import { hasStory, lead, showStoryNext } from "./stories.ts";
 import { yahooQuote } from "./yahoo.ts";
+import { fetchMovers } from "./movers.ts";
+import type { Movers } from "./schema.ts";
 
 type Stocks = WidgetOf<"stocks">;
 
@@ -16,6 +18,9 @@ const sources: Record<Stocks["source"], Source> = {
 const OPEN = 15_000;
 const EXTENDED = 60_000;
 const CLOSED = 15 * 60_000;
+// Movers change slowly, and take a dozen calls, so they refresh this often
+// while the market is open and every 15 minutes when it is not.
+const MOVERS_OPEN = 5 * 60_000;
 
 export const stocksProvider: Provider<Stocks> = {
   every: () => OPEN,
@@ -33,7 +38,8 @@ export const stocksProvider: Provider<Stocks> = {
       collect(widget, sources[widget.source], signal),
       wantsStory ? lead(widget.symbols.map((s) => s.symbol), memory, Date.now(), signal) : null,
     ]);
-    return { ...data, story };
+    if (widget.view !== "movers") return { ...data, story };
+    return { ...data, story, movers: await movers(data, memory, signal) };
   },
   // On a still wall, a waiting story shows above the rows, the tile keeping
   // its size.
@@ -45,6 +51,29 @@ export const stocksProvider: Provider<Stocks> = {
   // Busy while a story shows. It ages out between fetches.
   activity: { level: (_widget, data, now) => ((data as StocksData).story && now < (data as StocksData).story!.until ? "active" : "quiet") },
 };
+
+type Kept = { at: number; movers: Movers | null };
+
+// A failed fetch waits this long before the next try.
+const MOVERS_RETRY = 60_000;
+
+// The movers, fetched again once they are older than their interval. When
+// Yahoo fails, the last lists stay up, and Marquee asks again a minute later
+// rather than at every quote.
+async function movers(data: StocksData, memory: Map<string, unknown>, signal: AbortSignal): Promise<Movers | null> {
+  const kept = memory.get("movers") as Kept | undefined;
+  const wait = data.session === "open" ? MOVERS_OPEN : CLOSED;
+  const now = Date.now();
+  if (kept && now - kept.at < wait) return kept.movers;
+  try {
+    const fresh = await fetchMovers(signal, (symbol, s) => yahooQuote(symbol, undefined, s));
+    memory.set("movers", { at: now, movers: fresh });
+    return fresh;
+  } catch {
+    memory.set("movers", { at: now - wait + MOVERS_RETRY, movers: kept?.movers ?? null });
+    return kept?.movers ?? null;
+  }
+}
 
 export async function collect(widget: Stocks, source: Source, signal: AbortSignal): Promise<StocksData> {
   const results = await Promise.allSettled(widget.symbols.map((s) => source(s.symbol, s.label, signal)));

@@ -816,7 +816,8 @@
                       "enum": [
                         "rows",
                         "crawl",
-                        "ticker"
+                        "ticker",
+                        "movers"
                       ]
                     },
                     "headlines": {

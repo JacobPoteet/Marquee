@@ -17,7 +17,9 @@ export const stocksSchema = z.object({
   // rows: a row per symbol with a day sparkline. crawl: one line that
   // scrolls along the tile, for many symbols. ticker: that line in a band
   // along the bottom of the screen, outside the grid, so `size` does not apply.
-  view: z.enum(["rows", "crawl", "ticker"]).default("rows"),
+  // movers: the first symbol large, then what is trending on Yahoo Finance
+  // and the day's biggest gainers and losers.
+  view: z.enum(["rows", "crawl", "ticker", "movers"]).default("rows"),
   // A new Yahoo Finance story about the symbols drops in above the rows for
   // a few minutes, at most once every 45 minutes. Rows view only.
   headlines: z.boolean().default(true),
@@ -43,10 +45,16 @@ export type Quote = {
   session: Session | "always";
 };
 
+// One stock in a movers list. `percent` is against the previous close.
+export type Mover = { symbol: string; name: string; price: number; percent: number };
+export type Movers = { trending: Mover[]; gainers: Mover[]; losers: Mover[] };
+
 export type StocksData = {
   // The first exchange-traded symbol's session, for the badge.
   session: Session | null;
   quotes: Array<Quote | { symbol: string; label: string; error: string }>;
   // The story above the rows, while it shows.
   story?: StockStory | null;
+  // The movers view's lists, or null when Yahoo would not give them.
+  movers?: Movers | null;
 };

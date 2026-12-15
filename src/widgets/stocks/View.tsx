@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { useCrawl } from "../useCrawl.ts";
-import type { Quote, StocksData } from "./schema.ts";
+import type { Mover, Quote, StocksData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { age, useNow } from "../news/View.tsx";
 import { Num } from "../Num.tsx";
@@ -29,6 +29,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   if (!data) return null;
   if (widget.view === "crawl" || widget.view === "ticker") return <Crawl quotes={data.quotes} />;
   if (widget.size === "small") return <Single row={data.quotes[0]!} />;
+  if (widget.view === "movers") return <MoversView data={data} size={widget.size} />;
   const story = state?.level && data.story ? data.story : null;
   return (
     <>
@@ -86,6 +87,70 @@ function Single({ row }: { row: Row }) {
       <span className={`stk-change ${tone(row.percent)}`}><Percent value={row.percent} /></span>
       <Spark quote={row} />
     </a>
+  );
+}
+
+// The movers view: the first symbol across the top, then what is trending on
+// Yahoo Finance and the day's biggest gainers and losers. A large tile lists
+// all three; a wide or tall one has room for trending alone.
+function MoversView({ data, size }: { data: StocksData; size: "wide" | "tall" | "large" }) {
+  const first = data.quotes[0]!;
+  const lists = data.movers
+    ? [
+        { title: "Trending", movers: data.movers.trending },
+        { title: "Gainers", movers: data.movers.gainers },
+        { title: "Losers", movers: data.movers.losers },
+      ]
+    : [];
+  const shown = size === "large" ? lists : lists.slice(0, 1);
+  return (
+    <div className={`mv mv-${size}`}>
+      {failed(first) ? (
+        <a className="mv-hero" href={quotePage(first.symbol)} target="_blank" rel="noreferrer">
+          <span className="stk-symbol">{first.label}</span>
+          <span className="stk-failed">{first.error}</span>
+        </a>
+      ) : (
+        <a className="mv-hero" href={quotePage(first.symbol)} target="_blank" rel="noreferrer">
+          <span className="mv-hero-name">
+            <span className="stk-symbol">{first.label}</span>
+            {first.name !== first.label && <span className="mv-hero-sub">{first.name}</span>}
+          </span>
+          <span className="mv-hero-price"><Price value={first.price} /></span>
+          <span className={`stk-change ${tone(first.percent)}`} title={`${signed(first.change, price)} since the last close`}>
+            <Percent value={first.percent} />
+          </span>
+          <Spark quote={first} />
+        </a>
+      )}
+      {data.movers === null ? (
+        <p className="mv-empty">Yahoo did not send the movers this time</p>
+      ) : (
+        <div className="mv-lists">
+          {shown.map((list) => (
+            <section key={list.title} className="mv-list">
+              <h3 className="mv-list-title">{list.title}</h3>
+              <ul>
+                {list.movers.map((mover) => (
+                  <MoverRow key={mover.symbol} mover={mover} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MoverRow({ mover }: { mover: Mover }) {
+  return (
+    <li>
+      <a className="mv-row" href={quotePage(mover.symbol)} target="_blank" rel="noreferrer" title={`${mover.name}, ${price(mover.price)}`}>
+        <span className="mv-symbol">{mover.symbol}</span>
+        <span className={`mv-change ${tone(mover.percent)}`}>{signed(mover.percent, pct)}</span>
+      </a>
+    </li>
   );
 }
 
