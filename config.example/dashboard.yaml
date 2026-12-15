@@ -95,3 +95,12 @@ pages:
       #   url: "http://tautulli.lan:8181"
       #   key: "${TAUTULLI_KEY}"
       #   link: "https://app.plex.tv"
+
+      # Pi-hole v6: the share of queries blocked over the last 24 hours, the
+      # counts, a bar per hour and the blocklist size. `password` is the web
+      # or app password; leave it out if the Pi-hole has none. Uncomment once
+      # PIHOLE_PASSWORD is in .env.
+      # - type: pihole
+      #   size: tall
+      #   url: "http://pi.hole"
+      #   password: "${PIHOLE_PASSWORD}"

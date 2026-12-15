@@ -3,13 +3,14 @@ import { arrSchema } from "./arr/schema.ts";
 import { bookmarksSchema } from "./bookmarks/schema.ts";
 import { clockSchema } from "./clock/schema.ts";
 import { homelabSchema } from "./homelab/schema.ts";
+import { piholeSchema } from "./pihole/schema.ts";
 import { qbittorrentSchema } from "./qbittorrent/schema.ts";
 import { tautulliSchema } from "./tautulli/schema.ts";
 
 // Every widget type's config schema. Adding a widget: make its folder under
 // src/widgets/<type>/ with schema.ts and View.tsx (and provider.ts if it
 // fetches data), then list it here, in providers.ts if it has one, and in views.ts.
-export const widgetSchema = z.discriminatedUnion("type", [clockSchema, bookmarksSchema, homelabSchema, arrSchema, qbittorrentSchema, tautulliSchema]);
+export const widgetSchema = z.discriminatedUnion("type", [clockSchema, bookmarksSchema, homelabSchema, arrSchema, qbittorrentSchema, tautulliSchema, piholeSchema]);
 
 export type Widget = z.infer<typeof widgetSchema>;
 export type WidgetType = Widget["type"];

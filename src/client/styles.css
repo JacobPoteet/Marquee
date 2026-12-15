@@ -1266,3 +1266,92 @@ a {
     transition: none;
   }
 }
+
+/* Pi-hole */
+
+.hole {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.1rem;
+}
+
+.hole-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.hole-percent {
+  font-family: var(--font-serif);
+  font-size: min(7.5rem, 50cqw, 26cqh);
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.hole-sub {
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.hole-off {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--down);
+}
+
+.hole-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: min(3.75rem, 14cqh);
+  flex: none;
+}
+
+.hole-bars > span {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--tile-ink);
+  opacity: 0.8;
+}
+
+/* The current hour is still filling. */
+.hole-bars > span:last-child {
+  opacity: 0.35;
+}
+
+.hole-foot {
+  font-size: 0.95rem;
+  color: var(--tile-sub);
+}
+
+/* A wide tile puts the chart beside the figure. */
+.hole-wide {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 2rem;
+}
+
+.hole-wide .hole-figure {
+  flex: 1;
+  min-width: 0;
+}
+
+.hole-wide .hole-percent {
+  font-size: min(4.5rem, 30cqh);
+}
+
+.hole-wide .hole-bars {
+  flex: 1;
+  height: 50cqh;
+}
+
+.hole-small .hole-percent {
+  font-size: min(5rem, 36cqw, 34cqh);
+}
+
+.hole-small .hole-sub {
+  font-size: 0.85rem;
+}

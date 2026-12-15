@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -60,6 +60,10 @@ The `qbittorrent` tile shows download speed and each active download with its pr
 ### Plex
 
 The `tautulli` tile reads Plex through Tautulli; Marquee never calls Plex itself. While someone watches it lists each stream with its poster, the viewer, how far in they are, and whether it plays direct or transcodes. Nobody watching, it says "Nothing playing" and how many movies and shows are ready. Give it Tautulli's `url` and its API key (Settings, Web Interface) as `${TAUTULLI_KEY}`, and optionally a `link` for clicks, such as `https://app.plex.tv`. Posters come through Marquee's server, so the key never reaches a screen.
+
+### Pi-hole
+
+The `pihole` tile reads the Pi-hole v6 API: the share of queries blocked over the last 24 hours, the counts, a bar per hour and how many domains are on the blocklist. If someone switches blocking off, the tile says so in clay. Give it the Pi-hole's `url` and its web or app password as `${PIHOLE_PASSWORD}`, or no password if the Pi-hole has none. Marquee keeps one login session and reuses it, since Pi-hole allows only a few at once.
 
 ### Edit bookmarks from the wall
 
