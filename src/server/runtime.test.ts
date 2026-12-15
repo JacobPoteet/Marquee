@@ -138,6 +138,73 @@ describe("WidgetRuntime", () => {
   });
 });
 
+describe("levels", () => {
+  const one = "pages: [{ name: Home, widgets: [{ type: clock }] }]";
+  const level = () => runtime.states["0.0"]?.level ?? "quiet";
+
+  it("grows once a level has held for rise, and shrinks once quiet has held for settle", async () => {
+    let busy = false;
+    start(
+      { clock: { every: () => 10_000, fetch: async () => ({ busy }), activity: { level: (_w, d) => ((d as { busy: boolean }).busy ? "alert" : "quiet"), rise: 20_000, settle: 60_000 } } },
+      one,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(level()).toBe("quiet");
+
+    busy = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(level()).toBe("quiet");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(level()).toBe("alert");
+
+    // A flap shorter than settle never shrinks the tile.
+    busy = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    busy = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(level()).toBe("alert");
+
+    busy = false;
+    await vi.advanceTimersByTimeAsync(50_000);
+    expect(level()).toBe("alert");
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(level()).toBe("quiet");
+  });
+
+  it("lets a level age out between fetches, and pushes the change", async () => {
+    const until = Date.now() + 12_000;
+    start({ clock: { every: () => 600_000, fetch: async () => ({}), activity: { level: (_w, _d, now) => (now < until ? "active" : "quiet") } } }, one);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(level()).toBe("active");
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(level()).toBe("quiet");
+    expect(events.at(-1)?.[1].level).toBeUndefined();
+  });
+
+  it("never keeps a tile busy on stale data", async () => {
+    let fail = false;
+    start(
+      {
+        clock: {
+          every: () => 5000,
+          fetch: async () => {
+            if (fail) throw new Error("down");
+            return {};
+          },
+          activity: { level: () => "active" },
+        },
+      },
+      one,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(level()).toBe("active");
+    fail = true;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(runtime.states["0.0"]?.status).toBe("stale");
+    expect(level()).toBe("quiet");
+  });
+});
+
 describe("secrets", () => {
   it("strips ${NAME} values and provider secret keys from the client config", () => {
     const text = `

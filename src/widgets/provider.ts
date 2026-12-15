@@ -25,6 +25,27 @@ export type Provider<W extends Widget = Widget> = {
   // and the provider fetches it with the widget's own credentials. Return
   // null for a name the provider did not hand out itself.
   asset?: (widget: W, name: string, signal: AbortSignal, memory: Map<string, unknown>) => Promise<Asset | null>;
+  // How busy the widget is, from its data, so its tile can grow while
+  // something happens. Widgets without it stay quiet.
+  activity?: Activity<W>;
+};
+
+// quiet: the tile keeps its configured size.
+// active: something is happening, such as a stream; the tile may grow.
+// alert: something broke; it outranks active when room runs short.
+export const levels = ["quiet", "active", "alert"] as const;
+export type Level = (typeof levels)[number];
+
+export type Activity<W extends Widget = Widget> = {
+  // The level the data shows right now. `now` is the server's clock in ms.
+  // The runtime calls it after each fetch and every few seconds between,
+  // so a level that ages out (a top story) settles without a fetch.
+  level: (widget: W, data: unknown, now: number) => Level;
+  // How long a higher level must hold before the tile grows. Default 0.
+  rise?: number;
+  // How long a lower level must hold before the tile shrinks back, so a
+  // flapping service never makes the wall pulse. Default 0.
+  settle?: number;
 };
 
 export type Asset = { body: Uint8Array<ArrayBuffer>; type: string };
@@ -43,4 +64,7 @@ export type WidgetState = {
   // When `data` was fetched, as an ISO time.
   updatedAt?: string;
   every: number;
+  // How busy the widget is, after the provider's rise and settle times.
+  // Absent means quiet. A tile without fresh data is never busy.
+  level?: Level;
 };
