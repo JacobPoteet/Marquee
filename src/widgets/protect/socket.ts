@@ -47,7 +47,7 @@ export function openSocket(url: URL, options: SocketOptions): void {
       "sec-websocket-key": key,
       "sec-websocket-version": "13",
     },
-    ...(secure && { rejectUnauthorized: options.rejectUnauthorized, servername: url.hostname }),
+    ...(secure && { rejectUnauthorized: options.rejectUnauthorized }),
     signal: options.signal,
   });
 
