@@ -1,25 +1,62 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { DashboardConfig } from "../shared/schema.ts";
 
 type Background = NonNullable<DashboardConfig["background"]>;
 
 // The full-screen picture behind the tiles. A folder of photos rotates, one
 // `every` minutes, each fading in over the last. With no photos configured the
-// wall shows a painted valley so it never sits on a flat colour.
+// wall shows a painted valley so it never sits on a flat colour. With two or
+// more photos, a button in the bottom-left margin skips to the next one on
+// this screen.
 export function Backdrop({ background }: { background: Background | undefined }) {
-  const { current, previous } = usePhotoCycle(background);
+  const { current, previous, count, skip } = usePhotoCycle(background);
   const shade = background?.dim ?? 0;
   const blur = background?.blur ?? 0;
 
   // Only the photo on screen and the one fading out are in the page, so a
   // folder of hundreds of photos costs two decoded images, not hundreds.
   return (
-    <div className="backdrop" aria-hidden="true" style={blur ? { filter: `blur(${blur}px)`, inset: `${-blur * 2}px` } : undefined}>
-      <Valley />
-      {previous && <img key={previous} src={previous} alt="" />}
-      {current && <img key={current} src={current} alt="" className={previous ? "backdrop-in" : undefined} />}
-      {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
-    </div>
+    <>
+      <div className="backdrop" aria-hidden="true" style={blur ? { filter: `blur(${blur}px)`, inset: `${-blur * 2}px` } : undefined}>
+        <Valley />
+        {previous && <img key={previous} src={previous} alt="" />}
+        {current && <img key={current} src={current} alt="" className={previous ? "backdrop-in" : undefined} />}
+        {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
+      </div>
+      {count > 1 && <NextBackground onNext={skip} />}
+    </>
+  );
+}
+
+// How long the button stays after the pointer stops moving.
+const BUTTON_IDLE_MS = 4000;
+
+// Hidden on a wall nobody is touching; it shows while the pointer moves and
+// whenever it has keyboard focus.
+function NextBackground({ onNext }: { onNext: () => void }) {
+  const [awake, setAwake] = useState(false);
+  useEffect(() => {
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const wake = () => {
+      setAwake(true);
+      clearTimeout(idle);
+      idle = setTimeout(() => setAwake(false), BUTTON_IDLE_MS);
+    };
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    return () => {
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      clearTimeout(idle);
+    };
+  }, []);
+  return (
+    <button type="button" className={`backdrop-next${awake ? " backdrop-next-awake" : ""}`} onClick={onNext} aria-label="Next background" title="Next background">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+        <path d="M20 4v4.5h-4.5" />
+      </svg>
+    </button>
   );
 }
 
@@ -39,9 +76,13 @@ export function nextPhoto(photos: readonly string[], current: string | null): st
 
 // A single image, or a folder listed again before each change, so a photo
 // dropped into the folder joins the rotation on screens already open.
-function usePhotoCycle(background: Background | undefined): { current: string | null; previous: string | null } {
+function usePhotoCycle(background: Background | undefined): { current: string | null; previous: string | null; count: number; skip: () => void } {
   const [current, setCurrent] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
+  const [count, setCount] = useState(0);
+  // Moves to the next photo now and restarts the wait, so a skipped-to photo
+  // gets its full `every` minutes.
+  const skipRef = useRef<() => void>(() => {});
   const folder = background?.folder;
   const image = background?.image;
   const everyMs = (background?.every ?? 60) * 60_000;
@@ -62,8 +103,11 @@ function usePhotoCycle(background: Background | undefined): { current: string | 
       }
     };
     const advance = async () => {
-      const next = nextPhoto(await list(), shown.current);
-      if (!live || next === shown.current) return;
+      const photos = await list();
+      if (!live) return;
+      setCount(photos.length);
+      const next = nextPhoto(photos, shown.current);
+      if (next === shown.current) return;
       // Fade in only once the photo has loaded, so it never draws half-loaded.
       if (next) await preload(next);
       if (!live) return;
@@ -75,7 +119,12 @@ function usePhotoCycle(background: Background | undefined): { current: string | 
       fade = setTimeout(() => live && setPrevious(null), FADE_MS + 500);
     };
     void advance();
-    const id = setInterval(() => void advance(), everyMs);
+    let id = setInterval(() => void advance(), everyMs);
+    skipRef.current = () => {
+      clearInterval(id);
+      id = setInterval(() => void advance(), everyMs);
+      void advance();
+    };
     return () => {
       live = false;
       clearInterval(id);
@@ -83,7 +132,8 @@ function usePhotoCycle(background: Background | undefined): { current: string | 
     };
   }, [folder, image, everyMs]);
 
-  return { current, previous };
+  const skip = useCallback(() => skipRef.current(), []);
+  return { current, previous, count, skip };
 }
 
 function preload(src: string): Promise<void> {
