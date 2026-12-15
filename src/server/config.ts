@@ -43,7 +43,7 @@ export function parseConfig(text: string, env: Env, providers: Providers = regis
   try {
     raw = parse(text);
   } catch (error) {
-    if (error instanceof YAMLParseError) return { ok: false, errors: [`YAML: ${error.message}`] };
+    if (error instanceof YAMLParseError) return { ok: false, errors: [`YAML: ${yamlProblem(error.message)}`] };
     throw error;
   }
 
@@ -100,7 +100,10 @@ function deletePath(target: unknown, path: string[]): void {
 
 function stripPlaceholders(raw: unknown, out: unknown): void {
   if (Array.isArray(raw) && Array.isArray(out)) {
-    raw.forEach((item, i) => stripPlaceholders(item, out[i]));
+    raw.forEach((item, i) => {
+      if (typeof item === "string" && HAS_ENV_REF.test(item)) out[i] = blank(out[i]);
+      else stripPlaceholders(item, out[i]);
+    });
     return;
   }
   if (raw === null || typeof raw !== "object" || out === null || typeof out !== "object") return;
@@ -109,6 +112,22 @@ function stripPlaceholders(raw: unknown, out: unknown): void {
     if (typeof value === "string" && HAS_ENV_REF.test(value)) delete target[key];
     else stripPlaceholders(value, target[key]);
   }
+}
+
+// A list item that named an environment variable. Its place stays, so the
+// list keeps its order, but no string from it does: a schema may have turned
+// it into an object, as a news feed URL becomes { url, name, top }.
+function blank(value: unknown): unknown {
+  if (typeof value === "string") return "";
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([, field]) => typeof field !== "string"));
+}
+
+// The library's message ends with the offending line quoted, and some quote
+// the token they stopped at. Errors reach every screen, so keep only what went
+// wrong and where: "Unexpected scalar at node end at line 3, column 5".
+export function yamlProblem(message: string): string {
+  return message.split("\n")[0]!.replace(/: ".*"(?= at line)/, "").replace(/:\s*$/, "");
 }
 
 export async function loadConfig(path: string, env: Env): Promise<ParseResult> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { parseConfig, substituteEnv } from "./config.ts";
+import { yamlProblem, parseConfig, substituteEnv } from "./config.ts";
 
 const minimal = `
 pages:
@@ -49,6 +49,38 @@ describe("parseConfig", () => {
     const text = readFileSync(new URL("../../config.example/dashboard.yaml", import.meta.url), "utf8");
     const result = parseConfig(text, {});
     expect(result).toMatchObject({ ok: true });
+  });
+});
+
+describe("what screens see", () => {
+  it("reports broken YAML by line and column without quoting the line", () => {
+    const result = parseConfig("pages:\n  - name: Home\n    widgets: [{ type: qbittorrent, clients: [{ url: http://x, password: hunter2 }}]\n", {});
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toMatch(/^YAML: .*line 3, column \d+$/);
+    expect(result.errors[0]).not.toContain("hunter2");
+  });
+
+  it("drops a quoted token from a YAML message", () => {
+    expect(yamlProblem('Unexpected flow-map-end token in YAML stream: "}hunter2" at line 1, column 4:\n\nx: }hunter2\n   ^\n')).toBe(
+      "Unexpected flow-map-end token in YAML stream at line 1, column 4",
+    );
+  });
+
+  it("strips a ${NAME} inside a list of strings, even one a schema turns into an object", () => {
+    const result = parseConfig(
+      `pages: [{ name: Home, widgets: [{ type: news, feeds: ["https://host/rss?token=\${TOKEN}", "https://open.example/rss"] }, { type: stocks, symbols: ["\${SYM}", MSFT] }] }]`,
+      { TOKEN: "s3cret", SYM: "AAPL" },
+    );
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const client = JSON.stringify(result.clientConfig);
+    expect(client).not.toContain("s3cret");
+    expect(client).not.toContain("AAPL");
+    expect(client).toContain("https://open.example/rss");
+    expect(client).toContain("MSFT");
+    // The server still has the real values.
+    expect(JSON.stringify(result.config)).toContain("token=s3cret");
   });
 });
 
