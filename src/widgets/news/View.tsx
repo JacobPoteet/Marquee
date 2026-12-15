@@ -27,7 +27,7 @@ export function News({ widget, state }: ViewProps<"news">) {
       {showTop && (
         <a className="news-top" href={top.link ?? undefined} target="_blank" rel="noreferrer">
           <span className="news-top-head">
-            <span className="news-top-label">{lead!.kind === "breaking" ? "Breaking" : "Top story"}</span>
+            <span className={`news-top-label${lead!.kind === "breaking" ? " is-breaking" : ""}`}>{lead!.kind === "breaking" ? "Breaking" : "Top story"}</span>
             <span className="news-meta">
               {meta(top, now)}, leaves in {left(lead!.until - now)}
             </span>
@@ -70,7 +70,7 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
     <div className="news-crawl-wrap">
       {lead ? (
         <a className="news-pinned" href={lead.story.link ?? undefined} target="_blank" rel="noreferrer">
-          <span className="news-top-label">{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
+          <span className={`news-top-label${lead.kind === "breaking" ? " is-breaking" : ""}`}>{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
           <ScrollText className="news-crawl-title news-pinned-title">{lead.story.title}</ScrollText>
           <span className="news-meta">{meta(lead.story, now)}</span>
         </a>

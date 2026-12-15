@@ -35,6 +35,8 @@
   --tile-well-hover: rgb(255 255 255 / 0.95);
   --tile-mark: var(--color-slate);
   --tile-mark-ink: var(--color-ivory);
+  /* A light that is on: warm oat, not clay, which is kept for trouble. */
+  --tile-lit: rgb(227 218 204 / 0.95);
   --up: var(--color-olive);
   --down: var(--color-clay);
 }
@@ -48,6 +50,7 @@
   --tile-well-hover: rgb(250 249 245 / 0.18);
   --tile-mark: var(--color-ivory);
   --tile-mark-ink: var(--color-slate);
+  --tile-lit: rgb(227 218 204 / 0.24);
   --up: #a9bf8a;
   --down: #e8957a;
 }
@@ -194,7 +197,8 @@ number-flow-react::part(number) {
 }
 
 /* Space follows activity: tiles slide to their new cells, and one that grew
-   pulses a clay ring four times, then keeps it until the mouse moves. */
+   pulses an ink ring four times, then keeps it until the mouse moves. Clay
+   stays for trouble, and a busy tile is not in trouble. */
 
 /* Tiles move on a spring (springs.ts): a growing tile stretches a touch past
    its new size and settles back. */
@@ -210,12 +214,12 @@ number-flow-react::part(number) {
 }
 
 .tile-ring {
-  box-shadow: inset 0 0 0 2px var(--down);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tile-ink) 45%, transparent);
   animation: tile-ring 1.2s ease-in-out 4;
 }
 
 @keyframes tile-ring {
-  50% { box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--down) 55%, transparent); }
+  50% { box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--tile-ink) 25%, transparent); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -458,8 +462,12 @@ number-flow-react::part(number) {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--color-clay-light);
+  background: var(--tile-ink);
   animation: pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-band .tile-title::before { animation: none; }
 }
 
 .tile-band .news-crawl-wrap,
@@ -1009,7 +1017,7 @@ number-flow-react::part(number) {
 }
 
 .hb-cell.is-on {
-  background: linear-gradient(90deg, rgb(217 119 87 / 0.22) var(--hb-level, 100%), var(--tile-well) var(--hb-level, 100%));
+  background: linear-gradient(90deg, var(--tile-lit) var(--hb-level, 100%), var(--tile-well) var(--hb-level, 100%));
 }
 
 .hb-glyph {
@@ -1025,7 +1033,7 @@ number-flow-react::part(number) {
 }
 
 .hb-cell.is-on .hb-glyph {
-  color: var(--color-clay);
+  color: var(--tile-ink);
 }
 
 .hb-cell-text {
@@ -2924,7 +2932,7 @@ number-flow-react::part(number) {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--color-clay-light);
+  background: var(--tile-ink);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -3029,6 +3037,20 @@ number-flow-react::part(number) {
 .stk-extended {
   font-size: 0.8rem;
   font-weight: 500;
+}
+
+/* The day's change with its direction drawn beside it. */
+.stk-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.stk-dir {
+  flex: none;
+  width: 0.62em;
+  height: 0.62em;
+  fill: currentColor;
 }
 
 .is-up {
@@ -3279,6 +3301,9 @@ number-flow-react::part(number) {
 }
 
 .mv-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
   font-size: 1.05rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -3381,8 +3406,12 @@ number-flow-react::part(number) {
 .news-top-label {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--down);
   white-space: nowrap;
+}
+
+/* Breaking news is the one story that earns clay. */
+.news-top-label.is-breaking {
+  color: var(--down);
 }
 
 .news-top-title {
