@@ -1,0 +1,104 @@
+import type { Provider } from "../provider.ts";
+import type { WidgetOf } from "../schemas.ts";
+import { parseFeed, type Entry } from "./feed.ts";
+import type { NewsData, Story } from "./schema.ts";
+
+type News = WidgetOf<"news">;
+type FeedConfig = News["feeds"][number];
+
+// Some sites refuse requests with no browser-like user agent.
+const AGENT = "Mozilla/5.0 (compatible; Marquee wall dashboard)";
+const MAX_STORIES = 40;
+
+export const newsProvider: Provider<News> = {
+  every: (widget) => widget.every * 60_000,
+  fetch: (widget, signal) => gather(widget, signal),
+};
+
+export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now()): Promise<NewsData> {
+  const results = await Promise.allSettled(widget.feeds.map((feed) => read(feed, signal)));
+  const failed: NewsData["failed"] = [];
+  const found: Array<{ entry: Entry; feed: string; top: boolean }> = [];
+  results.forEach((result, i) => {
+    const config = widget.feeds[i]!;
+    if (result.status === "rejected") {
+      failed.push({ name: config.name ?? new URL(config.url).hostname, error: (result.reason as Error).message });
+      return;
+    }
+    const name = config.name ?? result.value.title ?? new URL(config.url).hostname;
+    for (const entry of result.value.entries) found.push({ entry, feed: name, top: config.top });
+  });
+  if (failed.length === widget.feeds.length) throw new Error(failed[0]!.error);
+
+  // Newest first, within the window; a story with no date can't be placed
+  // in time, so it is dropped.
+  const oldest = nowMs - widget.max_age * 3_600_000;
+  const fresh = found
+    .filter((f) => f.entry.published !== null && f.entry.published >= oldest && f.entry.published <= nowMs + 5 * 60_000)
+    .sort((a, b) => b.entry.published! - a.entry.published!);
+
+  // The same story from two feeds keeps the earliest copy and names the rest.
+  const stories: Array<Story & { key: Set<string>; top: boolean }> = [];
+  for (const f of fresh.slice().reverse()) {
+    const words = wordsOf(f.entry.title);
+    const link = f.entry.link ? canonical(f.entry.link) : null;
+    const same = stories.find((s) => (link !== null && s.link !== null && canonical(s.link) === link) || similar(s.key, words));
+    if (same) {
+      if (same.source !== f.feed && !same.also.includes(f.feed)) same.also.push(f.feed);
+      same.top ||= f.top;
+      continue;
+    }
+    stories.push({
+      title: f.entry.title,
+      link: f.entry.link,
+      source: f.entry.source ?? f.feed,
+      also: [],
+      published: new Date(f.entry.published!).toISOString(),
+      summary: f.entry.summary,
+      key: words,
+      top: f.top,
+    });
+  }
+  const newest = stories.reverse().slice(0, MAX_STORIES);
+  return {
+    stories: newest.map(({ key: _key, top: _top, ...story }) => story),
+    failed,
+    topCandidates: newest.flatMap((s, i) => (s.top ? [i] : [])),
+  };
+}
+
+async function read(feed: FeedConfig, signal: AbortSignal) {
+  let response: Response;
+  try {
+    response = await fetch(feed.url, { signal, headers: { "user-agent": AGENT, accept: "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5" } });
+  } catch {
+    throw new Error(signal.aborted ? "No answer in time" : "Can't reach the feed");
+  }
+  if (!response.ok) throw new Error(`Feed answered ${response.status}`);
+  return parseFeed(await response.text());
+}
+
+// Lowercase words of three letters or more, for comparing headlines.
+function wordsOf(title: string): Set<string> {
+  return new Set(
+    title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 3),
+  );
+}
+
+// Two headlines share most of their words: a story retold by another feed.
+function similar(a: Set<string>, b: Set<string>): boolean {
+  if (a.size < 3 || b.size < 3) return false;
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared += 1;
+  return shared / Math.min(a.size, b.size) >= 0.75;
+}
+
+// A link without its query or fragment, so tracking tags don't hide a match.
+function canonical(link: string): string {
+  const url = new URL(link);
+  return `${url.host}${url.pathname}`.replace(/\/$/, "").toLowerCase();
+}

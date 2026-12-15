@@ -143,3 +143,17 @@ pages:
       #     - AAPL
       #     - MSFT
       #     - { symbol: "^GSPC", label: "S&P 500" }
+
+      # News from any RSS or Atom feeds: the newest story takes the top slot
+      # with its first sentence for top_minutes, then headlines with their
+      # source and age. The same story from two feeds shows once. view: crawl
+      # gives one scrolling line. Stories older than max_age hours drop off.
+      # Commented out so the example makes no calls until you pick your feeds.
+      # - type: news
+      #   size: large
+      #   feeds:
+      #     - https://news.yahoo.com/rss/
+      #     - { url: "https://feeds.npr.org/1001/rss.xml", name: NPR }
+      #     - https://www.theverge.com/rss/index.xml
+      #   top_minutes: 10
+      #   max_age: 24

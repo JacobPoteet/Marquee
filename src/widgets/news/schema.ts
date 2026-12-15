@@ -1,0 +1,49 @@
+import { z } from "zod";
+import { placement } from "../placement.ts";
+
+// A feed is an RSS or Atom URL, or one with a name to show instead of the
+// feed's own title.
+const feed = z.union([
+  z.url().transform((url) => ({ url, name: undefined as string | undefined, top: true })),
+  z.object({
+    url: z.url(),
+    name: z.string().optional(),
+    // Whether this feed's newest story may take the top-story slot.
+    top: z.boolean().default(true),
+  }),
+]);
+
+export const newsSchema = z.object({
+  type: z.literal("news"),
+  ...placement("wide"),
+  title: z.string().default("News"),
+  feeds: z.array(feed).min(1),
+  // rows: the top story and headlines under it. crawl: one scrolling line.
+  view: z.enum(["rows", "crawl"]).default("rows"),
+  // Stories older than this many hours are dropped.
+  max_age: z.number().min(1).default(24),
+  // A story newer than this many minutes takes the top slot, with its first
+  // sentence, until it ages out. 0 turns the top story off.
+  top_minutes: z.number().min(0).default(10),
+  // Minutes between checks.
+  every: z.number().min(1).default(5),
+});
+
+export type Story = {
+  title: string;
+  link: string | null;
+  // The publisher, such as Associated Press through Yahoo, or the feed's name.
+  source: string;
+  // Other feeds that carried the same story.
+  also: string[];
+  published: string;
+  summary: string;
+};
+
+export type NewsData = {
+  stories: Story[];
+  // Feeds that failed this time, by name, with the reason.
+  failed: Array<{ name: string; error: string }>;
+  // Which stories may be the top story, by index into `stories`.
+  topCandidates: number[];
+};
