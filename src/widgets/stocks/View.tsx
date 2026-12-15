@@ -29,8 +29,12 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   if (!data) return null;
   if (widget.view === "crawl" || widget.view === "ticker") return <Crawl quotes={data.quotes} />;
   if (widget.size === "small") return <Single row={data.quotes[0]!} />;
-  if (widget.view === "movers") return <MoversView data={data} size={widget.size} />;
   const story = state?.level && data.story ? data.story : null;
+  // The movers view, or the director showing the movers off in place of the
+  // rows. A story it shows keeps the rows.
+  if (widget.view === "movers" || (widget.movers && state?.spotlight && !story && data.movers)) {
+    return <MoversView data={data} size={widget.size} />;
+  }
   return (
     <>
       {story && (
@@ -90,6 +94,17 @@ function Single({ row }: { row: Row }) {
   );
 }
 
+// A company's name without the endings that take room and say nothing:
+// "Cloudflare, Inc." is Cloudflare, "Oracle Corporation" is Oracle.
+export function company(name: string): string {
+  let short = name.trim();
+  for (;;) {
+    const next = short.replace(/,?\s+(inc\.?|incorporated|corporation|corp\.?|company|co\.?|ltd\.?|limited|plc|holdings?|group|sa|s\.a\.|n\.v\.|ag|se)$/i, "").trim();
+    if (next === short || next === "") return short;
+    short = next;
+  }
+}
+
 // The movers view: the first symbol across the top, then what is trending on
 // Yahoo Finance and the day's biggest gainers and losers. A large tile lists
 // all three; a wide or tall one has room for trending alone.
@@ -147,7 +162,10 @@ function MoverRow({ mover }: { mover: Mover }) {
   return (
     <li>
       <a className="mv-row" href={quotePage(mover.symbol)} target="_blank" rel="noreferrer" title={`${mover.name}, ${price(mover.price)}`}>
-        <span className="mv-symbol">{mover.symbol}</span>
+        <span className="mv-who">
+          <span className="mv-symbol">{mover.symbol}</span>
+          {company(mover.name) !== mover.symbol && <span className="mv-company">{company(mover.name)}</span>}
+        </span>
         <span className={`mv-change ${tone(mover.percent)}`}>{signed(mover.percent, pct)}</span>
       </a>
     </li>

@@ -20,6 +20,9 @@ export const stocksSchema = z.object({
   // movers: the first symbol large, then what is trending on Yahoo Finance
   // and the day's biggest gainers and losers.
   view: z.enum(["rows", "crawl", "ticker", "movers"]).default("rows"),
+  // Rows view: offer the movers to the director, which shows them in place
+  // of the rows for a while on a still wall, in turn with other tiles.
+  movers: z.boolean().default(false),
   // A new Yahoo Finance story about the symbols drops in above the rows for
   // a few minutes, at most once every 45 minutes. Rows view only.
   headlines: z.boolean().default(true),

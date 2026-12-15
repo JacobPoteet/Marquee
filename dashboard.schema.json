@@ -820,6 +820,10 @@
                         "movers"
                       ]
                     },
+                    "movers": {
+                      "default": false,
+                      "type": "boolean"
+                    },
                     "headlines": {
                       "default": true,
                       "type": "boolean"

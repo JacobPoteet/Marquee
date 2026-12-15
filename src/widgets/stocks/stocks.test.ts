@@ -7,6 +7,7 @@ import type { Quote, StocksData } from "./schema.ts";
 import { FRESH_MS, GAP_MS, hasStory, lead, READ_MS, SHOW_MS, showStoryNext, type ReadFeed } from "./stories.ts";
 import { sessionAt, thin, yahooQuote } from "./yahoo.ts";
 import { fetchMovers, isStock } from "./movers.ts";
+import { company } from "./View.tsx";
 
 // One trading day in New York: pre 4:00, regular 9:30 to 16:00, post to 20:00.
 const day = Date.UTC(2026, 11, 14) / 1000;
@@ -240,5 +241,32 @@ describe("movers", () => {
   it("takes view: movers in the config", () => {
     const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: stocks, view: movers, symbols: [VTI] }] }]`, {});
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("movers on the rows view", () => {
+  it("offers the movers to the director only when asked, on a tile bigger than small, once it has them", () => {
+    const widget = (extra: string) => {
+      const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: stocks, headlines: false, symbols: [VTI]${extra} }] }]`, {});
+      if (!result.ok) throw new Error("bad config");
+      return result.config.pages[0]!.widgets[0] as WidgetOf<"stocks">;
+    };
+    const has = stocksProvider.spotlight!.has;
+    const data = (movers: StocksData["movers"]): StocksData => ({ session: "open", quotes: [], movers });
+    const lists = { trending: [], gainers: [], losers: [] };
+    expect(has(widget(", movers: true"), data(lists), new Map(), 0)).toBe(true);
+    expect(has(widget(", movers: true"), data(null), new Map(), 0)).toBe(false);
+    expect(has(widget(""), data(lists), new Map(), 0)).toBe(false);
+    expect(has(widget(", movers: true, size: small"), data(lists), new Map(), 0)).toBe(false);
+  });
+});
+
+describe("company", () => {
+  it("drops the endings that say nothing", () => {
+    expect(company("Cloudflare, Inc.")).toBe("Cloudflare");
+    expect(company("Oracle Corporation")).toBe("Oracle");
+    expect(company("SELLAS Life Sciences Group, Inc")).toBe("SELLAS Life Sciences");
+    expect(company("Abivax SA")).toBe("Abivax");
+    expect(company("Group")).toBe("Group");
   });
 });

@@ -33,24 +33,28 @@ export const stocksProvider: Provider<Stocks> = {
     return CLOSED;
   },
   async fetch(widget, signal, memory) {
-    const wantsStory = widget.headlines && widget.view === "rows" && widget.size !== "small";
     const [data, story] = await Promise.all([
       collect(widget, sources[widget.source], signal),
-      wantsStory ? lead(widget.symbols.map((s) => s.symbol), memory, Date.now(), signal) : null,
+      wantsStory(widget) ? lead(widget.symbols.map((s) => s.symbol), memory, Date.now(), signal) : null,
     ]);
-    if (widget.view !== "movers") return { ...data, story };
+    if (widget.view !== "movers" && !offersMovers(widget)) return { ...data, story };
     return { ...data, story, movers: await movers(data, memory, signal) };
   },
-  // On a still wall, a waiting story shows above the rows, the tile keeping
-  // its size.
+  // On a still wall the director may show off the tile in place: a waiting
+  // story above the rows, or else the movers instead of the rows.
   spotlight: {
-    has: (widget, _data, memory, now) => widget.headlines && widget.view === "rows" && widget.size !== "small" && hasStory(memory, now),
-    start: (_widget, memory) => showStoryNext(memory),
+    has: (widget, data, memory, now) => (wantsStory(widget) && hasStory(memory, now)) || (offersMovers(widget) && Boolean((data as StocksData).movers)),
+    start: (widget, memory, now) => {
+      if (wantsStory(widget) && hasStory(memory, now)) showStoryNext(memory);
+    },
     inPlace: true,
   },
   // Busy while a story shows. It ages out between fetches.
   activity: { level: (_widget, data, now) => ((data as StocksData).story && now < (data as StocksData).story!.until ? "active" : "quiet") },
 };
+
+const wantsStory = (widget: Stocks) => widget.headlines && widget.view === "rows" && widget.size !== "small";
+const offersMovers = (widget: Stocks) => widget.movers && widget.view === "rows" && widget.size !== "small";
 
 type Kept = { at: number; movers: Movers | null };
 
