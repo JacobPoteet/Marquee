@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { DashboardConfig } from "../shared/schema.ts";
 
 type Background = NonNullable<DashboardConfig["background"]>;
@@ -7,53 +7,89 @@ type Background = NonNullable<DashboardConfig["background"]>;
 // `every` minutes, each fading in over the last. With no photos configured the
 // wall shows a painted valley so it never sits on a flat colour.
 export function Backdrop({ background }: { background: Background | undefined }) {
-  const photos = usePhotos(background);
-  const index = useRotation(photos.length, (background?.every ?? 60) * 60_000);
+  const { current, previous } = usePhotoCycle(background);
   const shade = background?.dim ?? 0;
   const blur = background?.blur ?? 0;
 
+  // Only the photo on screen and the one fading out are in the page, so a
+  // folder of hundreds of photos costs two decoded images, not hundreds.
   return (
     <div className="backdrop" aria-hidden="true" style={blur ? { filter: `blur(${blur}px)`, inset: `${-blur * 2}px` } : undefined}>
       <Valley />
-      {photos.map((src, i) => (
-        <img key={src} src={src} alt="" style={{ opacity: i === index ? 1 : 0 }} />
-      ))}
+      {previous && <img key={previous} src={previous} alt="" />}
+      {current && <img key={current} src={current} alt="" className={previous ? "backdrop-in" : undefined} />}
       {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
     </div>
   );
 }
 
-// Photo URLs: the folder's listing when there is one, else the single image.
-function usePhotos(background: Background | undefined): string[] {
-  const [listed, setListed] = useState<string[]>([]);
-  const folder = background?.folder;
-  useEffect(() => {
-    if (!folder) return;
-    let live = true;
-    fetch("/api/backgrounds")
-      .then((response) => (response.ok ? (response.json() as Promise<string[]>) : []))
-      .then((urls) => {
-        if (live) setListed(urls);
-      })
-      .catch(() => {
-        if (live) setListed([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [folder]);
-  if (folder) return listed;
-  return background?.image ? [background.image] : [];
+// How long a new photo takes to fade in over the last; keep in step with
+// .backdrop-in in styles.css.
+const FADE_MS = 4000;
+
+// The photo that follows `current` in the folder's listing as it is now. A
+// photo removed from the folder starts the list again; a new one takes its
+// place in name order.
+export function nextPhoto(photos: readonly string[], current: string | null): string | null {
+  if (photos.length === 0) return null;
+  const at = current === null ? -1 : photos.indexOf(current);
+  if (at === -1) return photos[0]!;
+  return photos[(at + 1) % photos.length]!;
 }
 
-function useRotation(count: number, everyMs: number): number {
-  const [tick, setTick] = useState(0);
+// A single image, or a folder listed again before each change, so a photo
+// dropped into the folder joins the rotation on screens already open.
+function usePhotoCycle(background: Background | undefined): { current: string | null; previous: string | null } {
+  const [current, setCurrent] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<string | null>(null);
+  const folder = background?.folder;
+  const image = background?.image;
+  const everyMs = (background?.every ?? 60) * 60_000;
+  // The photo on screen, kept across config changes so a new folder or a
+  // removed image replaces it.
+  const shown = useRef<string | null>(null);
+
   useEffect(() => {
-    if (count < 2) return;
-    const id = setInterval(() => setTick((value) => value + 1), everyMs);
-    return () => clearInterval(id);
-  }, [count, everyMs]);
-  return count === 0 ? 0 : tick % count;
+    let live = true;
+    let fade: ReturnType<typeof setTimeout> | undefined;
+    const list = async (): Promise<string[]> => {
+      if (!folder) return image ? [image] : [];
+      try {
+        const response = await fetch("/api/backgrounds");
+        return response.ok ? ((await response.json()) as string[]) : [];
+      } catch {
+        return [];
+      }
+    };
+    const advance = async () => {
+      const next = nextPhoto(await list(), shown.current);
+      if (!live || next === shown.current) return;
+      // Fade in only once the photo has loaded, so it never draws half-loaded.
+      if (next) await preload(next);
+      if (!live) return;
+      const last = shown.current;
+      shown.current = next;
+      setPrevious(last);
+      setCurrent(next);
+      clearTimeout(fade);
+      fade = setTimeout(() => live && setPrevious(null), FADE_MS + 500);
+    };
+    void advance();
+    const id = setInterval(() => void advance(), everyMs);
+    return () => {
+      live = false;
+      clearInterval(id);
+      clearTimeout(fade);
+    };
+  }, [folder, image, everyMs]);
+
+  return { current, previous };
+}
+
+function preload(src: string): Promise<void> {
+  const img = new Image();
+  img.src = src;
+  return img.decode().catch(() => undefined);
 }
 
 // A layered mountain valley at golden hour with drifting mist.

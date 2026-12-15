@@ -89,7 +89,15 @@ a {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: opacity 4s ease;
+}
+
+/* A new photo fades in over the last; FADE_MS in Backdrop.tsx matches. */
+.backdrop > .backdrop-in {
+  animation: backdrop-in 4s ease both;
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
 }
 
 .backdrop-shade {
@@ -425,7 +433,7 @@ a {
 
 @media (prefers-reduced-motion: reduce) {
   .mist, .dot { animation: none; }
-  .backdrop > img, .backdrop > svg { transition: none; }
+  .backdrop > .backdrop-in { animation: none; }
 }
 
 /* A phone or a portrait screen stacks the tiles two across and scrolls. */
