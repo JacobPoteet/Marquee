@@ -128,7 +128,12 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
           )}
         </h2>
         {edit.enabled && (
-          <span className="tile-actions">
+          <span className={`tile-actions${editing ? "" : " near"}`}>
+            {!editing && (
+              <button type="button" className="pill" onClick={() => gated(() => setEditing(true))}>
+                Edit
+              </button>
+            )}
             <button type="button" className="pill" onClick={() => gated(() => setDialog("add"))}>
               + Add
             </button>

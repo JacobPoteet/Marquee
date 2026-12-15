@@ -540,10 +540,10 @@ number-flow-react::part(number) {
 .backdrop-next {
   position: fixed;
   z-index: 5;
-  left: 0.6rem;
-  bottom: 0.6rem;
-  width: 1.4rem;
-  height: 1.4rem;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   display: grid;
   place-items: center;
   padding: 0;
@@ -553,15 +553,13 @@ number-flow-react::part(number) {
   color: var(--color-slate);
   box-shadow: 0 0.25rem 0.75rem rgb(20 20 19 / 0.25);
   cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 300ms ease;
 }
 
-.backdrop-next-awake,
+/* Over the photo, a ring of either colour can vanish, so it is both. */
 .backdrop-next:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
+  outline: 2px solid var(--color-slate);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--color-ivory);
 }
 
 .backdrop-next:hover {
@@ -578,8 +576,48 @@ number-flow-react::part(number) {
   stroke-linejoin: round;
 }
 
+/* The near layer (useAwake.ts): controls that show only while someone is at
+   the screen, or while one of them has keyboard focus. */
+.near {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+:root[data-awake] .near,
+.near:focus-visible,
+.near:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* "Type to search": in the wall's bottom margin, beside Next background. */
+.wall-hint {
+  position: fixed;
+  z-index: 5;
+  left: 2.75rem;
+  bottom: 0.5rem;
+  margin: 0;
+  height: 1.75rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 0.82);
+  color: var(--color-slate);
+  box-shadow: 0 0.25rem 0.75rem rgb(20 20 19 / 0.25);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A phone or a touch screen has no keyboard to type with. */
+@media (hover: none), (max-width: 700px) {
+  .wall-hint { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .backdrop-next { transition: none; }
+  .near { transition: none; }
 }
 
 /* Cut-off text (ScrollText): one line that slides to show its end and back,

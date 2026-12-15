@@ -5,6 +5,7 @@ import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.
 import { engineName } from "../widgets/search/match.ts";
 import { isTicker, span } from "../widgets/placement.ts";
 import { Backdrop } from "./Backdrop.tsx";
+import { useAwake } from "./useAwake.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
@@ -13,6 +14,7 @@ export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
   const edit = useEdit(refresh);
   const config = state?.config ?? null;
+  useAwake();
 
   const pageWidgets = config?.pages[0]?.widgets;
   const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
@@ -68,6 +70,11 @@ export function App() {
             </footer>
           )}
         </div>
+      )}
+      {pageWidgets && floating === null && (
+        <p className="wall-hint near">
+          Type to search{edit.enabled && pageWidgets.some((widget) => widget.type === "bookmarks") ? ", B to add a bookmark" : ""}
+        </p>
       )}
       {floating !== null && pageWidgets && (
         <div className="search-floating">

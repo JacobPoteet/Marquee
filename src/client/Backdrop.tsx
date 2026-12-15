@@ -28,30 +28,10 @@ export function Backdrop({ background }: { background: Background | undefined })
   );
 }
 
-// How long the button stays after the pointer stops moving.
-const BUTTON_IDLE_MS = 4000;
-
-// Hidden on a wall nobody is touching; it shows while the pointer moves and
-// whenever it has keyboard focus.
+// Hidden on a wall nobody is touching, like the other controls (useAwake.ts).
 function NextBackground({ onNext }: { onNext: () => void }) {
-  const [awake, setAwake] = useState(false);
-  useEffect(() => {
-    let idle: ReturnType<typeof setTimeout> | undefined;
-    const wake = () => {
-      setAwake(true);
-      clearTimeout(idle);
-      idle = setTimeout(() => setAwake(false), BUTTON_IDLE_MS);
-    };
-    window.addEventListener("pointermove", wake);
-    window.addEventListener("pointerdown", wake);
-    return () => {
-      window.removeEventListener("pointermove", wake);
-      window.removeEventListener("pointerdown", wake);
-      clearTimeout(idle);
-    };
-  }, []);
   return (
-    <button type="button" className={`backdrop-next${awake ? " backdrop-next-awake" : ""}`} onClick={onNext} aria-label="Next background" title="Next background">
+    <button type="button" className="backdrop-next near" onClick={onNext} aria-label="Next background" title="Next background">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M20 12a8 8 0 1 1-2.34-5.66" />
         <path d="M20 4v4.5h-4.5" />
