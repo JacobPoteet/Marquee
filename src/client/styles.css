@@ -2140,11 +2140,20 @@ number-flow-react::part(number) {
   gap: min(0.9rem, 2.5cqh);
 }
 
+/* The weather now as compact as the time beside it: the sky and the
+   temperature on one line, the words under them. */
 .clock.has-forecast .clock-wx {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.2rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: end;
+  align-items: center;
+  column-gap: 0.6rem;
+  row-gap: 0.3rem;
   text-align: right;
+}
+
+.clock.has-forecast .clock-wx-words {
+  grid-column: 1 / -1;
 }
 
 .clock.has-forecast .clock-wx-scene {
@@ -2161,10 +2170,11 @@ number-flow-react::part(number) {
 
 .clock-fc {
   grid-column: 1 / -1;
-  align-self: end;
+  align-self: stretch;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: min(0.6rem, 1.8cqh);
+  gap: min(0.5rem, 1.5cqh);
   animation: clock-fc-in 0.6s ease;
 }
 
@@ -2176,27 +2186,28 @@ number-flow-react::part(number) {
 
 .clock-fc-title {
   margin: 0;
+  padding-bottom: min(0.5rem, 1.5cqh);
+  border-bottom: 1px solid var(--tile-edge);
   font-size: min(1.05rem, 3.6cqh);
   font-weight: 500;
   color: var(--tile-sub);
 }
 
-.clock-fc-row {
+.clock-fc-head,
+.clock-fc-foot {
   display: grid;
   grid-template-columns: repeat(var(--fc-count), minmax(0, 1fr));
   gap: 0.2rem;
   margin: 0;
-  padding: min(0.6rem, 1.8cqh) 0 0;
-  border-top: 1px solid var(--tile-edge);
+  padding: 0;
   list-style: none;
 }
 
-.clock-fc-row > li {
+.clock-fc-head > li {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: min(0.35rem, 1.2cqh);
-  font-variant-numeric: tabular-nums;
 }
 
 .clock-fc-at {
@@ -2206,24 +2217,112 @@ number-flow-react::part(number) {
 }
 
 .clock-fc-icon {
-  width: min(2.6rem, 10cqh, 6cqw);
-  height: min(2.6rem, 10cqh, 6cqw);
+  width: min(2.6rem, 9cqh, 6cqw);
+  height: min(2.6rem, 9cqh, 6cqw);
+}
+
+/* The chart takes the height the tile has left; on a phone, where the tile
+   is as tall as its contents, it keeps a height of its own (below). */
+.clock-fc-chart {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  color: var(--color-clay-light);
+}
+
+.clock-fc-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.clock-fc-point,
+.clock-fc-bar {
+  position: absolute;
+  translate: -50% 0;
+}
+
+/* A dot on the line with the hour's figure above it. */
+.clock-fc-point {
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-bottom: -0.275rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.clock-fc-point .clock-fc-high {
+  position: absolute;
+  bottom: 0.7rem;
+  left: 50%;
+  translate: -50% 0;
+}
+
+/* A day's bar from its low to its high, figures at each end. */
+.clock-fc-bar {
+  width: min(0.6rem, 2cqw);
+  min-height: 0.3rem;
+  border-radius: 999px;
+  background: linear-gradient(to top, var(--tile-edge), currentColor);
+}
+
+.clock-fc-bar .clock-fc-high,
+.clock-fc-bar .clock-fc-low {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.clock-fc-bar .clock-fc-high {
+  bottom: calc(100% + 0.3rem);
+}
+
+.clock-fc-bar .clock-fc-low {
+  top: calc(100% + 0.3rem);
 }
 
 .clock-fc-high {
-  font-size: min(1.5rem, 5.5cqh, 3.8cqw);
+  font-size: min(1.5rem, 5cqh, 3.6cqw);
   font-weight: 600;
+  line-height: 1;
+  color: var(--tile-ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .clock-fc-low {
-  font-size: min(1.25rem, 4.6cqh, 3.2cqw);
+  font-size: min(1.2rem, 4.2cqh, 3cqw);
+  line-height: 1;
   color: var(--tile-sub);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.clock-fc-foot {
+  min-height: 1.2em;
 }
 
 .clock-fc-rain {
-  min-height: 1.2em;
+  text-align: center;
   font-size: min(0.95rem, 3.4cqh, 2.7cqw);
   color: var(--tile-sub);
+}
+
+/* On a phone the tile is as tall as its contents and cqh means the screen,
+   so the forecast sizes from the width and the chart keeps its own height. */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  .clock.has-forecast .clock-time { font-size: 20cqw; white-space: nowrap; }
+  .clock.has-forecast .clock-date { font-size: 1.1rem; }
+  .clock.has-forecast .clock-wx-scene { height: 3.25rem; }
+  .clock.has-forecast .clock-wx-temp { font-size: 2.5rem; }
+  .clock.has-forecast .clock-wx-words { font-size: 0.85rem; }
+  .clock-fc-chart { min-height: 8rem; }
+  .clock-fc-at { font-size: 0.75rem; }
+  .clock-fc-icon { width: 1.4rem; height: 1.4rem; }
+  .clock-fc-high { font-size: 0.95rem; }
+  .clock-fc-low, .clock-fc-rain { font-size: 0.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
