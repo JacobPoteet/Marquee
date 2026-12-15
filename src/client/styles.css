@@ -554,6 +554,13 @@ number-flow-react::part(number) {
    like a long track title on an iPod. It rests at each end, fades back to
    the start, and fades at the edge it is cut at. The element keeps its own font and overflow: hidden. */
 
+/* Its overflow would clip a g or y under a tight line height, so it takes
+   room above and below the line and gives it back to the layout. */
+.scroll-text {
+  padding-block: 0.15em;
+  margin-block: -0.15em;
+}
+
 .scroll-text-inner {
   display: inline-block;
 }
