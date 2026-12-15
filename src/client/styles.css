@@ -1617,6 +1617,23 @@ a {
   height: 50cqh;
 }
 
+/* A tall or large tile lets the day's chart fill the room under the figure,
+   with the ends of its span marked. */
+.hole-tall .hole-bars,
+.hole-large .hole-bars {
+  flex: 1;
+  height: auto;
+  min-height: 3.75rem;
+}
+
+.hole-span {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.6rem;
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+}
+
 .hole-small .hole-percent {
   font-size: min(5rem, 36cqw, 34cqh);
 }

@@ -21,6 +21,12 @@ export function Pihole({ widget, state }: ViewProps<"pihole">) {
         {!data.blocking && <span className="hole-off">Blocking is switched off</span>}
       </span>
       {chart && <Bars hourly={data.hourly} />}
+      {foot && (
+        <span className="hole-span" aria-hidden="true">
+          <span>24 h ago</span>
+          <span>Now</span>
+        </span>
+      )}
       {foot && <span className="hole-foot">{data.domains.toLocaleString()} domains blocklisted</span>}
     </a>
   );
