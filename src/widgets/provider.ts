@@ -10,7 +10,7 @@ export type Provider<W extends Widget = Widget> = {
   every: (widget: W) => number;
   fetch: (widget: W, signal: AbortSignal, memory: Map<string, unknown>) => Promise<unknown>;
   // Config keys the browser must never see, such as `key`, `password` or a
-  // nested `sonarr.key`.
+  // nested `sonarr.key`, or `clients.*.password` for every item of a list.
   // Values written as ${NAME} are stripped too, whatever their key.
   secret?: readonly string[];
 };
