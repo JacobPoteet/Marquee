@@ -2,6 +2,8 @@
 
 A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, your Homebridge locks, doors and sensors, UniFi Protect camera snapshots and doorbell rings, stock quotes, and headlines from any news feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
+The [project page](https://jacobpoteet.github.io/Marquee/) runs a live demo wall in your browser.
+
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
 ## Run it
