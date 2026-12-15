@@ -31,7 +31,6 @@ export const homelabSchema = z.object({
 });
 
 // What the provider sends the tile: one entry per service, in config order.
-// `history` holds the last checks, oldest first. `since` is when the service
-// last changed between up and down.
-export type ServiceStatus = { up: boolean; ms?: number; reason?: string; since: string; history: boolean[] };
+// `since` is when the service last changed between up and down.
+export type ServiceStatus = { up: boolean; ms?: number; reason?: string; since: string };
 export type HomelabData = { services: ServiceStatus[] };

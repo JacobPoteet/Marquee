@@ -1333,14 +1333,10 @@ number-flow-react::part(number) {
   }
 }
 
-.lab-chips,
-.lab-rows {
+.lab-chips {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.lab-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -1359,8 +1355,7 @@ number-flow-react::part(number) {
   white-space: nowrap;
 }
 
-.lab-chip:hover,
-.lab-row:hover {
+.lab-chip:hover {
   background: var(--tile-well-hover);
 }
 
@@ -1377,53 +1372,6 @@ number-flow-react::part(number) {
   height: 1.15rem;
   object-fit: contain;
   flex: none;
-}
-
-.lab-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-}
-
-.lab-row {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.3rem 0;
-  border-radius: 0.6rem;
-  font-size: 1.05rem;
-  font-weight: 500;
-}
-
-.lab-row-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lab-history {
-  display: flex;
-  gap: 2px;
-  width: 46%;
-  max-width: 12rem;
-  flex: none;
-}
-
-.lab-history > span {
-  flex: 1;
-  height: 0.95rem;
-  border-radius: 2px;
-  background: var(--tile-edge);
-}
-
-.lab-history > .is-up {
-  background: var(--up);
-}
-
-.lab-history > .is-down {
-  background: var(--down);
 }
 
 @media (prefers-reduced-motion: reduce) {

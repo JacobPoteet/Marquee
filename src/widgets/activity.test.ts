@@ -73,7 +73,7 @@ describe("levels", () => {
   const any = {} as never;
 
   it("homelab: alert once a service has been down a minute, and settles after two", () => {
-    const data = (since: string, up = false): HomelabData => ({ services: [{ up: true, since: ago(60), history: [] }, { up, since, history: [] }] });
+    const data = (since: string, up = false): HomelabData => ({ services: [{ up: true, since: ago(60) }, { up, since }] });
     const level = homelabProvider.activity!.level;
     expect(level(any, data(ago(0.5)), NOW)).toBe("quiet");
     expect(level(any, data(ago(1)), NOW)).toBe("alert");

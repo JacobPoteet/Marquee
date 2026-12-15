@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { HomelabData, ServiceStatus } from "./schema.ts";
-import { ScrollText } from "../ScrollText.tsx";
 import { useFit } from "../useFit.ts";
 import { motion } from "motion/react";
 import { arrive, press } from "../press.tsx";
@@ -29,11 +28,10 @@ export function HomelabSummary(props: ViewProps<"homelab">) {
 
 // Quiet, the tile is a set of links with a green dot each. A service that goes
 // down climbs out of that set into a clay card that says what is wrong and for
-// how long. A tall or large tile lists the rest with their last checks.
+// how long. Up services stay chips at any size: a green dot says enough.
 export function Homelab(props: ViewProps<"homelab">) {
   const all = rows(props);
   const down = all.filter((row) => row.status && !row.status.up);
-  const roomy = props.widget.size === "tall" || props.widget.size === "large";
   const rest = all.filter((row) => !down.includes(row));
   const fit = useFit<HTMLDivElement>();
 
@@ -46,20 +44,7 @@ export function Homelab(props: ViewProps<"homelab">) {
           ))}
         </div>
       )}
-      {roomy ? (
-        <ul className="lab-rows">
-          {rest.map((row) => (
-            <li key={row.service.name}>
-              <a className="lab-row" href={row.service.url} target="_blank" rel="noreferrer">
-                <ServiceIcon service={row.service} />
-                <ScrollText className="lab-row-name">{row.service.name}</ScrollText>
-                <History status={row.status} />
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="lab-chips">
+      <ul className="lab-chips">
           {rest.map((row) => (
             <li key={row.service.name}>
               <motion.a {...press} className="lab-chip" href={row.service.url} target="_blank" rel="noreferrer">
@@ -69,8 +54,7 @@ export function Homelab(props: ViewProps<"homelab">) {
               </motion.a>
             </li>
           ))}
-        </ul>
-      )}
+      </ul>
     </div>
   );
 }
@@ -87,21 +71,6 @@ function Alert({ row }: { row: Row }) {
         {row.status?.reason}. {age}.
       </span>
     </motion.a>
-  );
-}
-
-// The last checks, oldest on the left, as a strip of bars: olive for up,
-// clay for down. Empty slots stay pale until the history fills.
-function History({ status }: { status: ServiceStatus | undefined }) {
-  const history = status?.history ?? [];
-  const slots = Array.from({ length: 24 }, (_, i) => history[i - (24 - history.length)]);
-  const label = status ? (status.up ? `Up${status.ms !== undefined ? `, ${status.ms} ms` : ""}` : `Down: ${status.reason}`) : "Not checked yet";
-  return (
-    <span className="lab-history" role="img" aria-label={label} title={label}>
-      {slots.map((up, i) => (
-        <span key={i} className={up === undefined ? "" : up ? "is-up" : "is-down"} />
-      ))}
-    </span>
   );
 }
 

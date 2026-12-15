@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseConfig } from "../../server/config.ts";
 import { IconCache } from "../../server/icons.ts";
 import { checkService } from "./check.ts";
-import { HISTORY, homelabProvider } from "./provider.ts";
+import { homelabProvider } from "./provider.ts";
 import type { HomelabData } from "./schema.ts";
 
 let web: Server;
@@ -51,16 +51,15 @@ describe("homelab provider", () => {
     return result.config.pages[0]!.widgets[0] as Extract<(typeof result.config.pages)[0]["widgets"][0], { type: "homelab" }>;
   }
 
-  it("keeps a capped history and the time of the last change per service", async () => {
+  it("keeps the time of the last change per service", async () => {
     const lab = widget(`[{ name: Web, url: "${base}/200" }, { name: Down, url: "https://example.invalid", check: "${base}/500" }]`);
     const memory = new Map<string, unknown>();
     let data!: HomelabData;
-    for (let i = 0; i < HISTORY + 3; i++) data = (await homelabProvider.fetch(lab, signal(), memory)) as HomelabData;
+    for (let i = 0; i < 3; i++) data = (await homelabProvider.fetch(lab, signal(), memory)) as HomelabData;
 
     const [web, down] = data.services;
-    expect(web).toMatchObject({ up: true, history: Array(HISTORY).fill(true) });
+    expect(web).toMatchObject({ up: true });
     expect(down).toMatchObject({ up: false, reason: "Answered 500" });
-    expect(down!.history).toHaveLength(HISTORY);
     const firstSince = down!.since;
 
     const again = (await homelabProvider.fetch(lab, signal(), memory)) as HomelabData;
