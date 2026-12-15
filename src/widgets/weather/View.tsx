@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { ViewProps } from "../views.ts";
 import { condition, intensity } from "./conditions.ts";
 import { WeatherIcon } from "./Icon.tsx";
@@ -49,7 +50,7 @@ export function Weather({ widget, state }: ViewProps<"weather">) {
       )}
       {showDays && (
         <ol className="wx-days" aria-label="The next five days">
-          {data.days.map((day) => {
+          {data.days.slice(0, 5).map((day) => {
             const sky = condition(day.code);
             return (
               <li key={day.date} title={sky.words}>
@@ -84,6 +85,47 @@ export function ClockWeather({ data }: { data: WeatherData }) {
         </span>
       </span>
     </div>
+  );
+}
+
+// The large clock's forecast: the next 12 hours, or the next 10 days, as a
+// row of columns across the tile. A day's column carries its high over its
+// low, and its chance of rain when there is one worth saying.
+export function ClockForecast({ data, kind }: { data: WeatherData; kind: "hourly" | "days" }) {
+  return (
+    <section key={kind} className={`clock-fc clock-fc-${kind}`}>
+      <h3 className="clock-fc-title">{kind === "hourly" ? "Next 12 hours" : `Next ${data.days.length} days`}</h3>
+      {kind === "hourly" ? (
+        <ol className="clock-fc-row" style={{ "--fc-count": data.hours.length } as CSSProperties}>
+          {data.hours.map((hour, i) => {
+            const sky = condition(hour.code);
+            return (
+              <li key={hour.at} title={`${sky.words}${hour.rain >= 20 ? `, ${hour.rain}% chance of rain` : ""}`}>
+                <span className="clock-fc-at">{i === 0 ? "Now" : hourLabel(hour.at)}</span>
+                <WeatherIcon className="clock-fc-icon" icon={sky.icon} day={hour.day} motion="subtle" phase={i * 0.7} />
+                <span className="clock-fc-high">{hour.temp}°</span>
+                <span className="clock-fc-rain">{hour.rain >= 20 ? `${hour.rain}%` : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <ol className="clock-fc-row" style={{ "--fc-count": data.days.length } as CSSProperties}>
+          {data.days.map((day) => {
+            const sky = condition(day.code);
+            return (
+              <li key={day.date} title={`${sky.words}${day.rain >= 20 ? `, ${day.rain}% chance of rain` : ""}`}>
+                <span className="clock-fc-at">{dayLabel(day.date)}</span>
+                <WeatherIcon className="clock-fc-icon" icon={sky.icon} />
+                <span className="clock-fc-high">{day.high}°</span>
+                <span className="clock-fc-low">{day.low}°</span>
+                <span className="clock-fc-rain">{day.rain >= 20 ? `${day.rain}%` : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
   );
 }
 

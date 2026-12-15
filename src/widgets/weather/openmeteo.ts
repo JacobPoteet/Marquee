@@ -10,7 +10,7 @@ type Forecast = {
   reason?: string;
 };
 
-// One forecast call: now, the next 12 hours and five days, in the place's own
+// One forecast call: now, the next 12 hours and ten days, in the place's own
 // time zone. `base` lets tests point it at a fake.
 export async function forecast(place: Location, signal: AbortSignal, base = API): Promise<WeatherData> {
   const metric = place.units === "celsius";
@@ -22,7 +22,7 @@ export async function forecast(place: Location, signal: AbortSignal, base = API)
     hourly: "temperature_2m,weather_code,is_day,precipitation_probability",
     daily: "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
     timezone: "auto",
-    forecast_days: "6",
+    forecast_days: "11",
     temperature_unit: metric ? "celsius" : "fahrenheit",
     wind_speed_unit: metric ? "kmh" : "mph",
     timeformat: "unixtime",
@@ -70,7 +70,7 @@ export async function forecast(place: Location, signal: AbortSignal, base = API)
     },
     today: { high: days[0]?.high ?? round(current.temperature_2m), low: days[0]?.low ?? round(current.temperature_2m), rain: days[0]?.rain ?? 0 },
     hours,
-    days: days.slice(1, 6),
+    days: days.slice(1, 11),
     units: metric ? "C" : "F",
     wind: metric ? "km/h" : "mph",
   };

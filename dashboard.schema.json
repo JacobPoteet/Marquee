@@ -141,6 +141,21 @@
                         "longitude"
                       ],
                       "additionalProperties": false
+                    },
+                    "forecast": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "hourly",
+                        "days",
+                        "none"
+                      ]
+                    },
+                    "swap": {
+                      "default": 20,
+                      "type": "number",
+                      "minimum": 5
                     }
                   },
                   "required": [

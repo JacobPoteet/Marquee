@@ -59,7 +59,7 @@ const place: Location = { latitude: 40.71, longitude: -74.01, units: "fahrenheit
 const signal = () => new AbortController().signal;
 
 describe("forecast", () => {
-  it("reads now, today's range, the next 12 hours from the current one and five days", async () => {
+  it("reads now, today's range, the next 12 hours from the current one and ten days", async () => {
     mode = "ok";
     const data = await forecast(place, signal(), base);
     expect(data.now).toEqual({ temp: 41, feels: 36, code: 3, day: false, wind: 8, humidity: 71 });
@@ -68,6 +68,7 @@ describe("forecast", () => {
     expect(data.hours[0]!.at).toBe(new Date(Date.UTC(2026, 11, 14, 22)).toISOString());
     expect(data.hours[3]).toMatchObject({ code: 61, rain: 0 });
     expect(data.days.map((d) => d.date)).toEqual(["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19"]);
+    expect(lastQuery.get("forecast_days")).toBe("11");
     expect(data.days[3]!.rain).toBe(0);
     expect(data.units).toBe("F");
     expect(lastQuery.get("temperature_unit")).toBe("fahrenheit");

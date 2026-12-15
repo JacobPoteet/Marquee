@@ -59,6 +59,10 @@ pages:
         #   latitude: 40.71
         #   longitude: -74.01
         #   units: fahrenheit
+        # With weather, a large clock shows a forecast that takes turns
+        # between the next 12 hours and the next 10 days, swap seconds each.
+        # forecast: auto   # or hourly, days, none
+        # swap: 20
 
       - type: bookmarks
         size: wide

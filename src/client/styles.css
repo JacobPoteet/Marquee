@@ -2117,6 +2117,121 @@ number-flow-react::part(number) {
   font-weight: 600;
 }
 
+/* A large clock with a forecast: the time and the weather now share the top
+   row, and the forecast takes the rest of the tile, hours or days. */
+.clock.has-forecast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  column-gap: 1.5rem;
+  row-gap: min(1.25rem, 3cqh);
+  align-items: start;
+}
+
+.clock.has-forecast .clock-time {
+  font-size: min(26cqh, 20cqw);
+}
+
+.clock.has-forecast .clock-date {
+  font-size: min(1.6rem, 5.5cqw);
+}
+
+.clock.has-forecast .clock-top {
+  gap: min(0.9rem, 2.5cqh);
+}
+
+.clock.has-forecast .clock-wx {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  text-align: right;
+}
+
+.clock.has-forecast .clock-wx-scene {
+  height: min(6rem, 17cqh);
+}
+
+.clock.has-forecast .clock-wx-temp {
+  font-size: min(4rem, 15cqh, 12cqw);
+}
+
+.clock.has-forecast .clock-wx-words {
+  font-size: min(1.1rem, 3.8cqh, 3.8cqw);
+}
+
+.clock-fc {
+  grid-column: 1 / -1;
+  align-self: end;
+  display: flex;
+  flex-direction: column;
+  gap: min(0.6rem, 1.8cqh);
+  animation: clock-fc-in 0.6s ease;
+}
+
+@keyframes clock-fc-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.clock-fc-title {
+  margin: 0;
+  font-size: min(1.05rem, 3.6cqh);
+  font-weight: 500;
+  color: var(--tile-sub);
+}
+
+.clock-fc-row {
+  display: grid;
+  grid-template-columns: repeat(var(--fc-count), minmax(0, 1fr));
+  gap: 0.2rem;
+  margin: 0;
+  padding: min(0.6rem, 1.8cqh) 0 0;
+  border-top: 1px solid var(--tile-edge);
+  list-style: none;
+}
+
+.clock-fc-row > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: min(0.35rem, 1.2cqh);
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-fc-at {
+  font-size: min(1.1rem, 4cqh, 2.9cqw);
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+.clock-fc-icon {
+  width: min(2.6rem, 10cqh, 6cqw);
+  height: min(2.6rem, 10cqh, 6cqw);
+}
+
+.clock-fc-high {
+  font-size: min(1.5rem, 5.5cqh, 3.8cqw);
+  font-weight: 600;
+}
+
+.clock-fc-low {
+  font-size: min(1.25rem, 4.6cqh, 3.2cqw);
+  color: var(--tile-sub);
+}
+
+.clock-fc-rain {
+  min-height: 1.2em;
+  font-size: min(0.95rem, 3.4cqh, 2.7cqw);
+  color: var(--tile-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clock-fc {
+    animation: none;
+  }
+}
+
 /* Weather */
 
 .wx {
