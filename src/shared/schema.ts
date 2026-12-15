@@ -32,6 +32,18 @@ export const configSchema = z.object({
     })
     .optional(),
   pages: z.array(page).min(1),
+  // How the wall paces its changes. One tile grows or shrinks at a time,
+  // `gap` seconds apart (an alert skips the line). After `idle` minutes with
+  // nothing moving, a widget with something to show takes a turn in the
+  // spotlight for `hold` minutes. `spotlight: false` keeps a still wall still.
+  director: z
+    .object({
+      gap: z.number().min(0).default(20),
+      spotlight: z.boolean().default(true),
+      idle: z.number().min(1).default(10),
+      hold: z.number().min(0.5).default(2),
+    })
+    .optional(),
 });
 
 export type DashboardConfig = z.infer<typeof configSchema>;

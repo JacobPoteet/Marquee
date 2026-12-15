@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import type { Level } from "../widgets/provider.ts";
+import { Director, type Want } from "./director.ts";
+
+const S = 1000;
+const MIN = 60 * S;
+const want = (level: Level, spotlight = false): Want => ({ level, spotlight });
+const levelsOf = (grants: Map<string, { level: Level; spotlight: boolean }>) => Object.fromEntries([...grants].map(([id, g]) => [id, g.spotlight ? `${g.level}*` : g.level]));
+
+describe("director", () => {
+  it("grants one change at a time, the longest wait first, gap apart", () => {
+    const director = new Director({ gap: 20 * S, idle: 0, hold: 0 }, 0);
+    expect(levelsOf(director.step(new Map([["0.0", want("active")], ["0.1", want("active")]]), 0))).toEqual({ "0.0": "active", "0.1": "quiet" });
+    expect(levelsOf(director.step(new Map([["0.0", want("active")], ["0.1", want("active")]]), 10 * S))).toEqual({ "0.0": "active", "0.1": "quiet" });
+    expect(levelsOf(director.step(new Map([["0.0", want("quiet")], ["0.1", want("active")]]), 20 * S))).toEqual({ "0.0": "active", "0.1": "active" });
+    // The shrink waits its turn too.
+    expect(levelsOf(director.step(new Map([["0.0", want("quiet")], ["0.1", want("active")]]), 30 * S))).toEqual({ "0.0": "active", "0.1": "active" });
+    expect(levelsOf(director.step(new Map([["0.0", want("quiet")], ["0.1", want("active")]]), 40 * S))).toEqual({ "0.0": "quiet", "0.1": "active" });
+  });
+
+  it("lets an alert skip the line", () => {
+    const director = new Director({ gap: 20 * S, idle: 0, hold: 0 }, 0);
+    director.step(new Map([["0.0", want("active")], ["0.1", want("quiet")]]), 0);
+    expect(levelsOf(director.step(new Map([["0.0", want("active")], ["0.1", want("alert")]]), 1 * S))).toEqual({ "0.0": "active", "0.1": "alert" });
+  });
+
+  it("keeps pages apart", () => {
+    const director = new Director({ gap: 20 * S, idle: 0, hold: 0 }, 0);
+    expect(levelsOf(director.step(new Map([["0.0", want("active")], ["1.0", want("active")]]), 0))).toEqual({ "0.0": "active", "1.0": "active" });
+  });
+
+  it("shows off a widget after a still spell, in turn, and puts it back", () => {
+    const director = new Director({ gap: 20 * S, idle: 10 * MIN, hold: 2 * MIN }, 0);
+    const wants = new Map([["0.0", want("quiet", true)], ["0.1", want("quiet")], ["0.2", want("quiet", true)]]);
+    expect(levelsOf(director.step(wants, 9 * MIN))).toEqual({ "0.0": "quiet", "0.1": "quiet", "0.2": "quiet" });
+    expect(levelsOf(director.step(wants, 10 * MIN))).toEqual({ "0.0": "active*", "0.1": "quiet", "0.2": "quiet" });
+    expect(levelsOf(director.step(wants, 11 * MIN))).toEqual({ "0.0": "active*", "0.1": "quiet", "0.2": "quiet" });
+    expect(levelsOf(director.step(wants, 12 * MIN))).toEqual({ "0.0": "quiet", "0.1": "quiet", "0.2": "quiet" });
+    // The next still spell goes to the next widget with something to show.
+    expect(levelsOf(director.step(wants, 22 * MIN))).toEqual({ "0.0": "quiet", "0.1": "quiet", "0.2": "active*" });
+  });
+
+  it("ends a spotlight when another widget asks to grow, then grows it a gap later", () => {
+    const director = new Director({ gap: 20 * S, idle: 10 * MIN, hold: 2 * MIN }, 0);
+    director.step(new Map([["0.0", want("quiet", true)], ["0.1", want("quiet")]]), 10 * MIN);
+    const asked = new Map([["0.0", want("quiet", true)], ["0.1", want("active")]]);
+    expect(levelsOf(director.step(asked, 10 * MIN + 5 * S))).toEqual({ "0.0": "quiet", "0.1": "quiet" });
+    expect(levelsOf(director.step(asked, 10 * MIN + 15 * S))).toEqual({ "0.0": "quiet", "0.1": "quiet" });
+    expect(levelsOf(director.step(asked, 10 * MIN + 25 * S))).toEqual({ "0.0": "quiet", "0.1": "active" });
+  });
+
+  it("never shows off while anything is busy, and not at all with idle 0", () => {
+    const busy = new Director({ gap: 0, idle: 10 * MIN, hold: 2 * MIN }, 0);
+    busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active")]]), 0);
+    expect(levelsOf(busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active")]]), 30 * MIN))).toEqual({ "0.0": "quiet", "0.1": "active" });
+    const off = new Director({ gap: 0, idle: 0, hold: 2 * MIN }, 0);
+    expect(levelsOf(off.step(new Map([["0.0", want("quiet", true)]]), 60 * MIN))).toEqual({ "0.0": "quiet" });
+  });
+
+  it("ends a spotlight early when its widget has nothing left to show", () => {
+    const director = new Director({ gap: 0, idle: 10 * MIN, hold: 2 * MIN }, 0);
+    director.step(new Map([["0.0", want("quiet", true)]]), 10 * MIN);
+    expect(levelsOf(director.step(new Map([["0.0", want("quiet", false)]]), 10 * MIN + S))).toEqual({ "0.0": "quiet" });
+  });
+});

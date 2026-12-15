@@ -29,6 +29,8 @@ export type Provider<W extends Widget = Widget> = {
   // How busy the widget is, from its data, so its tile can grow while
   // something happens. Widgets without it stay quiet.
   activity?: Activity<W>;
+  // What the widget can show off when the wall has been still.
+  spotlight?: Spotlight<W>;
 };
 
 // quiet: the tile keeps its configured size.
@@ -53,6 +55,18 @@ export type Activity<W extends Widget = Widget> = {
   grow?: (widget: W, data: unknown) => TileSize | undefined;
 };
 
+// Something a widget can show off when the wall has been still: the director
+// grows its tile (or, `inPlace`, keeps the size) for a couple of minutes.
+export type Spotlight<W extends Widget = Widget> = {
+  // Whether there is something worth showing now.
+  has: (widget: W, data: unknown, memory: Map<string, unknown>, now: number) => boolean;
+  // Called as the spotlight begins, before a fresh fetch, so the provider can
+  // put what it shows into the data.
+  start?: (widget: W, memory: Map<string, unknown>, now: number) => void;
+  // The tile shows it without growing, such as a story above a full tile.
+  inPlace?: boolean;
+};
+
 export type Asset = { body: Uint8Array<ArrayBuffer>; type: string };
 
 export type Providers = { [T in WidgetType]?: Provider<WidgetOf<T>> };
@@ -74,4 +88,7 @@ export type WidgetState = {
   level?: Level;
   // The size the busy tile wants, from the provider's `grow`, while busy.
   grow?: TileSize;
+  // Set while the director shows this tile off on a still wall, rather than
+  // for something that happened.
+  spotlight?: boolean;
 };

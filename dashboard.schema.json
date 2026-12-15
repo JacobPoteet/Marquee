@@ -1019,6 +1019,31 @@
         ],
         "additionalProperties": false
       }
+    },
+    "director": {
+      "type": "object",
+      "properties": {
+        "gap": {
+          "default": 20,
+          "type": "number",
+          "minimum": 0
+        },
+        "spotlight": {
+          "default": true,
+          "type": "boolean"
+        },
+        "idle": {
+          "default": 10,
+          "type": "number",
+          "minimum": 1
+        },
+        "hold": {
+          "default": 2,
+          "type": "number",
+          "minimum": 0.5
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [

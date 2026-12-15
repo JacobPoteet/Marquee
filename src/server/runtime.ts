@@ -1,6 +1,8 @@
 import { widgetId, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
+import { busySize } from "../widgets/placement.ts";
 import type { Widget } from "../widgets/schemas.ts";
+import { Director, type DirectorOptions, type Grant } from "./director.ts";
 
 // Runs every widget that has a provider. Each widget on the wall gets its own
 // timer, so one slow or dead API holds up nothing else. The runtime keeps the
@@ -20,6 +22,10 @@ type Instance = {
   // The level the data shows now, and since when, before rise and settle.
   raw: Level;
   rawSince: number;
+  // The level the data asks for after rise and settle. The director decides
+  // when the tile gets it; `state.level` is what it granted.
+  wanted: Level;
+  running: boolean;
 };
 
 // A fetch gets its interval to finish, but never more than 15 s.
@@ -27,21 +33,29 @@ const MAX_FETCH_MS = 15_000;
 // How often levels are looked at again between fetches.
 const LEVEL_TICK_MS = 5_000;
 
+export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000 };
+
 export class WidgetRuntime {
   #providers: Providers;
   #now: () => number;
   #instances = new Map<string, Instance>();
   #listeners = new Set<Listener>();
   #tick: NodeJS.Timeout | null = null;
+  #director: Director;
 
   constructor(providers: Providers, now: () => number = Date.now) {
     this.#providers = providers;
     this.#now = now;
+    this.#director = new Director(DIRECTOR_DEFAULTS, now());
   }
 
   // Starts, keeps or stops widgets to match a new config. A widget whose
   // config is unchanged keeps its timer and its data.
   apply(config: DashboardConfig | null): void {
+    const director = config?.director;
+    this.#director.options = director
+      ? { gap: director.gap * 1000, idle: director.spotlight ? director.idle * 60_000 : 0, hold: director.hold * 60_000 }
+      : DIRECTOR_DEFAULTS;
     const wanted = new Map<string, Widget>();
     config?.pages.forEach((page, p) => {
       page.widgets.forEach((widget, w) => {
@@ -80,47 +94,84 @@ export class WidgetRuntime {
     for (const id of [...this.#instances.keys()]) this.#stop(id);
   }
 
-  // Works out the level the tile shows. A higher level shows once it has
+  // Works out the level the data asks for. A higher level counts once it has
   // held for `rise`, a lower one once it has held for `settle`.
-  #level(instance: Instance, state: WidgetState): WidgetState {
+  #want(instance: Instance, state: WidgetState): Level {
     const activity = instance.provider.activity;
-    if (!activity) return state;
+    if (!activity) return "quiet";
     const now = this.#now();
     const raw = state.status === "ok" ? activity.level(instance.widget, state.data, now) : "quiet";
     if (raw !== instance.raw) {
       instance.raw = raw;
       instance.rawSince = now;
     }
-    const shown = state.level ?? "quiet";
+    const shown = instance.wanted;
     const held = now - instance.rawSince;
     const rank = (level: Level) => levels.indexOf(level);
     let level = shown;
     if (rank(raw) > rank(shown) && held >= (activity.rise ?? 0)) level = raw;
     if (rank(raw) < rank(shown) && held >= (activity.settle ?? 0)) level = raw;
+    instance.wanted = level;
+    return level;
+  }
+
+  // Whether the widget has something worth showing off on a still wall: its
+  // provider says so, and the tile can grow or changes in place to show it.
+  #canShow(instance: Instance): boolean {
+    const spotlight = instance.provider.spotlight;
+    if (!spotlight || instance.state.status !== "ok") return false;
+    if (!spotlight.inPlace && busySize(instance.widget) === null) return false;
+    return spotlight.has(instance.widget, instance.state.data, instance.memory, this.#now());
+  }
+
+  // The state a screen gets for a grant: its level, whether it is a
+  // spotlight, and the size the busy tile asks for.
+  #granted(instance: Instance, state: WidgetState, grant: Grant): WidgetState {
     const next = { ...state };
+    delete next.level;
     delete next.grow;
-    if (level === "quiet") delete next.level;
-    else next.level = level;
-    const grow = level !== "quiet" && state.data !== undefined ? activity.grow?.(instance.widget, state.data) : undefined;
+    delete next.spotlight;
+    if (grant.level !== "quiet") next.level = grant.level;
+    if (grant.spotlight) next.spotlight = true;
+    const grow = grant.level !== "quiet" && state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, state.data) : undefined;
     if (grow) next.grow = grow;
     return next;
+  }
+
+  // Asks the director what each tile gets now, and pushes every change.
+  #direct(): void {
+    const now = this.#now();
+    const wants = new Map([...this.#instances].map(([id, instance]) => [id, { level: instance.wanted, spotlight: this.#canShow(instance) }]));
+    for (const [id, grant] of this.#director.step(wants, now)) {
+      const instance = this.#instances.get(id)!;
+      const began = grant.spotlight && !instance.state.spotlight;
+      const next = this.#granted(instance, instance.state, grant);
+      if (!sameView(instance.state, next)) {
+        instance.state = next;
+        this.#emit(id, next);
+      }
+      // A spotlight may need fresh data, such as the story to show.
+      if (began && instance.provider.spotlight?.start) {
+        instance.provider.spotlight.start(instance.widget, instance.memory, now);
+        if (!instance.running) {
+          if (instance.timer) clearTimeout(instance.timer);
+          void this.#run(id, instance);
+        }
+      }
+    }
   }
 
   // Levels that age out, such as a top story, or wait out a rise or settle
   // time, change between fetches, so they are checked on a timer.
   #recheck(): void {
-    for (const [id, instance] of this.#instances) {
-      if (!instance.provider.activity || instance.state.status === "loading") continue;
-      const next = this.#level(instance, instance.state);
-      if (next.level !== instance.state.level || next.grow !== instance.state.grow) {
-        instance.state = next;
-        this.#emit(id, next);
-      }
+    for (const instance of this.#instances.values()) {
+      if (instance.state.status !== "loading") this.#want(instance, instance.state);
     }
+    this.#direct();
   }
 
   #watchLevels(): void {
-    const wanted = [...this.#instances.values()].some((i) => i.provider.activity);
+    const wanted = [...this.#instances.values()].some((i) => i.provider.activity || i.provider.spotlight);
     if (wanted && !this.#tick) {
       this.#tick = setInterval(() => this.#recheck(), LEVEL_TICK_MS);
       this.#tick.unref?.();
@@ -143,6 +194,8 @@ export class WidgetRuntime {
       memory: new Map(),
       raw: "quiet",
       rawSince: this.#now(),
+      wanted: "quiet",
+      running: false,
     };
     this.#instances.set(id, instance);
     this.#watchLevels();
@@ -165,6 +218,7 @@ export class WidgetRuntime {
     const timer = setTimeout(() => timeout.abort(new DOMException("No answer in time", "TimeoutError")), Math.min(every, MAX_FETCH_MS));
     const signal = AbortSignal.any([instance.stop.signal, timeout.signal]);
     let next: WidgetState;
+    instance.running = true;
     try {
       const data = await instance.provider.fetch(instance.widget, signal, instance.memory);
       next = { status: "ok", data, updatedAt: new Date(this.#now()).toISOString(), every };
@@ -176,15 +230,17 @@ export class WidgetRuntime {
         : { status: "stale", data: last.data, updatedAt: last.updatedAt, error: message, every };
     } finally {
       clearTimeout(timer);
+      instance.running = false;
     }
     // The widget was removed or changed while the fetch ran.
     if (this.#instances.get(id) !== instance) return;
-    if (instance.state.level) next.level = instance.state.level;
-    next = this.#level(instance, next);
-
+    this.#want(instance, next);
+    // The tile keeps its grant until the director changes it.
+    next = this.#granted(instance, next, { level: instance.state.level ?? "quiet", spotlight: instance.state.spotlight === true });
     const changed = !sameView(instance.state, next);
     instance.state = next;
     if (changed) this.#emit(id, next);
+    this.#direct();
     const wait = next.status === "ok" && instance.provider.next ? Math.max(1000, instance.provider.next(instance.widget, next.data)) : every;
     instance.timer = setTimeout(() => void this.#run(id, instance), wait);
   }
@@ -197,7 +253,7 @@ export class WidgetRuntime {
 // Two states look the same on screen when status, data and error match. A
 // fresh timestamp alone is not worth a push.
 function sameView(a: WidgetState, b: WidgetState): boolean {
-  return a.status === b.status && a.error === b.error && a.level === b.level && a.grow === b.grow && JSON.stringify(a.data) === JSON.stringify(b.data);
+  return a.status === b.status && a.error === b.error && a.level === b.level && a.grow === b.grow && a.spotlight === b.spotlight && JSON.stringify(a.data) === JSON.stringify(b.data);
 }
 
 function describe(error: unknown, signal: AbortSignal): string {

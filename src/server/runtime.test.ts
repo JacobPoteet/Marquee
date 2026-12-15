@@ -139,7 +139,8 @@ describe("WidgetRuntime", () => {
 });
 
 describe("levels", () => {
-  const one = "pages: [{ name: Home, widgets: [{ type: clock }] }]";
+  // Pacing has its own tests (director.test.ts); here every change shows at once.
+  const one = "{ director: { gap: 0 }, pages: [{ name: Home, widgets: [{ type: clock }] }] }";
   const level = () => runtime.states["0.0"]?.level ?? "quiet";
 
   it("grows once a level has held for rise, and shrinks once quiet has held for settle", async () => {
@@ -196,6 +197,37 @@ describe("levels", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(level()).toBe("quiet");
     expect(events.at(-1)?.[1].level).toBeUndefined();
+  });
+
+  it("grows one tile at a time, a gap apart, through the director", async () => {
+    start(
+      { clock: { every: () => 600_000, fetch: async () => ({}), activity: { level: () => "active" } } },
+      "pages: [{ name: Home, widgets: [{ type: clock }, { type: clock, timezone: UTC }] }]",
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect([runtime.states["0.0"]?.level, runtime.states["0.1"]?.level]).toEqual(["active", undefined]);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(runtime.states["0.1"]?.level).toBe("active");
+  });
+
+  it("shows off a widget once the wall has been still, with fresh data for it", async () => {
+    start(
+      {
+        clock: {
+          every: () => 600_000,
+          fetch: async (_w, _s, memory) => ({ lit: memory.get("lit") === true }),
+          spotlight: { has: () => true, start: (_w, memory) => memory.set("lit", true), inPlace: true },
+        },
+      },
+      "{ director: { idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [{ type: clock }] }] }",
+    );
+    await vi.advanceTimersByTimeAsync(55_000);
+    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.0"]).toMatchObject({ level: "active", spotlight: true, data: { lit: true } });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    expect(runtime.states["0.0"]?.level).toBeUndefined();
   });
 
   it("never keeps a tile busy on stale data", async () => {
