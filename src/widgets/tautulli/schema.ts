@@ -30,6 +30,9 @@ export type Stream = {
   progress: number;
   // An asset name for /api/widgets/<id>/assets/<name>.
   poster?: string;
+  // True for a track (an audiobook or music), whose cover is square rather
+  // than a 2:3 movie poster.
+  square?: true;
 };
 
 export type TautulliData = {

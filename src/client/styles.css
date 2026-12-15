@@ -1303,6 +1303,13 @@ a {
   background: var(--color-grey-600);
 }
 
+/* An audiobook or album cover is square. It keeps the poster's width, and
+   centres against the text beside it. */
+.plex-poster-square {
+  aspect-ratio: 1;
+  align-self: center;
+}
+
 .plex-stream-text {
   display: flex;
   flex-direction: column;
