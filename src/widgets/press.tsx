@@ -1,19 +1,18 @@
 import { motion, type HTMLMotionProps } from "motion/react";
 import { transition } from "../client/springs.ts";
 
-// Press feedback for anything you click on the wall. Under the mouse it rises
-// a touch; pressed, it squashes, wider and shorter, and springs back on
-// release, overshooting a little as it does.
+// Press feedback for anything you click on the wall. Pressed, it sinks a
+// little and springs back on release, overshooting a touch. Nothing grows:
+// a tile clips what spills past its edge, so a growing link was cut off.
+// Under the mouse, each item's own CSS lightens its background or its text.
 export const press = {
-  whileHover: { scale: 1.03 },
-  whileTap: { scaleX: 1.05, scaleY: 0.9 },
+  whileTap: { scale: 0.95 },
   transition: transition("pop"),
 } as const;
 
-// The same for a full-width row, where a big squash would read as a jolt.
+// The same for a full-width row, where a big sink would read as a jolt.
 export const pressRow = {
-  whileHover: { scale: 1.008 },
-  whileTap: { scaleX: 1.012, scaleY: 0.94 },
+  whileTap: { scale: 0.985 },
   transition: transition("pop"),
 } as const;
 

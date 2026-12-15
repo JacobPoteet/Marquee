@@ -31,7 +31,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   return (
     <>
       {story && (
-        <motion.a key={story.published} {...arrive} whileHover={pressRow.whileHover} whileTap={pressRow.whileTap} style={{ originY: 0 }} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} target="_blank" rel="noreferrer">
+        <motion.a key={story.published} {...arrive} whileTap={pressRow.whileTap} style={{ originY: 0 }} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} target="_blank" rel="noreferrer">
           <span className="stk-story-head">
             <span className="stk-story-dot" aria-hidden="true" />
             Yahoo Finance, {age(story.published, now)}

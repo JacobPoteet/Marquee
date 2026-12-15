@@ -148,7 +148,7 @@ a {
   background: var(--tile-bg);
   backdrop-filter: blur(24px) saturate(1.2);
   -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  padding: 1.6rem 2rem;
+  padding: 1.25rem 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
@@ -3113,7 +3113,8 @@ number-flow-react::part(number) {
 .news-crawl-item:hover .news-crawl-title,
 .stk-row:hover .stk-symbol,
 .stk-single:hover .stk-symbol,
-.stk-crawl-item:hover .stk-symbol {
+.stk-crawl-item:hover .stk-symbol,
+.plex-stream:hover .plex-stream-title {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
