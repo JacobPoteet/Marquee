@@ -21,9 +21,20 @@ type Resource = {
   shared?: number;
 };
 
+const HOT = 0.9;
+
 export const proxmoxProvider: Provider<Proxmox> = {
   every: (widget) => widget.every * 1000,
   secret: ["token_secret", "token_id"],
+  // CPU or memory above 90% for 5 min, until 2 min under.
+  activity: {
+    level: (_widget, data) => {
+      const { cpu, memory } = data as ProxmoxData;
+      return cpu > HOT || (memory.total > 0 && memory.used / memory.total > HOT) ? "alert" : "quiet";
+    },
+    rise: 5 * 60_000,
+    settle: 2 * 60_000,
+  },
   async fetch(widget, signal): Promise<ProxmoxData> {
     const resources = await get<Resource[]>(widget, "api2/json/cluster/resources", signal);
     return summarise(resources, widget.storage);

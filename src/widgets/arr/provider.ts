@@ -1,6 +1,6 @@
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
-import type { AppResult, ArrData, Upcoming } from "./schema.ts";
+import { ADDED_MS, type AppResult, type ArrData, type Upcoming } from "./schema.ts";
 
 type Arr = WidgetOf<"arr">;
 type App = { url: string; key: string };
@@ -9,19 +9,27 @@ type App = { url: string; key: string };
 // this long between reads.
 const LIBRARY_TTL = 15 * 60 * 1000;
 const UPCOMING_LIMIT = 8;
+const ADDED_LIMIT = 6;
 
 export const arrProvider: Provider<Arr> = {
   every: (widget) => widget.every * 1000,
   secret: ["sonarr.key", "radarr.key", "prowlarr.key"],
+  // Busy for 30 min after Sonarr or Radarr imports something.
+  activity: {
+    level: (_widget, data, now) => ((data as ArrData).added ?? []).some((a) => now - Date.parse(a.at) < ADDED_MS) ? "active" : "quiet",
+  },
   async fetch(widget, signal, memory): Promise<ArrData> {
     const now = new Date();
     const end = new Date(now.getTime() + widget.days * 86_400_000);
-    const [sonarr, radarr, prowlarr, shows, films] = await Promise.all([
+    const since = new Date(now.getTime() - ADDED_MS);
+    const [sonarr, radarr, prowlarr, shows, films, episodes, movies] = await Promise.all([
       widget.sonarr && settle(() => sonarrCounts(widget.sonarr!, signal, memory)),
       widget.radarr && settle(() => radarrCounts(widget.radarr!, signal, memory)),
       widget.prowlarr && settle(() => prowlarrStats(widget.prowlarr!, signal, now)),
       widget.sonarr && sonarrCalendar(widget.sonarr, signal, now, end).catch(() => []),
       widget.radarr && radarrCalendar(widget.radarr, signal, now, end).catch(() => []),
+      widget.sonarr && sonarrImports(widget.sonarr, signal, since).catch(() => []),
+      widget.radarr && radarrImports(widget.radarr, signal, since).catch(() => []),
     ]);
 
     const results = [sonarr, radarr, prowlarr].filter((r) => r !== undefined);
@@ -30,7 +38,8 @@ export const arrProvider: Provider<Arr> = {
     }
 
     const upcoming = [...(shows || []), ...(films || [])].sort((a, b) => a.at.localeCompare(b.at)).slice(0, UPCOMING_LIMIT);
-    return { sonarr, radarr, prowlarr, upcoming };
+    const added = [...(episodes || []), ...(movies || [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, ADDED_LIMIT);
+    return { sonarr, radarr, prowlarr, upcoming, added };
   },
 };
 
@@ -130,5 +139,35 @@ async function radarrCalendar(app: App, signal: AbortSignal, start: Date, end: D
     const hits = kinds.filter(([field]) => inWindow(movie[field])).sort(([a], [b]) => movie[a]!.localeCompare(movie[b]!));
     const first = hits[0];
     return first ? [{ app: "radarr", title: movie.title, detail: first[1], at: movie[first[0]]! }] : [];
+  });
+}
+
+// History event 3 is "download folder imported" in both Sonarr and Radarr.
+const IMPORTED = 3;
+
+type EpisodeImport = { date?: string; episodeId?: number; series?: { title?: string }; episode?: { seasonNumber: number; episodeNumber: number } };
+
+async function sonarrImports(app: App, signal: AbortSignal, since: Date): Promise<Upcoming[]> {
+  const records = await get<EpisodeImport[]>(app, `api/v3/history/since?date=${since.toISOString()}&eventType=${IMPORTED}&includeSeries=true&includeEpisode=true`, signal);
+  const seen = new Set<string>();
+  return records.flatMap((r): Upcoming[] => {
+    if (!r.date || !r.series?.title || !r.episode) return [];
+    const detail = `S${r.episode.seasonNumber} E${r.episode.episodeNumber}`;
+    const key = `${r.series.title} ${detail}`;
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ app: "sonarr", title: r.series.title, detail, at: r.date }];
+  });
+}
+
+type MovieImport = { date?: string; movie?: { title?: string; year?: number } };
+
+async function radarrImports(app: App, signal: AbortSignal, since: Date): Promise<Upcoming[]> {
+  const records = await get<MovieImport[]>(app, `api/v3/history/since?date=${since.toISOString()}&eventType=${IMPORTED}&includeMovie=true`, signal);
+  const seen = new Set<string>();
+  return records.flatMap((r): Upcoming[] => {
+    if (!r.date || !r.movie?.title || seen.has(r.movie.title)) return [];
+    seen.add(r.movie.title);
+    return [{ app: "radarr", title: r.movie.title, detail: r.movie.year ? String(r.movie.year) : "Movie", at: r.date }];
   });
 }

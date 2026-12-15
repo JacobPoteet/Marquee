@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
+import { featured, type Featured } from "./featured.ts";
 import type { NewsData, Story } from "./schema.ts";
 
 // The top story with its first sentence while it is new, then headlines with
@@ -11,12 +12,11 @@ export function News({ widget, state }: ViewProps<"news">) {
   if (data.stories.length === 0) {
     return <p className="news-empty">No stories in the last {widget.max_age} hours</p>;
   }
-  if (widget.view === "crawl") return <Crawl stories={data.stories} now={now} />;
+  const lead = featured(widget, data, now);
+  if (widget.view === "crawl") return <Crawl stories={data.stories} lead={lead} now={now} />;
 
-  const topMs = widget.top_minutes * 60_000;
-  const topIndex = topMs > 0 ? data.topCandidates.find((i) => now - Date.parse(data.stories[i]!.published) < topMs) : undefined;
-  const top = topIndex === undefined ? null : data.stories[topIndex]!;
-  const rest = data.stories.filter((_, i) => i !== topIndex);
+  const top = lead?.story ?? null;
+  const rest = data.stories.filter((_, i) => i !== lead?.index);
   const showTop = top && widget.size !== "small";
   const rows = widget.size === "small" ? data.stories.slice(0, 1) : rest;
 
@@ -25,9 +25,9 @@ export function News({ widget, state }: ViewProps<"news">) {
       {showTop && (
         <a className="news-top" href={top.link ?? undefined} target="_blank" rel="noreferrer">
           <span className="news-top-head">
-            <span className="news-top-label">Top story</span>
+            <span className="news-top-label">{lead!.kind === "breaking" ? "Breaking" : "Top story"}</span>
             <span className="news-meta">
-              {meta(top, now)}, leaves in {left(Date.parse(top.published) + topMs - now)}
+              {meta(top, now)}, leaves in {left(lead!.until - now)}
             </span>
           </span>
           <span className="news-top-title">{top.title}</span>
@@ -54,7 +54,7 @@ export function News({ widget, state }: ViewProps<"news">) {
 }
 
 // Headlines in one line that scrolls; drawn twice so the loop has no seam.
-function Crawl({ stories, now }: { stories: Story[]; now: number }) {
+function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null; now: number }) {
   const items = stories.slice(0, 15).map((story) => (
     <a key={`${story.source}-${story.published}-${story.title}`} className="news-crawl-item" href={story.link ?? undefined} target="_blank" rel="noreferrer">
       <span className="news-crawl-title">{story.title}</span>
@@ -62,6 +62,20 @@ function Crawl({ stories, now }: { stories: Story[]; now: number }) {
     </a>
   ));
   // Long headlines: about 9 seconds each keeps them readable.
+  return (
+    <div className="news-crawl-wrap">
+      {lead && (
+        <a className="news-pinned" href={lead.story.link ?? undefined} target="_blank" rel="noreferrer">
+          <span className="news-top-label">{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
+          <span className="news-pinned-title">{lead.story.title}</span>
+        </a>
+      )}
+      <Track items={items} />
+    </div>
+  );
+}
+
+function Track({ items }: { items: ReactNode[] }) {
   return (
     <div className="news-crawl" aria-label="Headlines">
       <div className="news-crawl-track" style={{ animationDuration: `${Math.max(30, items.length * 9)}s` }}>

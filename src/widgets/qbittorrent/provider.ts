@@ -16,6 +16,10 @@ type TransferInfo = { dl_info_speed: number; up_info_speed: number };
 export const qbittorrentProvider: Provider<Qbittorrent> = {
   every: (widget) => widget.every * 1000,
   secret: ["clients.*.password", "clients.*.username"],
+  activity: {
+    level: (_widget, data) => ((data as QbittorrentData).active.length > 0 ? "active" : "quiet"),
+    settle: 30_000,
+  },
   async fetch(widget, signal, memory): Promise<QbittorrentData> {
     const results = await Promise.all(widget.clients.map((client) => readClient(client, signal, memory)));
     const clients = results.map((r) => r.status);

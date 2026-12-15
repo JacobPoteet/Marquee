@@ -78,6 +78,22 @@
                     "title": {
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "format": {
                       "default": "12h",
                       "type": "string",
@@ -152,6 +168,22 @@
                     "title": {
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "groups": {
                       "type": "array",
                       "items": {
@@ -224,6 +256,22 @@
                     "title": {
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "every": {
                       "default": 30,
                       "type": "number",
@@ -282,6 +330,22 @@
                     },
                     "title": {
                       "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
                     },
                     "every": {
                       "default": 60,
@@ -374,6 +438,22 @@
                     "title": {
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "every": {
                       "default": 5,
                       "type": "number",
@@ -434,6 +514,22 @@
                       "default": "Plex",
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -480,6 +576,22 @@
                       "default": "Pi-hole",
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -519,6 +631,22 @@
                     "title": {
                       "default": "Proxmox",
                       "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
                     },
                     "url": {
                       "type": "string",
@@ -573,6 +701,22 @@
                     "title": {
                       "type": "string"
                     },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "latitude": {
                       "type": "number",
                       "minimum": -90,
@@ -624,6 +768,22 @@
                     "title": {
                       "default": "Markets",
                       "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
                     },
                     "symbols": {
                       "minItems": 1,
@@ -695,6 +855,22 @@
                     "title": {
                       "default": "News",
                       "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
                     },
                     "feeds": {
                       "minItems": 1,
@@ -777,6 +953,22 @@
                     },
                     "title": {
                       "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
                     },
                     "engine": {
                       "default": "google",

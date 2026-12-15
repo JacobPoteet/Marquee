@@ -1,5 +1,6 @@
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
+import { featured } from "./featured.ts";
 import { parseFeed, type Entry } from "./feed.ts";
 import type { NewsData, Story } from "./schema.ts";
 
@@ -13,6 +14,8 @@ const MAX_STORIES = 40;
 export const newsProvider: Provider<News> = {
   every: (widget) => widget.every * 60_000,
   fetch: (widget, signal) => gather(widget, signal),
+  // Busy while a top or breaking story holds the top slot.
+  activity: { level: (widget, data, now) => (featured(widget, data as NewsData, now) ? "active" : "quiet") },
 };
 
 export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now()): Promise<NewsData> {
