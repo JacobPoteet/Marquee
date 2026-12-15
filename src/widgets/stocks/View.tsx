@@ -1,5 +1,6 @@
 import type { ViewProps } from "../views.ts";
 import type { Quote, StocksData } from "./schema.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
 
@@ -24,7 +25,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
         <li key={row.symbol} className="stk-row">
           <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
             {row.label}
-            {widget.size === "large" && !failed(row) && row.name !== row.label && <span className="stk-name">{row.name}</span>}
+            {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
           </span>
           {failed(row) ? (
             <span className="stk-failed">{row.error}</span>

@@ -497,6 +497,37 @@ a {
   .backdrop-next { transition: none; }
 }
 
+/* Cut-off text (ScrollText): one line that slides to show its end and back,
+   like a long track title on an iPod. It rests at each end, and fades at the
+   edge it is cut at. The element keeps its own font and overflow: hidden. */
+
+.scroll-text-inner {
+  display: inline-block;
+}
+
+.scroll-text.is-scrolling {
+  text-overflow: clip;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5em), transparent);
+}
+
+.scroll-text.is-scrolling > .scroll-text-inner {
+  animation: scroll-text var(--scroll-loop) ease-in-out var(--scroll-start) infinite;
+}
+
+@keyframes scroll-text {
+  0%, 20% { transform: translateX(0); }
+  /* 1.5em past the cut, so the end clears the fade. */
+  70%, 85% { transform: translateX(calc(var(--scroll-by) - 1.5em)); }
+  100% { transform: translateX(0); }
+}
+
+/* Still, it is cut off with an ellipsis as before. */
+@media (prefers-reduced-motion: reduce) {
+  .scroll-text-inner { display: inline; }
+  .scroll-text.is-scrolling { text-overflow: ellipsis; mask-image: none; }
+  .scroll-text.is-scrolling > .scroll-text-inner { animation: none; }
+}
+
 /* Banners: they float over the wall so the last good layout stays visible. */
 
 .notice {
@@ -1612,7 +1643,7 @@ a {
   white-space: nowrap;
 }
 
-.pve-bar-label > span:first-child {
+.pve-bar-name {
   overflow: hidden;
   text-overflow: ellipsis;
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { createPortal } from "react-dom";
 import type { WidgetOf } from "../schemas.ts";
 import type { BookmarkOp, EditApi } from "../../client/useEdit.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];
@@ -215,8 +216,8 @@ function Bookmark({ link, onContextMenu }: { link: Link; onContextMenu?: () => v
     >
       <Mark link={link} />
       <span className="bookmark-text">
-        <span className="bookmark-name">{link.name}</span>
-        <span className="bookmark-host">{hostOf(link.url)}</span>
+        <ScrollText className="bookmark-name">{link.name}</ScrollText>
+        <ScrollText className="bookmark-host">{hostOf(link.url)}</ScrollText>
       </span>
     </a>
   );

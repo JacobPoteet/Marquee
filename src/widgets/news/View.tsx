@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { featured, type Featured } from "./featured.ts";
 import type { NewsData, Story } from "./schema.ts";
+import { ScrollText } from "../ScrollText.tsx";
 
 // The top story with its first sentence while it is new, then headlines with
 // their source and age. Or one scrolling line of headlines.
@@ -39,7 +40,7 @@ export function News({ widget, state }: ViewProps<"news">) {
           <li key={`${story.source}-${story.published}-${story.title}`}>
             <a className="news-row" href={story.link ?? undefined} target="_blank" rel="noreferrer" title={story.summary || undefined}>
               <span className="news-title">{story.title}</span>
-              <span className="news-meta">{meta(story, now)}</span>
+              <ScrollText className="news-meta">{meta(story, now)}</ScrollText>
             </a>
           </li>
         ))}
@@ -67,7 +68,7 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
       {lead && (
         <a className="news-pinned" href={lead.story.link ?? undefined} target="_blank" rel="noreferrer">
           <span className="news-top-label">{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
-          <span className="news-pinned-title">{lead.story.title}</span>
+          <ScrollText className="news-pinned-title">{lead.story.title}</ScrollText>
         </a>
       )}
       <Track items={items} />
