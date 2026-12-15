@@ -7,6 +7,13 @@
 # Widgets sit on a 6 by 4 grid that fills the screen, packed in the order
 # listed here. Each takes one of four sizes:
 #   small 1x1, wide 2x1, tall 1x2, large 2x2
+#
+# `size` is the quiet size. Homelab, Proxmox, Plex, downloads, the library and
+# news grow while something happens (a service down, a stream, a top story),
+# and quiet tiles shrink to make room, the last listed first. On any widget:
+#   busy: large    the size while busy; auto (the default) is one step up,
+#                  none keeps the tile still
+#   shrink: false  never give up room to a busy neighbour
 
 title: Marquee
 

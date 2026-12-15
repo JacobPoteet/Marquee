@@ -45,6 +45,21 @@ pages:
 
 With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
 
+### Tiles that grow when something happens
+
+`size` is a tile's quiet size. When something happens, the tile grows and the quiet tiles around it shrink to make room:
+
+| Tile | Grows when | Shrinks back |
+|---|---|---|
+| `homelab` | A service has been down for a minute | 2 minutes after everything is back up |
+| `proxmox` | CPU or memory has been above 90% for 5 minutes | 2 minutes after it drops below |
+| `tautulli` | Anyone is streaming | 2 minutes after the last stream stops |
+| `qbittorrent` | Anything is downloading | 30 seconds after the queue empties |
+| `arr` | Sonarr or Radarr imported something, which it lists as Just added | 30 minutes after the import |
+| `news` | A top story holds the top slot, or two feeds carry the same story within 15 minutes, shown as Breaking | When the story leaves |
+
+A small tile grows to its type's busy form (Plex to `large`, downloads to `tall`); a wide or tall one grows to `large`. Set `busy:` to a size of your own, or `busy: none` to keep a tile still. Tiles stay near their place: the growing tile stays put, its neighbours move as little as they can, and the quiet tiles listed last give up room first. Set `shrink: false` on a tile that must keep its size. When there isn't room for every busy tile, an alert (a down service, a hot server) wins over a stream or a download. The wall rearranges at most once every 20 seconds unless an alert comes in. A tile that grew pulses a clay ring four times, then keeps the ring until you move the mouse or 10 minutes pass. On a phone the tiles keep their order, and a busy tile switches to its busy view where it is.
+
 ### Weather
 
 Weather comes from Open-Meteo, which needs no key or account: give it a `latitude` and `longitude`, which any map shows you, and `units: fahrenheit` or `celsius`. Put a `weather:` block with those fields on a clock to show now and today's high and low under the date, or add a `weather` tile for the next 12 hours too, and on a `tall` or `large` tile the next five days. The clock keeps its time on screen while the forecast loads or if Open-Meteo is down.

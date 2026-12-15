@@ -24,9 +24,9 @@ npm run schema  # rewrite dashboard.schema.json from the zod schema
 |---|---|
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use. `json-schema.ts` turns it into `dashboard.schema.json` for editors |
 | `src/widgets/<type>/` | One folder per widget type: `schema.ts`, `View.tsx`, and `provider.ts` when it fetches data. `schemas.ts`, `providers.ts` and `views.ts` list them; a test fails when a folder or a view is missing |
-| `src/widgets/provider.ts` | The provider contract (`fetch`, `secret` paths, `asset` for files behind a credential, `enabled` for a widget that fetches only when configured to, `next` for a schedule that follows the data) and the `WidgetState` a tile receives (loading, ok, stale, error) |
+| `src/widgets/provider.ts` | The provider contract (`fetch`, `secret` paths, `asset` for files behind a credential, `enabled` for a widget that fetches only when configured to, `next` for a schedule that follows the data, `activity` for a level that grows the tile) and the `WidgetState` a tile receives (loading, ok, stale, error, and its level) |
 | `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
-| `src/client/` | Vite root: `App.tsx` with the shared tile frame, `Backdrop.tsx`, `styles.css` with the theme tokens |
+| `src/client/` | Vite root: `App.tsx` with the shared tile frame, `layout.ts` the fitter that grows busy tiles, `useLayout.ts` its pacing and ring, `Backdrop.tsx`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 
 ## Rules that hold across changes
@@ -47,6 +47,7 @@ npm run schema  # rewrite dashboard.schema.json from the zod schema
 | Update `config.example/dashboard.yaml` when you add a widget type | It doubles as the documentation for the YAML and a test parses it |
 | Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
 | Follow the UI/UX plan: Instrument Serif for numbers and tile names, Instrument Sans for the rest, warm greys with olive for healthy or rising and clay for trouble or falling | The look was planned and approved before it was built; the wiki's spec links the plan |
+| The fitter keeps tiles near their home layout and never packs from scratch. Levels are computed on the server, the layout on each screen | A tile that jumps across the wall loses you; every screen must agree on what is busy |
 | Size text inside a tile with container query units (`cqh`, `cqw`), and everything else in rem | The root font scales with the screen, and a tile's contents scale with the tile |
 
 ## Verify a change
