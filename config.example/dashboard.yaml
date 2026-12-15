@@ -45,3 +45,19 @@ pages:
           - name: Finance
             links:
               - { name: Yahoo Finance, abbr: YF, url: "https://finance.yahoo.com" }
+
+      # Up or down for each service, checked every `every` seconds. A click
+      # opens the service. Any HTTP answer below 500 counts as up, so an app
+      # showing its login page is up. `check` points the check somewhere else:
+      # another URL, or host:port for a plain TCP check. `icon` takes a name
+      # from github.com/homarr-labs/dashboard-icons or an image URL.
+      - type: homelab
+        size: tall
+        every: 30
+        services:
+          - { name: Proxmox, url: "https://proxmox.lan:8006", icon: proxmox }
+          - { name: Sonarr, url: "http://sonarr.lan:8989", icon: sonarr }
+          - { name: Radarr, url: "http://radarr.lan:7878", icon: radarr }
+          - { name: Prowlarr, url: "http://prowlarr.lan:9696", icon: prowlarr }
+          - { name: Plex, url: "https://app.plex.tv", check: "http://plex.lan:32400/identity", icon: plex }
+          - { name: NAS, url: "http://nas.lan:5000", check: "nas.lan:445", icon: synology }

@@ -663,3 +663,168 @@ a {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
+
+/* Homelab */
+
+.tile-homelab {
+  gap: 0.9rem;
+}
+
+.lab {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+.lab-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lab-summary.is-up {
+  color: var(--up);
+}
+
+.lab-summary.is-down {
+  color: var(--down);
+}
+
+.lab-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* A down service: the one loud thing on the tile. */
+.lab-alert {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: 1.25rem;
+  background: var(--tile-well-hover);
+  animation: lab-alert-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lab-alert-head {
+  font-family: var(--font-serif);
+  font-size: min(2rem, 11cqw);
+  line-height: 1;
+  color: var(--down);
+}
+
+.lab-alert-body {
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--tile-sub);
+}
+
+@keyframes lab-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
+}
+
+.lab-chips,
+.lab-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lab-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-content: flex-start;
+}
+
+.lab-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.8rem;
+  border-radius: 999px;
+  background: var(--tile-well);
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lab-chip:hover,
+.lab-row:hover {
+  background: var(--tile-well-hover);
+}
+
+.lab-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--up);
+}
+
+.lab-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  object-fit: contain;
+  flex: none;
+}
+
+.lab-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.lab-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  border-radius: 0.6rem;
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.lab-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lab-history {
+  display: flex;
+  gap: 2px;
+  width: 46%;
+  max-width: 12rem;
+  flex: none;
+}
+
+.lab-history > span {
+  flex: 1;
+  height: 0.95rem;
+  border-radius: 2px;
+  background: var(--tile-edge);
+}
+
+.lab-history > .is-up {
+  background: var(--up);
+}
+
+.lab-history > .is-down {
+  background: var(--down);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lab-alert {
+    animation: none;
+  }
+}

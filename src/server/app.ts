@@ -8,6 +8,7 @@ import { listPhotos, readPhoto } from "./backgrounds.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import type { EditGate } from "./edit-gate.ts";
 import type { WidgetRuntime } from "./runtime.ts";
+import { IconCache } from "./icons.ts";
 import { fetchPreview } from "./preview.ts";
 import type { ConfigStore } from "./store.ts";
 
@@ -15,12 +16,13 @@ export type AppOptions = {
   store: ConfigStore;
   gate: EditGate;
   runtime: WidgetRuntime;
+  icons?: IconCache;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
 
   app.get("/api/health", (c) => c.json({ ok: true, version }));
@@ -45,6 +47,19 @@ export function createApp({ store, gate, runtime, version, clientRoot }: AppOpti
     const photo = folder ? await readPhoto(folder, c.req.param("name")) : null;
     if (!photo) return c.notFound();
     return c.body(photo.body, 200, { "content-type": photo.type, "cache-control": "public, max-age=3600" });
+  });
+
+  // A dashboard-icons icon by name. The CSP stops an SVG opened on its own
+  // from running script on Marquee's origin.
+  app.get("/api/icons/:name", async (c) => {
+    const icon = await icons.get(c.req.param("name"));
+    if (!icon) return c.notFound();
+    return c.body(icon.body, 200, {
+      "content-type": icon.type,
+      "cache-control": "public, max-age=604800",
+      "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+      "x-content-type-options": "nosniff",
+    });
   });
 
   // One stream per open screen. On connect it carries the config and every
