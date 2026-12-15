@@ -5,7 +5,9 @@ import { area, busySize, isTicker, type TileSize } from "../widgets/placement.ts
 import { cellsAsked, COLS, fit, grewIn, homeLayout, ROWS, sameLayout, type Item, type Layout } from "./layout.ts";
 
 // At most one rearrangement this often; the rest wait in line. An alert
-// jumps the line.
+// jumps the line. The server's director already spaces its changes by the
+// config's `director.gap`; this keeps a screen from rushing them, say after
+// it reconnects with several at once.
 export const REARRANGE_MS = 20_000;
 // A tile that grew keeps its ring this long, or until the mouse moves.
 export const RING_MS = 10 * 60_000;
@@ -27,11 +29,14 @@ export type Placement = { size: TileSize; col?: number; row?: number; ring: bool
 // `places` lines up with the page's widgets; a ticker has no place.
 export type WallLayout = { places: Array<Placement | undefined>; overfull: { asked: number; cells: number } | null };
 
-export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number): WallLayout {
+export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number, gapMs = REARRANGE_MS): WallLayout {
   const phone = useMedia(PHONE);
   // Data arrives every few seconds, but the layout changes only with a level,
   // so the fitter runs only when one does.
   const levels = widgets.map((_, i) => states[widgetId(page, i)]?.level ?? "quiet").join(",");
+  // A tile in the spotlight grew to show off, not because something happened,
+  // so it gets no ring.
+  const shown = widgets.map((_, i) => (states[widgetId(page, i)]?.spotlight ? widgetId(page, i) : "")).join(",");
   const grows = widgets.map((_, i) => states[widgetId(page, i)]?.grow ?? "").join(",");
   const items = useMemo(() => {
     const each = levels.split(",") as Item["level"][];
@@ -73,7 +78,8 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
       const place = target?.[id];
       return item !== undefined && place !== undefined && area(place.size) > area(item.size);
     };
-    const grew = current && target ? grewIn(current, target).filter(busy) : [];
+    const spotlit = new Set(shown.split(","));
+    const grew = current && target ? grewIn(current, target).filter(busy).filter((id) => !spotlit.has(id)) : [];
 
     const apply = () => {
       last.current = Date.now();
@@ -90,14 +96,14 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     };
 
     const alert = grew.some((id) => items.find((i) => i.id === id)?.level === "alert");
-    const wait = last.current + REARRANGE_MS - Date.now();
+    const wait = last.current + gapMs - Date.now();
     if (applied?.shape !== shape || alert || wait <= 0) {
       apply();
       return;
     }
     const timer = setTimeout(apply, wait);
     return () => clearTimeout(timer);
-  }, [items, shape, applied, phone]);
+  }, [items, shape, applied, phone, shown, gapMs]);
 
   // The ring stays until you move the mouse, or RING_MS passes.
   useEffect(() => {

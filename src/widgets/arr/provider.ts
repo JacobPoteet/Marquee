@@ -18,6 +18,8 @@ export const arrProvider: Provider<Arr> = {
   activity: {
     level: (_widget, data, now) => ((data as ArrData).added ?? []).some((a) => now - Date.parse(a.at) < ADDED_MS) ? "active" : "quiet",
   },
+  // On a still wall, a large tile shows what Sonarr and Radarr have coming.
+  spotlight: { has: (_widget, data) => (data as ArrData).upcoming.length > 0 },
   async fetch(widget, signal, memory): Promise<ArrData> {
     const now = new Date();
     const end = new Date(now.getTime() + widget.days * 86_400_000);

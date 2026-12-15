@@ -18,6 +18,8 @@ export const homelabProvider: Provider<Homelab> = {
       (data as HomelabData).services.some((s) => !s.up && now - Date.parse(s.since) >= DOWN_FOR) ? "alert" : "quiet",
     settle: 2 * 60_000,
   },
+  // On a still wall, a large tile shows each service's recent checks.
+  spotlight: { has: (_widget, data) => (data as HomelabData).services.length > 0 && (data as HomelabData).services.every((s) => s.up) },
   async fetch(widget, signal, memory): Promise<HomelabData> {
     const results = await Promise.all(widget.services.map((service) => checkService(service.check ?? service.url, signal)));
     const now = new Date().toISOString();

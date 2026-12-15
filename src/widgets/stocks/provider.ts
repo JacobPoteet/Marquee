@@ -1,7 +1,7 @@
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { Quote, StocksData } from "./schema.ts";
-import { lead } from "./stories.ts";
+import { hasStory, lead, showStoryNext } from "./stories.ts";
 import { yahooQuote } from "./yahoo.ts";
 
 type Stocks = WidgetOf<"stocks">;
@@ -34,6 +34,13 @@ export const stocksProvider: Provider<Stocks> = {
       wantsStory ? lead(widget.symbols.map((s) => s.symbol), memory, Date.now(), signal) : null,
     ]);
     return { ...data, story };
+  },
+  // On a still wall, a waiting story shows above the rows, the tile keeping
+  // its size.
+  spotlight: {
+    has: (widget, _data, memory, now) => widget.headlines && widget.view === "rows" && widget.size !== "small" && hasStory(memory, now),
+    start: (_widget, memory) => showStoryNext(memory),
+    inPlace: true,
   },
   // Busy while a story shows. It ages out between fetches.
   activity: { level: (_widget, data, now) => ((data as StocksData).story && now < (data as StocksData).story!.until ? "active" : "quiet") },

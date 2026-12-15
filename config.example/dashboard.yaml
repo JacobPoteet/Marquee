@@ -35,6 +35,18 @@ background:
   blur: 0
   dim: 0
 
+# How the wall paces its changes. One tile grows or shrinks at a time, `gap`
+# seconds apart; a down service skips the line. After `idle` minutes with
+# nothing moving, a widget with something to show takes a turn in the
+# spotlight for `hold` minutes: what Sonarr and Radarr have coming, each
+# service's recent checks, a fresh story about your stocks, the forecast when
+# rain or snow is due, more headlines. spotlight: false keeps a still wall still.
+director:
+  gap: 20
+  spotlight: true
+  idle: 10
+  hold: 2
+
 pages:
   - name: Home
     widgets:

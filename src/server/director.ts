@@ -99,10 +99,12 @@ export class Director {
       return;
     }
 
-    // Still for long enough: show off the next widget that has something.
-    if (this.#options.idle <= 0 || ids.some((id) => granted(id) !== "quiet")) return;
+    // Still for long enough: show off the next widget that has something. A
+    // tile that is busy and holding still, such as a long stream, counts as
+    // still; it is never the one shown off.
+    if (this.#options.idle <= 0) return;
     if (now - (since ?? this.#started) < this.#options.idle) return;
-    const able = ids.filter((id) => wants.get(id)!.spotlight);
+    const able = ids.filter((id) => wants.get(id)!.spotlight && granted(id) === "quiet");
     if (able.length === 0) return;
     const after = this.#lastShown.get(page);
     const start = after === undefined ? -1 : ids.indexOf(after);

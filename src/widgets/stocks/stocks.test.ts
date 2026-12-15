@@ -4,7 +4,7 @@ import { parseConfig } from "../../server/config.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { collect, stocksProvider, type Source } from "./provider.ts";
 import type { Quote, StocksData } from "./schema.ts";
-import { FRESH_MS, GAP_MS, lead, READ_MS, SHOW_MS, type ReadFeed } from "./stories.ts";
+import { FRESH_MS, GAP_MS, hasStory, lead, READ_MS, SHOW_MS, showStoryNext, type ReadFeed } from "./stories.ts";
 import { sessionAt, thin, yahooQuote } from "./yahoo.ts";
 
 // One trading day in New York: pre 4:00, regular 9:30 to 16:00, post to 20:00.
@@ -183,6 +183,22 @@ describe("stories", () => {
     const same: ReadFeed = async () => [entry("same", t0)];
     expect((await lead(["VTI"], once, t0, signal, same))?.title).toBe("same");
     expect(await lead(["VTI"], once, t0 + GAP_MS, signal, same)).toBeNull();
+  });
+
+  it("lets a spotlight show the waiting story before the 45 minutes are up", async () => {
+    const t0 = Date.UTC(2026, 11, 15, 15);
+    const memory = new Map<string, unknown>();
+    let entries = [entry("first", t0)];
+    const read: ReadFeed = async () => entries;
+    await lead(["NVDA"], memory, t0, signal, read);
+    entries = [entry("second", t0 + 10 * 60_000), ...entries];
+    const later = t0 + 10 * 60_000 + READ_MS;
+    expect(hasStory(memory, t0 + SHOW_MS - 1)).toBe(false);
+    expect(await lead(["NVDA"], memory, later, signal, read)).toBeNull();
+    expect(hasStory(memory, later)).toBe(true);
+    showStoryNext(memory);
+    expect((await lead(["NVDA"], memory, later + 1, signal, read))?.title).toBe("second");
+    expect(hasStory(memory, later + 2)).toBe(false);
   });
 
   it("makes the tile busy while a story shows", () => {

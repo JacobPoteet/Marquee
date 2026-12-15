@@ -15,7 +15,7 @@ export function App() {
   const config = state?.config ?? null;
 
   const pageWidgets = config?.pages[0]?.widgets;
-  const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0);
+  const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
   // News or stocks shown as a ticker, in a band under the grid.
   const tickers = (pageWidgets ?? NONE).flatMap((widget, index) => (isTicker(widget) ? [{ widget, index }] : []));
   const [floating, setFloating] = useState<string | null>(null);

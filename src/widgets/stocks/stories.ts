@@ -15,14 +15,14 @@ export const READ_MS = 5 * 60_000;
 
 export type ReadFeed = (url: string, signal: AbortSignal) => Promise<Entry[]>;
 
-type Memory = { readAt: number; entries: Entry[]; shown: Set<string>; story: StockStory | null; lastAt: number };
+type Memory = { readAt: number; entries: Entry[]; shown: Set<string>; story: StockStory | null; lastAt: number; force: boolean };
 
 // The story to show now, or null. It never throws: a feed that fails leaves
 // the quotes alone and tries again at the next read.
 export async function lead(symbols: string[], memory: Map<string, unknown>, now: number, signal: AbortSignal, read: ReadFeed = readFeed): Promise<StockStory | null> {
   let m = memory.get("stories") as Memory | undefined;
   if (!m) {
-    m = { readAt: -Infinity, entries: [], shown: new Set(), story: null, lastAt: -Infinity };
+    m = { readAt: -Infinity, entries: [], shown: new Set(), story: null, lastAt: -Infinity, force: false };
     memory.set("stories", m);
   }
   if (now - m.readAt >= READ_MS) {
@@ -32,11 +32,11 @@ export async function lead(symbols: string[], memory: Map<string, unknown>, now:
   }
   if (m.story && now < m.story.until) return m.story;
   m.story = null;
-  if (now - m.lastAt < GAP_MS) return null;
-  const fresh = m.entries
-    .filter((e) => e.published !== null && now - e.published <= FRESH_MS && now >= e.published && !m.shown.has(key(e)))
-    .sort((a, b) => b.published! - a.published!);
-  const pick = fresh[0];
+  // A spotlight on a still wall may show the next story before the gap is up.
+  const force = m.force;
+  m.force = false;
+  if (!force && now - m.lastAt < GAP_MS) return null;
+  const pick = fresh(m, now)[0];
   if (!pick) return null;
   m.shown.add(key(pick));
   m.lastAt = now;
@@ -45,6 +45,25 @@ export async function lead(symbols: string[], memory: Map<string, unknown>, now:
 }
 
 const key = (e: Entry) => e.id ?? e.link ?? e.title;
+
+// Stories under half an hour old not shown yet, newest first.
+function fresh(m: Memory, now: number): Entry[] {
+  return m.entries
+    .filter((e) => e.published !== null && now - e.published <= FRESH_MS && now >= e.published && !m.shown.has(key(e)))
+    .sort((a, b) => b.published! - a.published!);
+}
+
+// Whether a spotlight has a story to show: one is waiting and none shows now.
+export function hasStory(memory: Map<string, unknown>, now: number): boolean {
+  const m = memory.get("stories") as Memory | undefined;
+  return m !== undefined && !(m.story && now < m.story.until) && fresh(m, now).length > 0;
+}
+
+// Lets the next fetch show the waiting story at once.
+export function showStoryNext(memory: Map<string, unknown>): void {
+  const m = memory.get("stories") as Memory | undefined;
+  if (m) m.force = true;
+}
 
 async function readFeed(url: string, signal: AbortSignal): Promise<Entry[]> {
   const response = await fetch(url, { signal, headers: { "user-agent": AGENT } });

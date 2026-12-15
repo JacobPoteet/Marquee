@@ -49,10 +49,11 @@ describe("director", () => {
     expect(levelsOf(director.step(asked, 10 * MIN + 25 * S))).toEqual({ "0.0": "quiet", "0.1": "active" });
   });
 
-  it("never shows off while anything is busy, and not at all with idle 0", () => {
+  it("shows off beside a busy tile that holds still, never the busy one, and not at all with idle 0", () => {
     const busy = new Director({ gap: 0, idle: 10 * MIN, hold: 2 * MIN }, 0);
-    busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active")]]), 0);
-    expect(levelsOf(busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active")]]), 30 * MIN))).toEqual({ "0.0": "quiet", "0.1": "active" });
+    busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active", true)]]), 0);
+    expect(levelsOf(busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active", true)]]), 9 * MIN))).toEqual({ "0.0": "quiet", "0.1": "active" });
+    expect(levelsOf(busy.step(new Map([["0.0", want("quiet", true)], ["0.1", want("active", true)]]), 10 * MIN))).toEqual({ "0.0": "active*", "0.1": "active" });
     const off = new Director({ gap: 0, idle: 0, hold: 2 * MIN }, 0);
     expect(levelsOf(off.step(new Map([["0.0", want("quiet", true)]]), 60 * MIN))).toEqual({ "0.0": "quiet" });
   });
