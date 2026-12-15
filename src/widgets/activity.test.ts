@@ -5,7 +5,7 @@ import type { HomelabData } from "./homelab/schema.ts";
 import { featured } from "./news/featured.ts";
 import { newsProvider } from "./news/provider.ts";
 import type { NewsData, Story } from "./news/schema.ts";
-import { busySize, shrinkSteps } from "./placement.ts";
+import { busySize, isTicker, shrinkSteps } from "./placement.ts";
 import { proxmoxProvider } from "./proxmox/provider.ts";
 import type { ProxmoxData } from "./proxmox/schema.ts";
 import { qbittorrentProvider } from "./qbittorrent/provider.ts";
@@ -38,6 +38,16 @@ describe("busy and shrink sizes", () => {
     expect(busySize({ ...base, type: "homelab", size: "large" })).toBeNull();
     expect(busySize({ ...base, type: "news", size: "wide", view: "crawl" })).toBeNull();
     expect(busySize({ ...base, type: "news", size: "wide", view: "rows" })).toBe("large");
+  });
+
+  it("leaves a ticker out of the grid: it never grows, whatever its busy size", () => {
+    const news = parse<"news">('{ type: news, view: ticker, busy: large, feeds: ["https://example.com/feed"] }');
+    const stocks = parse<"stocks">("{ type: stocks, view: ticker, symbols: [AAPL] }");
+    expect(isTicker(news)).toBe(true);
+    expect(isTicker(stocks)).toBe(true);
+    expect(isTicker(parse<"news">('{ type: news, view: crawl, feeds: ["https://example.com/feed"] }'))).toBe(false);
+    expect(isTicker(parse<"clock">("{ type: clock }"))).toBe(false);
+    expect(busySize(news)).toBeNull();
   });
 
   it("takes a busy size from the config, or none, and ignores one no bigger than the quiet size", () => {

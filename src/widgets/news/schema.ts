@@ -19,7 +19,9 @@ export const newsSchema = z.object({
   title: z.string().default("News"),
   feeds: z.array(feed).min(1),
   // rows: the top story and headlines under it. crawl: one scrolling line.
-  view: z.enum(["rows", "crawl"]).default("rows"),
+  // ticker: that line in a band along the bottom of the screen, outside the
+  // grid, so `size` does not apply.
+  view: z.enum(["rows", "crawl", "ticker"]).default("rows"),
   // Stories older than this many hours are dropped.
   max_age: z.number().min(1).default(24),
   // A story newer than this many minutes takes the top slot, with its first

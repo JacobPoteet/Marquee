@@ -13,7 +13,7 @@ export function News({ widget, state }: ViewProps<"news">) {
     return <p className="news-empty">No stories in the last {widget.max_age} hours</p>;
   }
   const lead = featured(widget, data, now);
-  if (widget.view === "crawl") return <Crawl stories={data.stories} lead={lead} now={now} />;
+  if (widget.view === "crawl" || widget.view === "ticker") return <Crawl stories={data.stories} lead={lead} now={now} />;
 
   const top = lead?.story ?? null;
   const rest = data.stories.filter((_, i) => i !== lead?.index);

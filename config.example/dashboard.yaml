@@ -141,7 +141,8 @@ pages:
       #   units: fahrenheit
 
       # Stocks from Yahoo Finance, which needs no key: a row per symbol with
-      # the day's sparkline, or view: crawl for one scrolling line. Symbols are
+      # the day's sparkline, or view: crawl for one scrolling line. view: ticker
+      # runs that line in a band along the bottom of the screen. Symbols are
       # as Yahoo writes them, such as ^GSPC for the S&P 500 or BTC-USD. Quotes
       # refresh every 15 s while the market is open and every 15 min when it
       # is shut. Commented out so the example makes no calls until you pick
@@ -156,7 +157,8 @@ pages:
       # News from any RSS or Atom feeds: the newest story takes the top slot
       # with its first sentence for top_minutes, then headlines with their
       # source and age. The same story from two feeds shows once. view: crawl
-      # gives one scrolling line. Stories older than max_age hours drop off.
+      # gives one scrolling line, and view: ticker runs it in a band along the
+      # bottom of the screen. Stories older than max_age hours drop off.
       # Commented out so the example makes no calls until you pick your feeds.
       # - type: news
       #   size: large
