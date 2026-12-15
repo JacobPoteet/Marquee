@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import type { WidgetState } from "./provider.ts";
 import type { WidgetOf, WidgetType } from "./schemas.ts";
 import type { EditApi } from "../client/useEdit.ts";
+import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
@@ -34,4 +35,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   clock: { component: Clock },
   bookmarks: { component: Bookmarks, ownsTitle: true, title: "Bookmarks" },
   homelab: { component: Homelab, aside: HomelabSummary, title: "Homelab" },
+  arr: { component: Arr, title: "Library" },
 };

@@ -1,0 +1,111 @@
+import type { ViewProps } from "../views.ts";
+import type { AppResult, ArrData, Upcoming } from "./schema.ts";
+
+// One big number, or why there isn't one.
+type Stat = { app: string; url: string; label: string; value: number } | { app: string; url: string; error: string };
+
+function stat<T>(app: string, url: string, label: string, result: AppResult<T>, pick: (r: T) => number): Stat {
+  return result.ok ? { app, url, label, value: pick(result) } : { app, url, error: result.error };
+}
+
+// The library at a glance: one big number per app, each a link to it, and a
+// line underneath for what is missing or downloading. A large tile adds the
+// next episodes and releases from the Sonarr and Radarr calendars.
+export function Arr({ widget, state }: ViewProps<"arr">) {
+  const data = state?.data as ArrData | undefined;
+  if (!data) return null;
+
+  const stats: Stat[] = [];
+  if (widget.radarr && data.radarr) stats.push(stat("Radarr", widget.radarr.url, "Movies in Radarr", data.radarr, (r) => r.movies));
+  if (widget.sonarr && data.sonarr) stats.push(stat("Sonarr", widget.sonarr.url, "Series in Sonarr", data.sonarr, (r) => r.series));
+  if (widget.prowlarr && data.prowlarr) stats.push(stat("Prowlarr", widget.prowlarr.url, "Prowlarr grabs today", data.prowlarr, (r) => r.grabs));
+
+  const large = widget.size === "large";
+
+  return (
+    <div className={`arr arr-${widget.size}`}>
+      <div className="arr-main">
+        <ul className="arr-stats">
+          {stats.map((stat) => (
+            <li key={stat.app}>
+              <a className="arr-stat" href={stat.url} target="_blank" rel="noreferrer">
+                {"value" in stat ? (
+                  <>
+                    <span className="arr-number">{stat.value.toLocaleString()}</span>
+                    <span className="arr-label">{stat.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="arr-number arr-number-down">Can't connect</span>
+                    <span className="arr-label">
+                      {stat.app}: {stat.error}
+                    </span>
+                  </>
+                )}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="arr-foot">{summary(data)}</p>
+      </div>
+      {large && <Coming upcoming={data.upcoming} days={widget.days} />}
+    </div>
+  );
+}
+
+// "Nothing wanted or queued", or what there is: "12 missing, 2 downloading".
+function summary(data: ArrData): string {
+  let missing = 0;
+  let queued = 0;
+  for (const app of [data.sonarr, data.radarr]) {
+    if (app?.ok) {
+      missing += app.missing;
+      queued += app.queued;
+    }
+  }
+  const failures = data.prowlarr?.ok ? data.prowlarr.failures : 0;
+  const parts = [
+    missing > 0 && `${missing} missing`,
+    queued > 0 && `${queued} downloading`,
+    failures > 0 && `${failures} failed ${failures === 1 ? "search" : "searches"} today`,
+  ].filter(Boolean);
+  if (parts.length === 0) return "Nothing wanted or queued";
+  const text = parts.join(", ");
+  return text[0]!.toUpperCase() + text.slice(1);
+}
+
+function Coming({ upcoming, days }: { upcoming: Upcoming[]; days: number }) {
+  return (
+    <section className="arr-coming" aria-label="Coming up">
+      <h3 className="arr-coming-title">Coming up</h3>
+      {upcoming.length === 0 ? (
+        <p className="arr-coming-empty">Nothing in the next {days === 1 ? "day" : `${days} days`}</p>
+      ) : (
+        <ul>
+          {upcoming.map((item) => (
+            <li key={`${item.app}${item.title}${item.detail}${item.at}`} className="arr-coming-item">
+              <span className="arr-coming-name">{item.title}</span>
+              <span className="arr-coming-detail">
+                {item.detail}, {when(item.at, item.app === "radarr")}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// "today at 9 pm", "tomorrow", "Thursday". Radarr dates are whole days, so
+// they get no time.
+function when(at: string, dateOnly: boolean): string {
+  const date = new Date(at);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const day = new Date(date);
+  day.setHours(0, 0, 0, 0);
+  const diff = Math.round((day.getTime() - today.getTime()) / 86_400_000);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: date.getMinutes() ? "2-digit" : undefined }).toLowerCase();
+  const name = diff <= 0 ? "today" : diff === 1 ? "tomorrow" : date.toLocaleDateString([], { weekday: diff < 7 ? "long" : undefined, month: diff < 7 ? undefined : "short", day: diff < 7 ? undefined : "numeric" });
+  return dateOnly ? name : `${name} at ${time}`;
+}
