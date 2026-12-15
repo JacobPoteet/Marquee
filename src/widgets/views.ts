@@ -1,12 +1,13 @@
 import type { ComponentType } from "react";
 import type { WidgetState } from "./provider.ts";
-import type { WidgetOf, WidgetType } from "./schemas.ts";
+import type { Widget, WidgetOf, WidgetType } from "./schemas.ts";
 import type { EditApi } from "../client/useEdit.ts";
 import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
 import { News } from "./news/View.tsx";
+import { Search } from "./search/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
@@ -23,6 +24,9 @@ export type ViewProps<T extends WidgetType> = {
   title: string;
   page: number;
   index: number;
+  // Every widget on the same page, for a view that works across them, such
+  // as search finding bookmarks.
+  widgets: readonly Widget[];
   edit: EditApi;
 };
 
@@ -54,4 +58,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   weather: { component: Weather },
   stocks: { component: Stocks, aside: StocksSession, title: "Markets" },
   news: { component: News, title: "News" },
+  search: { component: Search },
 };
