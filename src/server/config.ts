@@ -84,10 +84,15 @@ export function redact(raw: unknown, config: DashboardConfig, providers: Provide
   return copy;
 }
 
-// Deletes `sonarr.key` style paths; a missing step means nothing to delete.
+// Deletes `sonarr.key` style paths; `*` steps into every item of a list, as
+// in `clients.*.password`. A missing step means nothing to delete.
 function deletePath(target: unknown, path: string[]): void {
   const [head, ...rest] = path;
   if (head === undefined || target === null || typeof target !== "object") return;
+  if (head === "*") {
+    for (const item of Object.values(target)) deletePath(item, rest);
+    return;
+  }
   const record = target as Record<string, unknown>;
   if (rest.length === 0) delete record[head];
   else deletePath(record[head], rest);

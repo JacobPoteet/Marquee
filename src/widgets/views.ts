@@ -6,6 +6,7 @@ import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
+import { Qbittorrent } from "./qbittorrent/View.tsx";
 
 // What every widget view receives. `state` is present only for widgets with a
 // provider; the tile frame already handles its loading and error states, so
@@ -36,4 +37,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   bookmarks: { component: Bookmarks, ownsTitle: true, title: "Bookmarks" },
   homelab: { component: Homelab, aside: HomelabSummary, title: "Homelab" },
   arr: { component: Arr, title: "Library" },
+  qbittorrent: { component: Qbittorrent, title: "Downloads" },
 };

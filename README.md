@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -52,6 +52,10 @@ The `homelab` tile checks each service every 30 seconds from the server and link
 ### Library
 
 The `arr` tile shows how many movies Radarr has, how many series Sonarr has and how many grabs Prowlarr made today, each linking to its app, with what is missing or downloading underneath. A `large` tile adds the next episodes and releases from the Sonarr and Radarr calendars. Give it any of the three apps, each with its `url` and an API key from Settings, General. Put the keys in `.env` and write them as `${SONARR_KEY}`; the server never sends a key to a screen, even one written in the YAML. If one app stops answering, its line says why and the others keep their numbers.
+
+### Downloads
+
+The `qbittorrent` tile shows download speed and each active download with its progress, or "Idle" and how many torrents are seeding. List one or more Web UIs under `clients`, each with its `url` and, unless the Web UI lets Marquee in without a login, a `username` and `password` (keep the password in `.env`). A client that can't connect says why in qBittorrent's own terms, such as "Username or password refused" or "Answered 401: Unauthorized", while the others keep their numbers.
 
 ### Edit bookmarks from the wall
 
