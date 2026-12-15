@@ -10,6 +10,8 @@ type FeedConfig = News["feeds"][number];
 // Some sites refuse requests with no browser-like user agent.
 const AGENT = "Mozilla/5.0 (compatible; Marquee wall dashboard)";
 const MAX_STORIES = 40;
+// How long a story that mentions a preferred place leads the others.
+export const PREFER_MS = 12 * 3_600_000;
 
 export const newsProvider: Provider<News> = {
   every: (widget) => widget.every * 60_000,
@@ -67,9 +69,12 @@ export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now
       top: f.top,
     });
   }
-  // Stories that mention a place in `prefer` lead, each group newest first.
+  // Stories that mention a place in `prefer` lead while they are new, each
+  // group newest first. Older, they take their place by date, so a slow
+  // local feed's week of stories doesn't open every pass of the crawl.
   const ordered = stories.reverse();
-  const preferred = (s: Story) => widget.prefer.length > 0 && mentions(`${s.title} ${s.summary}`, widget.prefer);
+  const preferred = (s: Story) =>
+    widget.prefer.length > 0 && nowMs - Date.parse(s.published) < PREFER_MS && mentions(`${s.title} ${s.summary}`, widget.prefer);
   const newest = [...ordered.filter(preferred), ...ordered.filter((s) => !preferred(s))].slice(0, MAX_STORIES);
   return {
     stories: newest.map(({ key: _key, top: _top, ...story }) => story),

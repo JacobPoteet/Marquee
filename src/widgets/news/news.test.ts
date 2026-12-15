@@ -144,13 +144,17 @@ describe("news provider", () => {
 
   it("skips a feed's headlines by word, keeps its stories for its own max_age, drops the publisher from Google's headlines, and puts preferred places first", async () => {
     const data = await gather(widget(`[{ url: "${base}/local" }, { url: "${base}/town", skip: [obituary], max_age: 72 }]`, ", prefer: [Millbrook]"), signal(), NOW);
+    // Two days old, the Millbrook story has lost its lead and sits by date.
     expect(data.stories.map((s) => s.title)).toEqual([
-      "Water main break closes Millbrook Area High School",
       "Snow moves into the Pittsburgh area",
       "Raccoon loose at a Florida daycare",
       "Kinkead launches bid for district attorney",
       "Brunson wins AP athlete of the year",
+      "Water main break closes Millbrook Area High School",
     ]);
+    // New, it leads.
+    const fresh = await gather(widget(`[{ url: "${base}/local" }, { url: "${base}/town", skip: [obituary], max_age: 72 }]`, ", prefer: [Millbrook]"), signal(), NOW - 60 * 50 * 60_000 + 60 * 60_000);
+    expect(fresh.stories[0]!.title).toBe("Water main break closes Millbrook Area High School");
     expect(data.stories[0]!.source).toBe("Local 11");
     // A part of a word is not a mention: Mill is not Millbrook.
     expect(mentions("Millbrook Area", ["Mill"])).toBe(false);

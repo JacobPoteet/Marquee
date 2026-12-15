@@ -40,7 +40,8 @@ export const newsSchema = z.object({
   // grid, so `size` does not apply.
   view: z.enum(["rows", "crawl", "ticker"]).default("rows"),
   // Stories that mention one of these in their headline or first lines,
-  // such as your town, lead the headlines and the crawl, newest first.
+  // such as your town, lead the headlines and the crawl for their first 12
+  // hours, newest first; after that they take their place by date.
   prefer: z.array(z.string().min(1)).default([]),
   // Stories older than this many hours are dropped.
   max_age: z.number().min(1).default(24),
