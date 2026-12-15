@@ -1,14 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { parse, YAMLParseError } from "yaml";
 import { configSchema, type DashboardConfig } from "../shared/schema.ts";
+import type { Providers } from "../widgets/provider.ts";
+import { providers as registeredProviders } from "../widgets/providers.ts";
 
+// `config` is the whole file, for the server. `clientConfig` is what a screen
+// may see: every ${NAME} value and every key a provider marks secret removed.
 export type ParseResult =
-  | { ok: true; config: DashboardConfig }
+  | { ok: true; config: DashboardConfig; clientConfig: DashboardConfig }
   | { ok: false; errors: string[] };
 
 type Env = Record<string, string | undefined>;
 
 const ENV_REF = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+const HAS_ENV_REF = /\$\{[A-Za-z_][A-Za-z0-9_]*\}/;
 
 // Replaces ${NAME} in every string value with the matching environment variable.
 // A reference to an unset variable is an error, so a typo in .env fails loudly
@@ -33,7 +38,7 @@ export function substituteEnv(value: unknown, env: Env, missing: Set<string>): u
   return value;
 }
 
-export function parseConfig(text: string, env: Env): ParseResult {
+export function parseConfig(text: string, env: Env, providers: Providers = registeredProviders): ParseResult {
   let raw: unknown;
   try {
     raw = parse(text);
@@ -61,7 +66,35 @@ export function parseConfig(text: string, env: Env): ParseResult {
       }),
     };
   }
-  return { ok: true, config: result.data };
+  return { ok: true, config: result.data, clientConfig: redact(raw, result.data, providers) };
+}
+
+// Copies the config without the values a browser must not see. A string that
+// named an environment variable in the file is a secret wherever it sits, so
+// the walk compares the parsed config with the file as written.
+export function redact(raw: unknown, config: DashboardConfig, providers: Providers): DashboardConfig {
+  const copy = structuredClone(config);
+  stripPlaceholders(raw, copy);
+  for (const page of copy.pages) {
+    for (const widget of page.widgets) {
+      const secret = providers[widget.type]?.secret ?? [];
+      for (const key of secret) delete (widget as Record<string, unknown>)[key];
+    }
+  }
+  return copy;
+}
+
+function stripPlaceholders(raw: unknown, out: unknown): void {
+  if (Array.isArray(raw) && Array.isArray(out)) {
+    raw.forEach((item, i) => stripPlaceholders(item, out[i]));
+    return;
+  }
+  if (raw === null || typeof raw !== "object" || out === null || typeof out !== "object") return;
+  const target = out as Record<string, unknown>;
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "string" && HAS_ENV_REF.test(value)) delete target[key];
+    else stripPlaceholders(value, target[key]);
+  }
 }
 
 export async function loadConfig(path: string, env: Env): Promise<ParseResult> {

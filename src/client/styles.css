@@ -153,6 +153,53 @@ a {
   line-height: 1;
 }
 
+/* Tile states, shared by every widget with live data */
+
+.tile-error {
+  box-shadow: inset 0 0 0 2px var(--down);
+}
+
+.tile-problem {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.tile-problem-head {
+  font-family: var(--font-serif);
+  font-size: min(2.75rem, 14cqw);
+  line-height: 1;
+  color: var(--down);
+}
+
+.tile-problem-reason {
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--tile-sub);
+}
+
+.tile-waiting {
+  margin-top: auto;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.5rem;
+  color: var(--tile-sub);
+}
+
+/* A stale tile greys its numbers and says how old they are. */
+.tile-stale > :not(.tile-head) {
+  opacity: 0.55;
+}
+
+.tile-age {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
 /* Clock */
 
 .clock {
