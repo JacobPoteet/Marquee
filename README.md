@@ -60,6 +60,8 @@ With no `background` set, the wall shows a painted mountain valley. `config.exam
 
 A small tile grows to its type's busy form (Plex to `large`, downloads to `tall`); a wide or tall one grows to `large`. Set `busy:` to a size of your own, or `busy: none` to keep a tile still. Tiles stay near their place: the growing tile stays put, its neighbours move as little as they can, and the quiet tiles listed last give up room first. Set `shrink: false` on a tile that must keep its size. When there isn't room for every busy tile, an alert (a down service, a hot server) wins over a stream or a download. The wall rearranges at most once every 20 seconds unless an alert comes in. A tile that grew pulses a clay ring four times, then keeps the ring until you move the mouse or 10 minutes pass. On a phone the tiles keep their order, and a busy tile switches to its busy view where it is.
 
+A page whose tiles ask for more than the grid's 24 cells shrinks its quiet tiles, the last listed first, until they fit. If they don't fit even at `small`, a notice on the wall says so and the extra tiles spill off the bottom.
+
 ### Weather
 
 Weather comes from Open-Meteo, which needs no key or account: give it a `latitude` and `longitude`, which any map shows you, and `units: fahrenheit` or `celsius`. Put a `weather:` block with those fields on a clock to show now and today's high and low under the date, or add a `weather` tile for the next 12 hours too, and on a `tall` or `large` tile the next five days. The clock keeps its time on screen while the forecast loads or if Open-Meteo is down.

@@ -47,9 +47,41 @@ const rank = (level: Level) => (level === "alert" ? 2 : level === "active" ? 1 :
 
 // The arrangement for the wall's current levels. `previous` is what the
 // screen shows now, and breaks ties so a tile that already moved stays put.
-export function fit(items: readonly Item[], previous?: Layout): Layout | null {
-  const home = pack(items);
+// Where each tile lives on a quiet wall: packed in listed order, or, when
+// the tiles don't pack that way, the closest arrangement to it. A page that
+// asks for more room than the grid has shrinks its quiet tiles, the last
+// listed first, until it fits. Null when even that fails.
+export function homeLayout(items: readonly Item[]): Layout | null {
+  const packed = pack(items);
+  if (packed) return packed;
+  const corner: Layout = Object.fromEntries(items.map((item) => [item.id, { size: item.size, col: 0, row: 0 }]));
+  const options = items.map((item) => [item.size]);
+  const arranged = solve(items, options, corner, undefined);
+  if (arranged) return arranged;
+  const sizes = items.map((item) => item.size);
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (!items[index]!.shrink) continue;
+    for (const step of shrinkSteps(items[index]!.size)) {
+      for (const size of step) {
+        sizes[index] = size;
+        const smaller = items.map((item, i) => ({ ...item, size: sizes[i]! }));
+        const found = pack(smaller) ?? solve(smaller, smaller.map((item) => [item.size]), corner, undefined);
+        if (found) return found;
+      }
+    }
+  }
+  return null;
+}
+
+// Cells the tiles ask for at their configured sizes. The grid has COLS * ROWS.
+export const cellsAsked = (items: readonly { size: TileSize }[]) => items.reduce((sum, item) => sum + span[item.size].w * span[item.size].h, 0);
+
+export function fit(all: readonly Item[], previous?: Layout): Layout | null {
+  const home = homeLayout(all);
   if (!home) return null;
+  // From here on a tile's quiet size is its size at home, which an overfull
+  // page may have made smaller than the config asks.
+  const items = all.map((item) => ({ ...item, size: home[item.id]!.size }));
 
   // Alert before active, then listed order. When room runs out, the last of
   // these stays quiet first.

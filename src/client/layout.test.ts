@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { span, type TileSize } from "../widgets/placement.ts";
 import type { Level } from "../widgets/provider.ts";
-import { COLS, fit, grewIn, pack, ROWS, type Item, type Layout } from "./layout.ts";
+import { cellsAsked, COLS, fit, grewIn, homeLayout, pack, ROWS, type Item, type Layout } from "./layout.ts";
 
 const item = (id: string, size: TileSize, busy: TileSize | null = null, level: Level = "quiet", shrink = true): Item => ({ id, size, busy, level, shrink });
 
@@ -47,12 +47,53 @@ describe("pack", () => {
     expect(valid(layout)).toBe(true);
   });
 
-  it("gives up on a wall that is too full, so the screen falls back to CSS flow", () => {
+  it("gives up on a wall that does not pack in order", () => {
     expect(pack(Array.from({ length: 7 }, (_, i) => item(`t${i}`, "large")))).toBeNull();
   });
 });
 
+describe("homeLayout", () => {
+  it("shrinks the last listed quiet tiles until an overfull page fits", () => {
+    const items = [...wall(), item("paris", "large"), item("tokyo", "large"), item("london", "large")];
+    expect(cellsAsked(items)).toBe(34);
+    const started = performance.now();
+    const layout = homeLayout(items)!;
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(valid(layout)).toBe(true);
+    expect(Object.keys(layout)).toHaveLength(items.length);
+    // The first tiles keep their size; the shrinking starts from the end.
+    expect(layout.clock!.size).toBe("large");
+    expect(layout.london!.size).toBe("small");
+  });
+
+  it("arranges tiles that fit but don't pack in listed order", () => {
+    // Five smalls then a large: packing leaves the large no 2 by 2 hole.
+    const items = [item("a", "wide"), item("b", "wide"), item("c", "wide"), item("d", "small"), item("e", "large"), item("f", "large"), item("g", "large"), item("h", "small")];
+    expect(cellsAsked(items)).toBe(20);
+    expect(pack(items)).toBeNull();
+    const layout = homeLayout(items)!;
+    expect(valid(layout)).toBe(true);
+    expect(Object.values(layout).map((p) => p.size)).toEqual(items.map((i) => i.size));
+  });
+
+  it("gives up when even every tile at its smallest is too many", () => {
+    expect(homeLayout(Array.from({ length: 25 }, (_, i) => item(`t${i}`, "small")))).toBeNull();
+  });
+
+  it("never shrinks a tile marked shrink: false to make a page fit", () => {
+    const items = [...Array.from({ length: 6 }, (_, i) => item(`l${i}`, "large", null, "quiet", false)), item("x", "small")];
+    expect(homeLayout(items)).toBeNull();
+  });
+});
+
 describe("fit", () => {
+  it("grows a busy tile on an overfull page too", () => {
+    const items = [...wall({ plex: "active" }), item("paris", "large")];
+    const layout = fit(items)!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.plex!.size).toBe("large");
+  });
+
   it("keeps the home layout while everything is quiet", () => {
     expect(fit(wall())).toEqual(pack(wall()));
   });
