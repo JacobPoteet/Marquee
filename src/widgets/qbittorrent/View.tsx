@@ -57,7 +57,7 @@ export function Qbittorrent({ widget, state }: ViewProps<"qbittorrent">) {
                 rel="noreferrer"
                 title={"error" in client ? client.error : undefined}
               >
-                <strong>{client.name} can't connect.</strong> {"error" in client ? client.error : ""}
+                <strong>{client.name} isn't answering.</strong> {"error" in client ? client.error : ""}
               </a>
             </li>
           ))}

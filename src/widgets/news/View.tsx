@@ -27,10 +27,8 @@ export function News({ widget, state }: ViewProps<"news">) {
       {showTop && (
         <a className="news-top" href={top.link ?? undefined} target="_blank" rel="noreferrer">
           <span className="news-top-head">
-            <span className="news-top-label">{lead!.kind === "breaking" ? "Breaking" : "Top story"}</span>
-            <span className="news-meta">
-              {meta(top, now)}, leaves in {left(lead!.until - now)}
-            </span>
+            <span className={`news-top-label${lead!.kind === "breaking" ? " is-breaking" : ""}`}>{lead!.kind === "breaking" ? "Breaking" : "Top story"}</span>
+            <span className="news-meta">{meta(top, now)}</span>
           </span>
           <span className="news-top-title">{top.title}</span>
           {top.summary && <span className="news-top-summary">{top.summary}</span>}
@@ -70,7 +68,7 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
     <div className="news-crawl-wrap">
       {lead ? (
         <a className="news-pinned" href={lead.story.link ?? undefined} target="_blank" rel="noreferrer">
-          <span className="news-top-label">{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
+          <span className={`news-top-label${lead.kind === "breaking" ? " is-breaking" : ""}`}>{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
           <ScrollText className="news-crawl-title news-pinned-title">{lead.story.title}</ScrollText>
           <span className="news-meta">{meta(lead.story, now)}</span>
         </a>
@@ -107,12 +105,6 @@ export function age(then: number, now: number): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
-}
-
-// "3 min" or "2 h" until the top story gives its slot back.
-function left(ms: number): string {
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
 export function useNow(intervalMs: number): number {

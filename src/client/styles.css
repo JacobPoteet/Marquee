@@ -21,13 +21,15 @@
   --color-olive: #4f6634;
   /* Olive for small status dots, which read as grey in the darker olive. */
   --color-olive-light: #649230;
-  --color-clay: #a84a2e;
+  /* Deep enough to hold 4.5:1 as small text on ivory glass over a dark photo. */
+  --color-clay: #9a4329;
   --color-clay-light: #d97757;
 }
 
 /* Ivory glass by default; `tiles: slate` in the config switches the set. */
 :root {
-  --tile-bg: rgb(250 249 245 / 0.8);
+  /* Opaque enough that grey and clay small text keep 4.5:1 over a dark photo. */
+  --tile-bg: rgb(250 249 245 / 0.88);
   --tile-edge: rgb(31 30 29 / 0.12);
   --tile-ink: var(--color-slate);
   --tile-sub: var(--color-grey-600);
@@ -35,12 +37,14 @@
   --tile-well-hover: rgb(255 255 255 / 0.95);
   --tile-mark: var(--color-slate);
   --tile-mark-ink: var(--color-ivory);
+  /* A light that is on: warm oat, not clay, which is kept for trouble. */
+  --tile-lit: rgb(227 218 204 / 0.95);
   --up: var(--color-olive);
   --down: var(--color-clay);
 }
 
 :root[data-tiles="slate"] {
-  --tile-bg: rgb(20 20 19 / 0.58);
+  --tile-bg: rgb(20 20 19 / 0.66);
   --tile-edge: rgb(250 249 245 / 0.14);
   --tile-ink: var(--color-ivory);
   --tile-sub: #c2c0b6;
@@ -48,6 +52,7 @@
   --tile-well-hover: rgb(250 249 245 / 0.18);
   --tile-mark: var(--color-ivory);
   --tile-mark-ink: var(--color-slate);
+  --tile-lit: rgb(227 218 204 / 0.24);
   --up: #a9bf8a;
   --down: #e8957a;
 }
@@ -70,9 +75,31 @@ a {
   text-decoration: none;
 }
 
+/* Focus is ink, not clay: clay means trouble, and clay-light on ivory glass
+   fell short of 3:1. */
 :focus-visible {
-  outline: 3px solid var(--color-clay-light);
-  outline-offset: 3px;
+  outline: 2px solid var(--tile-ink);
+  outline-offset: 2px;
+}
+
+/* Rows and chips sit flush in tiles that clip their overflow, so their ring
+   is drawn inside them where nothing cuts it off. */
+.bookmark:focus-visible,
+.lab-chip:focus-visible,
+.lab-alert:focus-visible,
+.stk-row:focus-visible,
+.stk-story:focus-visible,
+.mv-row:focus-visible,
+.news-row:focus-visible,
+.news-top:focus-visible,
+.news-pinned:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Sheets and banners are ivory whatever the tile set. */
+.sheet :focus-visible,
+.notice :focus-visible {
+  outline-color: var(--color-slate);
 }
 
 /* Background */
@@ -194,7 +221,8 @@ number-flow-react::part(number) {
 }
 
 /* Space follows activity: tiles slide to their new cells, and one that grew
-   pulses a clay ring four times, then keeps it until the mouse moves. */
+   pulses an ink ring four times, then keeps it until the mouse moves. Clay
+   stays for trouble, and a busy tile is not in trouble. */
 
 /* Tiles move on a spring (springs.ts): a growing tile stretches a touch past
    its new size and settles back. */
@@ -210,12 +238,12 @@ number-flow-react::part(number) {
 }
 
 .tile-ring {
-  box-shadow: inset 0 0 0 2px var(--down);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tile-ink) 45%, transparent);
   animation: tile-ring 1.2s ease-in-out 4;
 }
 
 @keyframes tile-ring {
-  50% { box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--down) 55%, transparent); }
+  50% { box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--tile-ink) 25%, transparent); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -263,15 +291,17 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
-/* A stale tile greys its numbers and says how old they are. */
+/* A stale tile greys its figures, olive and clay included, so an old rise or
+   fall stops reading as news, and says in clay how old they are. */
 .tile-stale > :not(.tile-head) {
-  opacity: 0.55;
+  opacity: 0.6;
+  filter: grayscale(1);
 }
 
 .tile-age {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--tile-sub);
+  color: var(--down);
   white-space: nowrap;
 }
 
@@ -458,8 +488,12 @@ number-flow-react::part(number) {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--color-clay-light);
+  background: var(--tile-ink);
   animation: pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-band .tile-title::before { animation: none; }
 }
 
 .tile-band .news-crawl-wrap,
@@ -500,6 +534,25 @@ number-flow-react::part(number) {
   .tile-band .tile-head {
     padding: 0 1rem;
   }
+  /* A pinned top story on a phone: the headline takes two lines and the
+     source drops, or the band would show a word or two of it. */
+  .tile-band .news-pinned {
+    align-items: center;
+  }
+  .tile-band .news-pinned .news-meta {
+    display: none;
+  }
+  .tile-band .news-pinned-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+  .tile-band .news-pinned-title > .scroll-text-inner {
+    display: inline;
+  }
 }
 
 /* Next background: sits in the wall's bottom-left margin, clear of the tiles,
@@ -508,10 +561,10 @@ number-flow-react::part(number) {
 .backdrop-next {
   position: fixed;
   z-index: 5;
-  left: 0.6rem;
-  bottom: 0.6rem;
-  width: 1.4rem;
-  height: 1.4rem;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   display: grid;
   place-items: center;
   padding: 0;
@@ -521,15 +574,13 @@ number-flow-react::part(number) {
   color: var(--color-slate);
   box-shadow: 0 0.25rem 0.75rem rgb(20 20 19 / 0.25);
   cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 300ms ease;
 }
 
-.backdrop-next-awake,
+/* Over the photo, a ring of either colour can vanish, so it is both. */
 .backdrop-next:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
+  outline: 2px solid var(--color-slate);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--color-ivory);
 }
 
 .backdrop-next:hover {
@@ -546,8 +597,48 @@ number-flow-react::part(number) {
   stroke-linejoin: round;
 }
 
+/* The near layer (useAwake.ts): controls that show only while someone is at
+   the screen, or while one of them has keyboard focus. */
+.near {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+:root[data-awake] .near,
+.near:focus-visible,
+.near:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* "Type to search": in the wall's bottom margin, beside Next background. */
+.wall-hint {
+  position: fixed;
+  z-index: 5;
+  left: 2.75rem;
+  bottom: 0.5rem;
+  margin: 0;
+  height: 1.75rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 0.82);
+  color: var(--color-slate);
+  box-shadow: 0 0.25rem 0.75rem rgb(20 20 19 / 0.25);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A phone or a touch screen has no keyboard to type with. */
+@media (hover: none), (max-width: 700px) {
+  .wall-hint { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .backdrop-next { transition: none; }
+  .near { transition: none; }
 }
 
 /* Cut-off text (ScrollText): one line that slides to show its end and back,
@@ -714,6 +805,14 @@ number-flow-react::part(number) {
 
 .tile-title-button:hover {
   color: var(--tile-sub);
+}
+
+/* `all: unset` above also unsets the focus ring, so these put it back. */
+.tile-title-button:focus-visible,
+.bookmark-name-button:focus-visible,
+.bookmark-remove:focus-visible {
+  outline: 2px solid var(--tile-ink);
+  outline-offset: 2px;
 }
 
 .tile-actions {
@@ -1009,7 +1108,7 @@ number-flow-react::part(number) {
 }
 
 .hb-cell.is-on {
-  background: linear-gradient(90deg, rgb(217 119 87 / 0.22) var(--hb-level, 100%), var(--tile-well) var(--hb-level, 100%));
+  background: linear-gradient(90deg, var(--tile-lit) var(--hb-level, 100%), var(--tile-well) var(--hb-level, 100%));
 }
 
 .hb-glyph {
@@ -1025,7 +1124,7 @@ number-flow-react::part(number) {
 }
 
 .hb-cell.is-on .hb-glyph {
-  color: var(--color-clay);
+  color: var(--tile-ink);
 }
 
 .hb-cell-text {
@@ -1378,6 +1477,13 @@ number-flow-react::part(number) {
   gap: min(1rem, 2.5cqh);
 }
 
+/* A tall tile has more height than three figures need: they spread down it
+   rather than leave a hole above the footer. */
+.arr-tall .arr-stats {
+  flex: 1;
+  justify-content: space-evenly;
+}
+
 .arr-wide .arr-stats {
   flex-direction: row;
   gap: 2rem;
@@ -1583,7 +1689,6 @@ number-flow-react::part(number) {
   height: 100%;
   border-radius: inherit;
   background: var(--up);
-  transition: width 1s ease;
 }
 
 .qb-item-detail {
@@ -1644,12 +1749,6 @@ number-flow-react::part(number) {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .qb-bar > span {
-    transition: none;
-  }
 }
 
 /* Plex (Tautulli) */
@@ -1802,7 +1901,6 @@ number-flow-react::part(number) {
   height: 100%;
   border-radius: inherit;
   background: var(--tile-ink);
-  transition: width 1s ease;
 }
 
 /* A paused stream's bar stops looking live. */
@@ -1813,12 +1911,6 @@ number-flow-react::part(number) {
 .plex-more {
   font-size: 0.9rem;
   color: var(--tile-sub);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .plex-progress > span {
-    transition: none;
-  }
 }
 
 /* Pi-hole */
@@ -2000,7 +2092,6 @@ number-flow-react::part(number) {
   height: 100%;
   border-radius: inherit;
   background: var(--tile-ink);
-  transition: width 1s ease;
 }
 
 .pve-bar.is-high .pve-track > span {
@@ -2068,12 +2159,6 @@ number-flow-react::part(number) {
 .pve-big-label {
   font-size: 0.9rem;
   color: var(--tile-sub);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pve-track > span {
-    transition: none;
-  }
 }
 
 /* Weather on the clock */
@@ -2924,7 +3009,7 @@ number-flow-react::part(number) {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
-  background: var(--color-clay-light);
+  background: var(--tile-ink);
   animation: pulse 2s ease-in-out infinite;
 }
 
@@ -2968,12 +3053,16 @@ number-flow-react::part(number) {
 .stk-row {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 1.4fr) auto 5.5rem;
+  grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 1.4fr) auto minmax(5.5rem, max-content);
   align-items: center;
   gap: 0.9rem;
   padding: min(0.6rem, 2.2cqh) 0;
   border-top: 1px solid var(--tile-edge);
   transition: padding 700ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stk-row { transition: none; }
 }
 
 .stk-symbol {
@@ -3029,6 +3118,26 @@ number-flow-react::part(number) {
 .stk-extended {
   font-size: 0.8rem;
   font-weight: 500;
+}
+
+/* A narrow tile keeps the figure and drops the words; the tile's session
+   label and the tooltip still say which. */
+@container (width < 28rem) {
+  .stk-ext-word { display: none; }
+}
+
+/* The day's change with its direction drawn beside it. */
+.stk-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+
+.stk-dir {
+  flex: none;
+  width: 0.62em;
+  height: 0.62em;
+  fill: currentColor;
 }
 
 .is-up {
@@ -3279,6 +3388,9 @@ number-flow-react::part(number) {
 }
 
 .mv-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
   font-size: 1.05rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -3381,8 +3493,12 @@ number-flow-react::part(number) {
 .news-top-label {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--down);
   white-space: nowrap;
+}
+
+/* Breaking news is the one story that earns clay. */
+.news-top-label.is-breaking {
+  color: var(--down);
 }
 
 .news-top-title {

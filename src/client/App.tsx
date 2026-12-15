@@ -5,6 +5,7 @@ import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.
 import { engineName } from "../widgets/search/match.ts";
 import { isTicker, span } from "../widgets/placement.ts";
 import { Backdrop } from "./Backdrop.tsx";
+import { useAwake } from "./useAwake.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
@@ -13,6 +14,7 @@ export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
   const edit = useEdit(refresh);
   const config = state?.config ?? null;
+  useAwake();
 
   const pageWidgets = config?.pages[0]?.widgets;
   const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
@@ -69,6 +71,11 @@ export function App() {
           )}
         </div>
       )}
+      {pageWidgets && floating === null && (
+        <p className="wall-hint near">
+          Type to search{edit.enabled && pageWidgets.some((widget) => widget.type === "bookmarks") ? ", B to add a bookmark" : ""}
+        </p>
+      )}
       {floating !== null && pageWidgets && (
         <div className="search-floating">
           <SearchBox widgets={pageWidgets} engine="google" engineLabel={engineName("google")} newTab initial={floating} autoFocus onDone={() => setFloating(null)} />
@@ -119,7 +126,7 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
         gridRow: place?.row === undefined ? undefined : `${place.row + 1} / span ${span[widget.size].h}`,
         viewTransitionName: `tile-${index}`,
       }}
-      aria-label={title ?? widget.type}
+      aria-label={title ?? widget.type.charAt(0).toUpperCase() + widget.type.slice(1)}
       aria-busy={waiting || undefined}
     >
       {(title && !view.ownsTitle) || status === "stale" ? (
@@ -134,8 +141,8 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
       ) : null}
       {failed ? (
         <div className="tile-problem">
-          <span className="tile-problem-head">Can't connect</span>
-          <span className="tile-problem-reason">{state?.error}</span>
+          <span className="tile-problem-head">Not answering</span>
+          <span className="tile-problem-reason">{state?.error ? `${state.error}. Marquee keeps trying every ${every(state.every)}.` : `Marquee keeps trying.`}</span>
         </div>
       ) : waiting ? (
         <span className="tile-waiting">Loading</span>
@@ -146,16 +153,24 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
   );
 }
 
-// "4 min old" on a tile whose last fetch failed, with the reason on hover.
+// "4 min old" in clay on a tile whose last fetch failed. The figures under it
+// go grey, so an old rise or fall stops looking like news. The reason shows on
+// hover and is read out with the label.
 function Age({ since, reason }: { since: string | undefined; reason: string | undefined }) {
   const now = useNow(30_000);
   const minutes = since ? Math.max(1, Math.round((now - Date.parse(since)) / 60_000)) : null;
   const label = minutes === null ? "Out of date" : minutes < 60 ? `${minutes} min old` : `${Math.round(minutes / 60)} h old`;
   return (
-    <span className="tile-age" title={reason}>
+    <span className="tile-age" title={reason ? `Not updating: ${reason}` : undefined} aria-label={reason ? `${label}, not updating: ${reason}` : label}>
       {label}
     </span>
   );
+}
+
+// "30 s" or "5 min": how often the server asks again.
+function every(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
 }
 
 function useNow(intervalMs: number): number {

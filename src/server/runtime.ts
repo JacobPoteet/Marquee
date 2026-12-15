@@ -272,8 +272,36 @@ function sameView(a: WidgetState, b: WidgetState): boolean {
   return a.status === b.status && a.error === b.error && a.level === b.level && a.grow === b.grow && a.spotlight === b.spotlight && JSON.stringify(a.data) === JSON.stringify(b.data);
 }
 
-function describe(error: unknown, signal: AbortSignal): string {
+export function describe(error: unknown, signal: AbortSignal): string {
   if (signal.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError") return "No answer in time";
-  if (error instanceof Error && error.message) return error.message;
-  return "The request failed";
+  if (!(error instanceof Error) || !error.message) return "The request failed";
+  // Node's fetch says only "fetch failed" and keeps the socket's reason in
+  // `cause`, so a tile would show "fetch failed". Name the reason instead.
+  const code = socketCode(error);
+  if (code) return SOCKET[code] ?? `Can't reach it (${code})`;
+  if (error.message === "fetch failed") return "Can't reach it";
+  return error.message;
+}
+
+// The socket errors an unreachable service gives, in words for the tile.
+const SOCKET: Record<string, string> = {
+  ECONNREFUSED: "Refused the connection",
+  ECONNRESET: "Dropped the connection",
+  ENOTFOUND: "Name not found",
+  EAI_AGAIN: "Name not found",
+  EHOSTUNREACH: "Can't reach its address",
+  ENETUNREACH: "Can't reach its address",
+  ETIMEDOUT: "No answer in time",
+  UND_ERR_CONNECT_TIMEOUT: "No answer in time",
+  CERT_HAS_EXPIRED: "Its certificate has expired",
+  DEPTH_ZERO_SELF_SIGNED_CERT: "Its certificate is self-signed",
+  SELF_SIGNED_CERT_IN_CHAIN: "Its certificate is self-signed",
+};
+
+function socketCode(error: Error): string | undefined {
+  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+    const code = (at as Error & { code?: unknown }).code;
+    if (typeof code === "string" && (code in SOCKET || code.startsWith("E"))) return code;
+  }
+  return undefined;
 }

@@ -61,8 +61,8 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
                   <Spark quote={row} />
                   <span className="stk-price"><Price value={row.price} /></span>
                   <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
-                    <Percent value={row.percent} />
-                    {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
+                    <span className="stk-day"><Dir value={row.percent} /><Percent value={row.percent} /></span>
+                    {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)}<span className="stk-ext-word"> {data.session === "pre" ? "pre-market" : "after hours"}</span></span>}
                   </span>
                 </>
               )}
@@ -88,7 +88,7 @@ function Single({ row }: { row: Row }) {
     <a className="stk-single" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
       <span className="stk-symbol" title={row.name}>{row.label}</span>
       <span className="stk-single-price"><Price value={row.price} /></span>
-      <span className={`stk-change ${tone(row.percent)}`}><Percent value={row.percent} /></span>
+      <span className={`stk-change ${tone(row.percent)}`}><span className="stk-day"><Dir value={row.percent} /><Percent value={row.percent} /></span></span>
       <Spark quote={row} />
     </a>
   );
@@ -133,7 +133,7 @@ function MoversView({ data, size }: { data: StocksData; size: "wide" | "tall" | 
           </span>
           <span className="mv-hero-price"><Price value={first.price} /></span>
           <span className={`stk-change ${tone(first.percent)}`} title={`${signed(first.change, price)} since the last close`}>
-            <Percent value={first.percent} />
+            <span className="stk-day"><Dir value={first.percent} /><Percent value={first.percent} /></span>
           </span>
           <Spark quote={first} />
         </a>
@@ -166,7 +166,7 @@ function MoverRow({ mover }: { mover: Mover }) {
           <span className="mv-symbol">{mover.symbol}</span>
           {company(mover.name) !== mover.symbol && <span className="mv-company">{company(mover.name)}</span>}
         </span>
-        <span className={`mv-change ${tone(mover.percent)}`}>{signed(mover.percent, pct)}</span>
+        <span className={`mv-change ${tone(mover.percent)}`}><Dir value={mover.percent} />{signed(mover.percent, pct)}</span>
       </a>
     </li>
   );
@@ -183,7 +183,7 @@ function Crawl({ quotes }: { quotes: Row[] }) {
       ) : (
         <>
           <span className="stk-crawl-price">{price(row.price)}</span>
-          <span className={`stk-change ${tone(row.percent)}`}>{signed(row.percent, pct)}</span>
+          <span className={`stk-change ${tone(row.percent)}`}><span className="stk-day"><Dir value={row.percent} />{signed(row.percent, pct)}</span></span>
         </>
       )}
     </a>
@@ -224,6 +224,18 @@ function Spark({ quote }: { quote: Quote }) {
 }
 
 const tone = (n: number) => (n > 0.005 ? "is-up" : n < -0.005 ? "is-down" : "is-flat");
+
+// A small triangle that points up or down, so a change reads by shape as well
+// as by olive or clay, which sit close in lightness. A flat day draws none.
+function Dir({ value }: { value: number }) {
+  const t = tone(value);
+  if (t === "is-flat") return null;
+  return (
+    <svg className={`stk-dir ${t}`} viewBox="0 0 10 10" aria-hidden="true">
+      <path d={t === "is-up" ? "M5 1.5 9 8.5H1z" : "M5 8.5 1 1.5h8z"} />
+    </svg>
+  );
+}
 
 // Two decimals, more for prices under a dollar, and none past 10,000.
 function price(n: number): string {
