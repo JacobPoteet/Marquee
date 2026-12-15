@@ -942,6 +942,165 @@ number-flow-react::part(number) {
   gap: 0.4rem;
 }
 
+/* Home: Homebridge accessories by room */
+
+.hb {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  overflow: hidden;
+}
+
+.hb > * {
+  zoom: var(--fit, 1);
+}
+
+/* Rooms flow down one column, or two on a wide or large tile. */
+.hb-rooms {
+  columns: 1;
+  column-gap: 1rem;
+}
+
+.hb-wide .hb-rooms,
+.hb-large .hb-rooms {
+  columns: 2;
+}
+
+.hb-room {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  break-inside: avoid;
+  padding-bottom: 0.6rem;
+}
+
+.hb-room-name {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--tile-sub);
+}
+
+.hb-cells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+/* One accessory a line: what it is, its name, and its state on the right.
+   Lit means on or open: a warm wash, filled to a light's brightness. */
+.hb-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 0.6rem;
+  background: var(--tile-well);
+}
+
+.hb-cell.is-on {
+  background: linear-gradient(90deg, rgb(217 119 87 / 0.22) var(--hb-level, 100%), var(--tile-well) var(--hb-level, 100%));
+}
+
+.hb-glyph {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--tile-sub);
+}
+
+.hb-cell.is-on .hb-glyph {
+  color: var(--color-clay);
+}
+
+.hb-cell-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hb-cell-name {
+  min-width: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hb-cell-state {
+  flex: none;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hb-cell-detail {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--tile-sub);
+}
+
+.hb-cell-battery {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--down);
+}
+
+/* A tall tile is one column; only the state fits beside each name. */
+.hb-tall .hb-cell-detail,
+.hb-tall .hb-cell-battery {
+  display: none;
+}
+
+.hb-empty {
+  margin: 0;
+  color: var(--tile-sub);
+}
+
+.hb-small {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  min-height: 0;
+}
+
+.hb-small-figure {
+  font-family: var(--font-serif);
+  font-size: min(4.5rem, 34cqh);
+  line-height: 0.9;
+}
+
+.hb-small-sub {
+  font-size: 0.95rem;
+  color: var(--tile-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hb-small-sub.is-down {
+  color: var(--down);
+  font-weight: 600;
+}
+
 /* Homelab */
 
 .tile-homelab {

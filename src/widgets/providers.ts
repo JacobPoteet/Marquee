@@ -1,5 +1,6 @@
 import type { Providers } from "./provider.ts";
 import { arrProvider } from "./arr/provider.ts";
+import { homebridgeProvider } from "./homebridge/provider.ts";
 import { homelabProvider } from "./homelab/provider.ts";
 import { newsProvider } from "./news/provider.ts";
 import { piholeProvider } from "./pihole/provider.ts";
@@ -22,4 +23,5 @@ export const providers: Providers = {
   stocks: stocksProvider,
   news: newsProvider,
   clock: clockProvider,
+  homebridge: homebridgeProvider,
 };

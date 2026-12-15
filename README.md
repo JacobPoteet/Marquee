@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, stock quotes, headlines from any news feeds, and, on the roadmap, camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, your Homebridge locks, doors and sensors, stock quotes, headlines from any news feeds, and, on the roadmap, camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -57,6 +57,7 @@ With two or more photos in the folder, moving the mouse shows a small button in 
 | `qbittorrent` | Anything is downloading | 30 seconds after the queue empties |
 | `arr` | Sonarr or Radarr imported something, which it lists as Just added | 30 minutes after the import |
 | `news` | A top story holds the top slot, or two feeds carry the same story within 15 minutes, shown as Breaking | When the story leaves |
+| `homebridge` | A door, window or lock changes. It alerts when one stays open or unlocked for `alert` minutes (10 by default), or a sensor finds a leak, smoke or carbon monoxide | A minute after everything is closed and locked again |
 
 A small tile grows to its type's busy form (Plex to `wide` for one stream and `large` for more, downloads to `tall`); a wide or tall one grows to `large`. Set `busy:` to a size of your own, or `busy: none` to keep a tile still. Tiles stay near their place: the growing tile stays put, its neighbours move as little as they can, and the quiet tiles listed last give up room first. Set `shrink: false` on a tile that must keep its size. When there isn't room for every busy tile, an alert (a down service, a hot server) wins over a stream or a download. One tile changes at a time: the server's director grants each grow or shrink in turn, 20 seconds apart (`director: { gap: 20 }`), longest wait first, and an alert skips the line. After 10 minutes with nothing moving (`idle`), the director shows off a widget that has something worth showing, in turn, for 2 minutes (`hold`): the library's coming episodes and releases, each service's recent checks, a waiting story about your stocks, the weather's days when rain or snow is due, or more headlines. A tile that is busy and holding still, such as a long stream, does not stop it. Something real happening ends the spotlight. `director: { spotlight: false }` keeps a still wall still. Every screen gets the same changes at the same moment. A tile that grew pulses a clay ring four times, then keeps the ring until you move the mouse or 10 minutes pass. On a phone the tiles keep their order, and a busy tile switches to its busy view where it is.
 
@@ -101,6 +102,12 @@ The `pihole` tile reads the Pi-hole v6 API: the share of queries blocked over th
 ### Proxmox
 
 The `proxmox` tile shows CPU, memory and the fullest storage as bars, with how many guests are running and stopped. A bar above 90% turns clay, and an offline node is named. Make an API token under Datacenter, Permissions, API Tokens, give it the PVEAuditor role on `/` so it can only read, and set `token_id` (such as `marquee@pve!wall`) and `token_secret` as `${PROXMOX_TOKEN_SECRET}`. Proxmox's own certificate is self-signed, so Marquee does not check it unless you set `verify_tls: true`. A cluster shows its nodes together, and a `large` tile lists each one.
+
+### Homebridge
+
+The `homebridge` tile, titled Home, shows your Homebridge locks, doors, windows, blinds, leak, smoke and CO sensors, motion sensors, temperatures, humidity, thermostats, lights, switches, outlets and fans, grouped by the rooms you arranged in the Homebridge UI. A light that is on fills its cell to its brightness. Something open, unlocked, jammed or alarming moves to a clay card at the top that says for how long. Cameras and their doorbells and motion sensors stay off this tile.
+
+Marquee reads them through the Homebridge UI's API, so give it the UI's address (usually port 8581) and a UI user's `username` and `password`, or leave both out when the UI's login is off. A non-admin user is enough, and one without two-factor sign-in is required. Rooms belong to a UI user, so arrange them while signed in as that user. The UI only shares accessories while **Enable UI Accessory Control** is on (Settings, Startup & Environment); it is on by default for `hb-service` installs and off in Docker. `only` and `hide` take accessory names. The tile reads; it never switches anything.
 
 ### Autocomplete in your editor
 

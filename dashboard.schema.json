@@ -1008,6 +1008,94 @@
                     "type"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "homebridge"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "password": {
+                      "type": "string"
+                    },
+                    "only": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "hide": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "alert": {
+                      "default": 10,
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "units": {
+                      "default": "F",
+                      "type": "string",
+                      "enum": [
+                        "F",
+                        "C"
+                      ]
+                    },
+                    "verify_tls": {
+                      "default": false,
+                      "type": "boolean"
+                    },
+                    "every": {
+                      "default": 15,
+                      "type": "number",
+                      "minimum": 5
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "url"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }

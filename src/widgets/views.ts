@@ -5,6 +5,7 @@ import type { EditApi } from "../client/useEdit.ts";
 import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
+import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
 import { News } from "./news/View.tsx";
 import { Search } from "./search/View.tsx";
@@ -59,4 +60,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   stocks: { component: Stocks, aside: StocksSession, title: "Markets" },
   news: { component: News, title: "News" },
   search: { component: Search },
+  homebridge: { component: Homebridge, aside: HomebridgeSummary, title: "Home" },
 };

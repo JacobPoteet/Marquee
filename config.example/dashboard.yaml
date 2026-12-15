@@ -132,6 +132,23 @@ pages:
       #   url: "http://pi.hole"
       #   password: "${PIHOLE_PASSWORD}"
 
+      # Homebridge: locks, doors, windows, sensors, lights and thermostats, by
+      # the rooms you arranged in the Homebridge UI. Marquee reads them
+      # through the UI (usually port 8581), which only shares accessories
+      # while Settings, Startup & Environment, Enable UI Accessory Control is
+      # on. The tile grows when a door opens or a lock turns, and alerts when
+      # one stays open or unlocked for `alert` minutes, or a sensor finds a
+      # leak, smoke or carbon monoxide. Rooms come from the UI user Marquee
+      # logs in as. Uncomment once HOMEBRIDGE_PASSWORD is in .env, or drop
+      # both login lines if the UI's login is off.
+      # - type: homebridge
+      #   size: tall
+      #   url: "http://homebridge.local:8581"
+      #   username: marquee
+      #   password: "${HOMEBRIDGE_PASSWORD}"
+      #   hide: [Bedroom Fan]
+      #   alert: 10
+
       # Proxmox VE: CPU, memory and the fullest storage as bars, and how many
       # guests are running. Make an API token under Datacenter, Permissions,
       # API Tokens and give it the PVEAuditor role on / so it can only read.
