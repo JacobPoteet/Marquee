@@ -159,7 +159,6 @@ pages:
       # Integrations. The console's certificate is self-signed, so it is not
       # checked unless verify_tls is true. Uncomment once PROTECT_KEY is in .env.
       # - type: protect
-      #   size: small
       #   url: "https://unifi.local"
       #   key: "${PROTECT_KEY}"
       #   cameras: [Front Door, Driveway, Backyard]

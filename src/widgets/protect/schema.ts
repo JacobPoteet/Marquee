@@ -9,10 +9,11 @@ import { placement } from "../placement.ts";
 // Protect sees them.
 export const protectSchema = z.object({
   type: z.literal("protect"),
-  ...placement("small"),
+  ...placement("large"),
   // Camera pictures are wide, and a wide or tall tile crops them, so the tile
-  // is square: small, or large with every camera and what they saw lately.
-  size: z.enum(["small", "large"]).default("small"),
+  // is square: large with every camera and what they saw lately, or small.
+  // A large tile still gives way to small when a busy neighbour needs room.
+  size: z.enum(["small", "large"]).default("large"),
   busy: z.enum(["large", "auto", "none"]).default("auto"),
   url: z.url(),
   key: z.string().min(1),

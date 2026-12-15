@@ -31,10 +31,12 @@ export const protectProvider: Provider<Protect> = {
     level: (_widget, data, now) => level(data as ProtectData, now),
     settle: 30_000,
   },
-  // On a still wall the tile grows and shows the next camera biggest.
+  // On a still wall the tile shows the next camera biggest, at its own size,
+  // when there is more than one camera to show.
   spotlight: {
-    has: (_widget, data) => (data as ProtectData).cameras.filter((c) => c.online && c.snapshot).length > 0,
+    has: (_widget, data) => (data as ProtectData).cameras.filter((c) => c.online && c.snapshot).length > 1,
     start: (_widget, memory) => memory.set("advance", true),
+    inPlace: true,
   },
 
   listen(widget, { signal, memory, wake }) {

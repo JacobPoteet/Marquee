@@ -109,6 +109,9 @@ describe("protect provider", () => {
     // Full HD only from the camera that has it, so the one without still shows.
     expect(data.cameras.every((c) => c.snapshot)).toBe(true);
     expect(hdAsked).toEqual(["c2"]);
+    // A still wall's spotlight rotates the big frame, so it needs two cameras.
+    expect(protectProvider.spotlight!.has(w, data, memory, 0)).toBe(true);
+    expect(protectProvider.spotlight!.has(w, { ...data, cameras: data.cameras.slice(0, 1) }, memory, 0)).toBe(false);
     expect(data.featured).toBe("c1");
     const asset = await protectProvider.asset!(w, data.cameras[0]!.snapshot!, new AbortController().signal, memory);
     expect(asset?.type).toBe("image/jpeg");

@@ -1105,7 +1105,7 @@
                       "const": "protect"
                     },
                     "size": {
-                      "default": "small",
+                      "default": "large",
                       "type": "string",
                       "enum": [
                         "small",
