@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DashboardConfig } from "../shared/schema.ts";
+import type { Providers, WidgetState } from "../widgets/provider.ts";
+import { parseConfig } from "./config.ts";
+import { WidgetRuntime } from "./runtime.ts";
+
+// The runtime runs whatever providers it is given, so these tests hand the
+// clock widget a fake one.
+
+function config(text: string, providers: Providers = {}): DashboardConfig {
+  const result = parseConfig(text, { CLOCK_KEY: "hunter2" }, providers);
+  if (!result.ok) throw new Error(result.errors.join("; "));
+  return result.config;
+}
+
+const twoClocks = `
+pages:
+  - name: Home
+    widgets:
+      - type: clock
+      - type: bookmarks
+        groups: []
+      - type: clock
+        timezone: Europe/Paris
+`;
+
+let runtime: WidgetRuntime;
+let events: Array<[string, WidgetState]>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  events = [];
+});
+
+afterEach(() => {
+  runtime?.close();
+  vi.useRealTimers();
+});
+
+function start(providers: Providers, text = twoClocks): WidgetRuntime {
+  runtime = new WidgetRuntime(providers, () => Date.now());
+  runtime.subscribe((id, state) => events.push([id, state]));
+  runtime.apply(config(text, providers));
+  return runtime;
+}
+
+describe("WidgetRuntime", () => {
+  it("runs one instance per widget with a provider and caches the result", async () => {
+    const fetch = vi.fn(async (widget: { timezone?: string }) => ({ zone: widget.timezone ?? "local" }));
+    start({ clock: { every: () => 5000, fetch } });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(runtime.states).toMatchObject({
+      "0.0": { status: "ok", data: { zone: "local" }, every: 5000 },
+      "0.2": { status: "ok", data: { zone: "Europe/Paris" } },
+    });
+    expect(Object.keys(runtime.states)).not.toContain("0.1");
+  });
+
+  it("fetches again each interval but pushes only real changes", async () => {
+    let value = 1;
+    start({ clock: { every: () => 1000, fetch: async () => ({ value }) } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(events.map(([, state]) => state.status)).toEqual(["loading", "ok"]);
+
+    value = 2;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(events.at(-1)?.[1]).toMatchObject({ status: "ok", data: { value: 2 } });
+  });
+
+  it("keeps the last data as stale when a fetch fails, and reports an error with none", async () => {
+    let fail = false;
+    start(
+      { clock: { every: () => 1000, fetch: async () => { if (fail) throw new Error("Connection refused"); return { up: true }; } } },
+      "pages: [{ name: Home, widgets: [{ type: clock }] }]",
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    fail = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(runtime.states["0.0"]).toMatchObject({ status: "stale", data: { up: true }, error: "Connection refused" });
+
+    runtime.close();
+    events = [];
+    start({ clock: { every: () => 1000, fetch: async () => { throw new Error("Unauthorized"); } } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runtime.states["0.0"]).toEqual({ status: "error", error: "Unauthorized", every: 1000 });
+  });
+
+  it("times out a fetch that never answers", async () => {
+    const fetch = (_: unknown, signal: AbortSignal) =>
+      new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    start({ clock: { every: () => 2000, fetch } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(runtime.states["0.0"]).toMatchObject({ status: "error", error: "No answer in time" });
+  });
+
+  it("keeps an unchanged widget running across a reload and restarts a changed one", async () => {
+    const fetch = vi.fn(async () => ({}));
+    const providers: Providers = { clock: { every: () => 60_000, fetch } };
+    start(providers);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    runtime.apply(config(twoClocks.replace("Europe/Paris", "Asia/Tokyo"), providers));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(3);
+
+    runtime.apply(config("pages: [{ name: Home, widgets: [] }]", providers));
+    expect(runtime.states).toEqual({});
+  });
+});
+
+describe("secrets", () => {
+  it("strips ${NAME} values and provider secret keys from the client config", () => {
+    const text = `
+title: \${CLOCK_KEY}
+pages:
+  - name: Home
+    widgets:
+      - type: clock
+        timezone: \${CLOCK_KEY}
+`;
+    const providers = { clock: { every: () => 1000, fetch: async () => ({}), secret: ["format"] } } as Providers;
+    const result = parseConfig(text, { CLOCK_KEY: "hunter2" }, providers);
+    if (!result.ok) throw new Error(result.errors.join("; "));
+
+    expect(result.config.pages[0]!.widgets[0]).toMatchObject({ timezone: "hunter2", format: "12h" });
+    expect(JSON.stringify(result.clientConfig)).not.toContain("hunter2");
+    expect(result.clientConfig.pages[0]!.widgets[0]).not.toHaveProperty("format");
+    expect(result.clientConfig.pages[0]!.widgets[0]).toHaveProperty("size", "large");
+  });
+});

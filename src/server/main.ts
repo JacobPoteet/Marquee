@@ -3,7 +3,9 @@ import { relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { EditGate } from "./edit-gate.ts";
+import { WidgetRuntime } from "./runtime.ts";
 import { ConfigStore } from "./store.ts";
+import { providers } from "../widgets/providers.ts";
 
 // Entry point: `node src/server/main.ts`. Node strips the types itself.
 // `--dev` skips serving dist/client, since Vite serves the client in dev.
@@ -33,7 +35,12 @@ if (clientRoot && !existsSync(clientRoot)) {
 const gate = new EditGate(process.env.MARQUEE_EDIT_CODE);
 console.log(gate.enabled ? "Editing from the wall is on (MARQUEE_EDIT_CODE is set)" : "Editing from the wall is off; set MARQUEE_EDIT_CODE in .env to turn it on");
 
-const app = createApp({ store, gate, version, clientRoot });
+// Widgets with a provider fetch on their own timers, restarting when their config changes.
+const runtime = new WidgetRuntime(providers);
+runtime.apply(store.config);
+store.subscribe((_, config) => runtime.apply(config));
+
+const app = createApp({ store, gate, runtime, version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

@@ -1,10 +1,11 @@
 import { watch, type FSWatcher } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { ConfigState } from "../shared/schema.ts";
+import type { ConfigState, DashboardConfig } from "../shared/schema.ts";
 import { loadConfig, parseConfig } from "./config.ts";
 
-type Listener = (state: ConfigState) => void;
+// `state` is the copy screens may see; `config` is the full config, secrets included.
+type Listener = (state: ConfigState, config: DashboardConfig | null) => void;
 type Env = Record<string, string | undefined>;
 
 // Holds the dashboard config and reloads it when the file changes on disk.
@@ -14,6 +15,7 @@ export class ConfigStore {
   #path: string;
   #env: Env;
   #state: ConfigState = { config: null, errors: ["Not loaded yet"], loadedAt: new Date(0).toISOString() };
+  #config: DashboardConfig | null = null;
   #listeners = new Set<Listener>();
   #watcher: FSWatcher | null = null;
   #timer: NodeJS.Timeout | null = null;
@@ -23,8 +25,14 @@ export class ConfigStore {
     this.#env = env;
   }
 
+  // Safe to send to a browser: secrets stripped.
   get state(): ConfigState {
     return this.#state;
+  }
+
+  // The whole config, for the server's own use only.
+  get config(): DashboardConfig | null {
+    return this.#config;
   }
 
   // The folder dashboard.yaml sits in. Paths inside the config resolve from here.
@@ -34,10 +42,13 @@ export class ConfigStore {
 
   async reload(): Promise<ConfigState> {
     const result = await loadConfig(this.#path, this.#env);
-    this.#state = result.ok
-      ? { config: result.config, errors: [], loadedAt: new Date().toISOString() }
-      : { config: this.#state.config, errors: result.errors, loadedAt: new Date().toISOString() };
-    for (const listener of this.#listeners) listener(this.#state);
+    if (result.ok) {
+      this.#config = result.config;
+      this.#state = { config: result.clientConfig, errors: [], loadedAt: new Date().toISOString() };
+    } else {
+      this.#state = { config: this.#state.config, errors: result.errors, loadedAt: new Date().toISOString() };
+    }
+    for (const listener of this.#listeners) listener(this.#state, this.#config);
     return this.#state;
   }
 
