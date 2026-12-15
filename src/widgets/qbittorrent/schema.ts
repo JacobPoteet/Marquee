@@ -13,7 +13,12 @@ const client = z.object({
 
 export const qbittorrentSchema = z.object({
   type: z.literal("qbittorrent"),
-  ...placement("tall"),
+  ...placement("small"),
+  // A download's name needs the tile's width, so the tile is small, wide or
+  // large, never tall. While busy it grows to wide for one download and large
+  // for more.
+  size: z.enum(["small", "wide", "large"]).default("small"),
+  busy: z.enum(["wide", "large", "auto", "none"]).default("auto"),
   // Seconds between checks.
   every: z.number().min(2).default(5),
   clients: z.array(client).min(1),

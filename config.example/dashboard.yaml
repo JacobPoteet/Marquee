@@ -107,7 +107,7 @@ pages:
       # how much is seeding. Leave out username and password if the Web UI
       # lets this server in without a login. Uncomment once QB_PASSWORD is in .env.
       # - type: qbittorrent
-      #   size: tall
+      #   size: small
       #   every: 5
       #   clients:
       #     - { name: qBittorrent, url: "http://qbittorrent.lan:8080", username: admin, password: "${QB_PASSWORD}" }

@@ -1639,13 +1639,17 @@ number-flow-react::part(number) {
   gap: 0.3rem;
 }
 
+/* A name wraps, breaking at dots and dashes when it has no spaces, and is
+   cut only past three lines. */
 .qb-item-name {
   font-size: 0.95rem;
   font-weight: 600;
   line-height: 1.25;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .qb-bar {

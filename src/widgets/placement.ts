@@ -37,7 +37,7 @@ const growsFromSmall: Partial<Record<string, TileSize>> = {
   homelab: "large",
   proxmox: "large",
   tautulli: "large",
-  qbittorrent: "tall",
+  qbittorrent: "large",
   homebridge: "tall",
   protect: "large",
   arr: "large",
@@ -66,15 +66,21 @@ export function busySize(widget: Placed): TileSize | null {
   return size && area(size) > area(widget.size) ? size : null;
 }
 
-// Widget types whose tile is always square, small or large, such as camera
-// pictures that a wide or tall tile would crop.
-export const squareTypes: ReadonlySet<string> = new Set(["protect"]);
+// Widget types that only work in some shapes, so the fitter never shrinks
+// them into another: camera pictures are cropped by a wide or tall tile, and
+// a download's name needs a tile's full width. Their schemas allow only these.
+export const shapes: Partial<Record<string, readonly TileSize[]>> = {
+  protect: ["small", "large"],
+  qbittorrent: ["small", "wide", "large"],
+};
 
 // Smaller sizes a quiet tile may take to make room, one step at a time, each
 // fitting inside the tile's own shape: large gives wide or tall, those give
-// small. A square tile goes from large straight to small.
-export function shrinkSteps(size: TileSize, square = false): TileSize[][] {
-  if (size === "large") return square ? [["small"]] : [["wide", "tall"], ["small"]];
+// small. `allowed` keeps to a widget's own shapes, so a square tile goes from
+// large straight to small.
+export function shrinkSteps(size: TileSize, allowed?: readonly TileSize[]): TileSize[][] {
+  if (allowed) return shrinkSteps(size).map((step) => step.filter((s) => allowed.includes(s))).filter((step) => step.length > 0);
+  if (size === "large") return [["wide", "tall"], ["small"]];
   if (size === "small") return [];
   return [["small"]];
 }

@@ -426,12 +426,11 @@
                       "const": "qbittorrent"
                     },
                     "size": {
-                      "default": "tall",
+                      "default": "small",
                       "type": "string",
                       "enum": [
                         "small",
                         "wide",
-                        "tall",
                         "large"
                       ]
                     },
@@ -442,9 +441,7 @@
                       "default": "auto",
                       "type": "string",
                       "enum": [
-                        "small",
                         "wide",
-                        "tall",
                         "large",
                         "auto",
                         "none"

@@ -65,6 +65,17 @@ const run = async (w: WidgetOf<"qbittorrent">, memory = new Map<string, unknown>
   (await qbittorrentProvider.fetch(w, new AbortController().signal, memory)) as QbittorrentData;
 
 describe("qbittorrent provider", () => {
+  it("asks for a wide tile for one download and large for more", () => {
+    const download = { name: "A", client: "qBittorrent", progress: 0.5, speed: 1, eta: 60 };
+    const data = (n: number): QbittorrentData => ({ clients: [], down: 1, up: 0, active: Array.from({ length: n }, () => download) });
+    const grow = qbittorrentProvider.activity!.grow!;
+    const w = {} as WidgetOf<"qbittorrent">;
+    expect(grow(w, data(1))).toBe("wide");
+    expect(grow(w, data(2))).toBeUndefined();
+    // A tall tile is no longer a size it takes.
+    expect(parseConfig(`pages: [{ name: Home, widgets: [{ type: qbittorrent, size: tall, clients: [{ url: "http://qb.lan" }] }] }]`, {}).ok).toBe(false);
+  });
+
   it("reads speeds, counts and the active downloads, fastest first, without a login when none is needed", async () => {
     const data = await run(widget(`[{ url: "${base}/open" }]`).widget);
     expect(data.clients).toEqual([{ ok: true, name: "qBittorrent", down: 9_001_000, up: 182, leeching: 4, seeding: 2 }]);

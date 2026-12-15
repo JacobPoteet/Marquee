@@ -33,7 +33,7 @@ describe("busy and shrink sizes", () => {
   it("grows a widget that reports activity one step, and a small tile to its type's busy form", () => {
     const base = { busy: "auto" as const };
     expect(busySize({ ...base, type: "tautulli", size: "small" })).toBe("large");
-    expect(busySize({ ...base, type: "qbittorrent", size: "small" })).toBe("tall");
+    expect(busySize({ ...base, type: "qbittorrent", size: "small" })).toBe("large");
     expect(busySize({ ...base, type: "homelab", size: "wide" })).toBe("large");
     expect(busySize({ ...base, type: "homelab", size: "large" })).toBeNull();
     expect(busySize({ ...base, type: "news", size: "wide", view: "crawl" })).toBeNull();
@@ -62,7 +62,9 @@ describe("busy and shrink sizes", () => {
     expect(shrinkSteps("large")).toEqual([["wide", "tall"], ["small"]]);
     expect(shrinkSteps("tall")).toEqual([["small"]]);
     // A square tile, such as the cameras, never turns wide or tall.
-    expect(shrinkSteps("large", true)).toEqual([["small"]]);
+    expect(shrinkSteps("large", ["small", "large"])).toEqual([["small"]]);
+    // Downloads never turn tall: large gives wide, then small.
+    expect(shrinkSteps("large", ["small", "wide", "large"])).toEqual([["wide"], ["small"]]);
     expect(shrinkSteps("small")).toEqual([]);
   });
 });

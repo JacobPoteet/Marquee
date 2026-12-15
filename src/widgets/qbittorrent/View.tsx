@@ -1,6 +1,5 @@
 import type { ViewProps } from "../views.ts";
 import type { Download, QbittorrentData } from "./schema.ts";
-import { ScrollText } from "../ScrollText.tsx";
 import { Fill } from "../press.tsx";
 
 // Quiet, the tile is one word, "Idle", and how much is seeding. While
@@ -15,7 +14,9 @@ export function Qbittorrent({ widget, state }: ViewProps<"qbittorrent">) {
   const failed = data.clients.filter((c) => !c.ok);
   const seeding = ok.reduce((n, c) => n + c.seeding, 0);
   const busy = data.active.length > 0 || data.down > 0;
-  const room = widget.size === "tall" || widget.size === "large" ? data.active.length : widget.size === "wide" ? 2 : 0;
+  // A small tile has room for the speed alone; a wide one for a download or
+  // two beside it, and a large one for every download under it.
+  const room = widget.size === "large" ? data.active.length : widget.size === "wide" ? 2 : 0;
   // Link the tile's main figure to the only client, or the first one up.
   const home = widget.clients.find((c) => c.name === ok[0]?.name)?.url ?? widget.clients[0]!.url;
 
@@ -75,9 +76,10 @@ function Item({ download, showClient }: { download: Download; showClient: boolea
   ].filter(Boolean);
   return (
     <li className="qb-item">
-      <ScrollText className="qb-item-name" title={download.name}>
+      {/* The whole name, wrapped, rather than a line that scrolls. */}
+      <span className="qb-item-name" title={download.name}>
         {download.name}
-      </ScrollText>
+      </span>
       <span className="qb-bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={download.name}>
         <Fill share={percent / 100} />
       </span>

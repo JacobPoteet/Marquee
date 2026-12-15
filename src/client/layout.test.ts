@@ -83,7 +83,7 @@ describe("homeLayout", () => {
   it("shrinks a square tile, such as the cameras, from large straight to small", () => {
     const items = [
       ...Array.from({ length: 4 }, (_, i) => item(`l${i}`, "large", null, "quiet", false)),
-      { ...item("cameras", "large"), square: true },
+      { ...item("cameras", "large"), shapes: ["small", "large"] as const },
       item("plex", "small", "large", "active"),
       item("pihole", "small", null, "quiet", false),
     ];

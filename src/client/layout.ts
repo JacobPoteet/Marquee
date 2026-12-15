@@ -12,7 +12,7 @@ export const ROWS = 4;
 
 export type Place = { size: TileSize; col: number; row: number };
 export type Layout = Record<string, Place>;
-export type Item = { id: string; size: TileSize; busy: TileSize | null; level: Level; shrink: boolean; square?: boolean };
+export type Item = { id: string; size: TileSize; busy: TileSize | null; level: Level; shrink: boolean; shapes?: readonly TileSize[] };
 
 type Spot = { col: number; row: number; mask: number };
 
@@ -61,7 +61,7 @@ export function homeLayout(items: readonly Item[]): Layout | null {
   const sizes = items.map((item) => item.size);
   for (let index = items.length - 1; index >= 0; index--) {
     if (!items[index]!.shrink) continue;
-    for (const step of shrinkSteps(items[index]!.size, items[index]!.square)) {
+    for (const step of shrinkSteps(items[index]!.size, items[index]!.shapes)) {
       for (const size of step) {
         sizes[index] = size;
         const smaller = items.map((item, i) => ({ ...item, size: sizes[i]! }));
@@ -102,7 +102,7 @@ export function fit(all: readonly Item[], previous?: Layout): Layout | null {
       .filter(({ item }) => !growing.has(item.id) && item.level === "quiet" && item.shrink)
       .reverse();
     for (const { item, index } of donors) {
-      for (const step of shrinkSteps(item.size, item.square)) {
+      for (const step of shrinkSteps(item.size, item.shapes)) {
         options[index] = step;
         const found = solve(items, options, home, previous);
         if (found) return found;
