@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { placement } from "../placement.ts";
+
+// A symbol as Yahoo Finance writes it: AAPL, ^GSPC for the S&P 500, BTC-USD,
+// or a label of your own beside it.
+const symbol = z.union([
+  z.string().min(1).transform((symbol) => ({ symbol, label: undefined as string | undefined })),
+  z.object({ symbol: z.string().min(1), label: z.string().optional() }),
+]);
+
+export const stocksSchema = z.object({
+  type: z.literal("stocks"),
+  ...placement("wide"),
+  title: z.string().default("Markets"),
+  symbols: z.array(symbol).min(1),
+  // rows: a row per symbol with a day sparkline. crawl: one line that
+  // scrolls along the tile, for many symbols.
+  view: z.enum(["rows", "crawl"]).default("rows"),
+  // Where quotes come from. Yahoo needs no key.
+  source: z.enum(["yahoo"]).default("yahoo"),
+});
+
+export type Session = "pre" | "open" | "after" | "closed";
+
+export type Quote = {
+  symbol: string;
+  label: string;
+  name: string;
+  price: number;
+  // Against the previous close.
+  change: number;
+  percent: number;
+  // A trade in pre-market or after hours, when there is one.
+  extended: { price: number; percent: number } | null;
+  // The day so far, oldest first, and the previous close it moves from.
+  spark: number[];
+  previousClose: number;
+  session: Session | "always";
+};
+
+export type StocksData = {
+  // The first exchange-traded symbol's session, for the badge.
+  session: Session | null;
+  quotes: Array<Quote | { symbol: string; label: string; error: string }>;
+};

@@ -58,6 +58,24 @@ describe("WidgetRuntime", () => {
     expect(Object.keys(runtime.states)).not.toContain("0.1");
   });
 
+  it("waits as long as next says after a fetch that worked, and every after one that failed", async () => {
+    let fail = false;
+    const fetch = vi.fn(async () => {
+      if (fail) throw new Error("down");
+      return { slow: true };
+    });
+    start({ clock: { every: () => 5000, next: () => 60_000, fetch } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    fail = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
   it("gives no timer or state to a widget its provider has switched off", async () => {
     const fetch = vi.fn(async () => ({}));
     start({ clock: { enabled: (widget: { timezone?: string }) => widget.timezone !== undefined, every: () => 5000, fetch } });

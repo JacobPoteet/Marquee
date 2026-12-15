@@ -4,6 +4,7 @@ import { homelabProvider } from "./homelab/provider.ts";
 import { piholeProvider } from "./pihole/provider.ts";
 import { proxmoxProvider } from "./proxmox/provider.ts";
 import { qbittorrentProvider } from "./qbittorrent/provider.ts";
+import { stocksProvider } from "./stocks/provider.ts";
 import { tautulliProvider } from "./tautulli/provider.ts";
 import { clockProvider, weatherProvider } from "./weather/provider.ts";
 
@@ -17,5 +18,6 @@ export const providers: Providers = {
   pihole: piholeProvider,
   proxmox: proxmoxProvider,
   weather: weatherProvider,
+  stocks: stocksProvider,
   clock: clockProvider,
 };

@@ -130,3 +130,16 @@ pages:
       #   latitude: 40.71
       #   longitude: -74.01
       #   units: fahrenheit
+
+      # Stocks from Yahoo Finance, which needs no key: a row per symbol with
+      # the day's sparkline, or view: crawl for one scrolling line. Symbols are
+      # as Yahoo writes them, such as ^GSPC for the S&P 500 or BTC-USD. Quotes
+      # refresh every 15 s while the market is open and every 15 min when it
+      # is shut. Commented out so the example makes no calls until you pick
+      # your own symbols.
+      # - type: stocks
+      #   size: wide
+      #   symbols:
+      #     - AAPL
+      #     - MSFT
+      #     - { symbol: "^GSPC", label: "S&P 500" }
