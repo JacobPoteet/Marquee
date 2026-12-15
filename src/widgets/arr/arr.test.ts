@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseConfig } from "../../server/config.ts";
+import { exampleWithWidget } from "../example.ts";
 import { providers } from "../providers.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { arrProvider } from "./provider.ts";
@@ -103,7 +103,7 @@ describe("arr provider", () => {
   });
 
   it("parses the commented example in config.example once uncommented", () => {
-    const text = readFileSync(new URL("../../../config.example/dashboard.yaml", import.meta.url), "utf8").replace(/^      # (- type: arr|  \S)/gm, "      $1");
+    const text = exampleWithWidget("arr");
     const result = parseConfig(text, { SONARR_KEY: "s", RADARR_KEY: "r", PROWLARR_KEY: "p" });
     expect(result.ok && result.config.pages[0]!.widgets.some((w) => w.type === "arr")).toBe(true);
   });
