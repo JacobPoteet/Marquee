@@ -14,6 +14,12 @@ export const RING_MS = 10 * 60_000;
 // tile only switches to its busy view, in its place in the list.
 const PHONE = "(max-aspect-ratio: 1/1), (max-width: 700px)";
 
+// The busy size, or the size the provider asks for under `busy: auto`.
+function busyFor(widget: Widget, grow: TileSize | undefined): TileSize | null {
+  if (!grow || widget.busy !== "auto") return busySize(widget);
+  return area(grow) > area(widget.size) ? grow : null;
+}
+
 export type Placement = { size: TileSize; col?: number; row?: number; ring: boolean };
 
 // `overfull` is set when the page asks for more cells than the grid has even
@@ -26,8 +32,10 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
   // Data arrives every few seconds, but the layout changes only with a level,
   // so the fitter runs only when one does.
   const levels = widgets.map((_, i) => states[widgetId(page, i)]?.level ?? "quiet").join(",");
+  const grows = widgets.map((_, i) => states[widgetId(page, i)]?.grow ?? "").join(",");
   const items = useMemo(() => {
     const each = levels.split(",") as Item["level"][];
+    const wants = grows.split(",") as Array<TileSize | "">;
     return widgets.flatMap((widget, i): Item[] =>
       isTicker(widget)
         ? []
@@ -35,16 +43,18 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
             {
               id: widgetId(page, i),
               size: widget.size,
-              busy: busySize(widget),
+              busy: busyFor(widget, wants[i] || undefined),
               level: each[i] ?? "quiet",
               shrink: widget.shrink,
             },
           ],
     );
-  }, [widgets, page, levels]);
+  }, [widgets, page, levels, grows]);
   // The wall's shape without levels: when it changes, the config did, and
   // the new layout applies at once.
-  const shape = items.map((i) => `${i.id}:${i.size}:${i.busy}:${i.shrink}`).join(" ");
+  // A provider's `grow` changes with the data, so the shape reads the
+  // configured busy size, and a grown tile still rings and waits its turn.
+  const shape = widgets.map((w, i) => `${widgetId(page, i)}:${w.size}:${isTicker(w) ? "ticker" : busySize(w)}:${w.shrink}`).join(" ");
 
   const [applied, setApplied] = useState<{ shape: string; layout: Layout | null } | null>(null);
   const [rings, setRings] = useState<ReadonlySet<string>>(new Set());

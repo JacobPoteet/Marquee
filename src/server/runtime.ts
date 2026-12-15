@@ -98,8 +98,11 @@ export class WidgetRuntime {
     if (rank(raw) > rank(shown) && held >= (activity.rise ?? 0)) level = raw;
     if (rank(raw) < rank(shown) && held >= (activity.settle ?? 0)) level = raw;
     const next = { ...state };
+    delete next.grow;
     if (level === "quiet") delete next.level;
     else next.level = level;
+    const grow = level !== "quiet" && state.data !== undefined ? activity.grow?.(instance.widget, state.data) : undefined;
+    if (grow) next.grow = grow;
     return next;
   }
 
@@ -109,7 +112,7 @@ export class WidgetRuntime {
     for (const [id, instance] of this.#instances) {
       if (!instance.provider.activity || instance.state.status === "loading") continue;
       const next = this.#level(instance, instance.state);
-      if (next.level !== instance.state.level) {
+      if (next.level !== instance.state.level || next.grow !== instance.state.grow) {
         instance.state = next;
         this.#emit(id, next);
       }
@@ -194,7 +197,7 @@ export class WidgetRuntime {
 // Two states look the same on screen when status, data and error match. A
 // fresh timestamp alone is not worth a push.
 function sameView(a: WidgetState, b: WidgetState): boolean {
-  return a.status === b.status && a.error === b.error && a.level === b.level && JSON.stringify(a.data) === JSON.stringify(b.data);
+  return a.status === b.status && a.error === b.error && a.level === b.level && a.grow === b.grow && JSON.stringify(a.data) === JSON.stringify(b.data);
 }
 
 function describe(error: unknown, signal: AbortSignal): string {

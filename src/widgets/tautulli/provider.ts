@@ -37,6 +37,8 @@ export const tautulliProvider: Provider<Tautulli> = {
   activity: {
     level: (_widget, data) => ((data as TautulliData).streams.length > 0 ? "active" : "quiet"),
     settle: 2 * 60_000,
+    // One stream fills a wide tile; two or more want the large one.
+    grow: (_widget, data) => ((data as TautulliData).streams.length === 1 ? "wide" : undefined),
   },
 
   async fetch(widget, signal, memory): Promise<TautulliData> {

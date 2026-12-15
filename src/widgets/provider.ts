@@ -1,3 +1,4 @@
+import type { TileSize } from "./placement.ts";
 import type { Widget, WidgetType, WidgetOf } from "./schemas.ts";
 
 // A provider is the server half of a widget that shows live data. The server
@@ -46,6 +47,10 @@ export type Activity<W extends Widget = Widget> = {
   // How long a lower level must hold before the tile shrinks back, so a
   // flapping service never makes the wall pulse. Default 0.
   settle?: number;
+  // The size the busy tile wants for this data, when it is not the usual
+  // `busy: auto` size: one Plex stream wants a wide tile, not a large one.
+  // Only `busy: auto` follows it, and only when it is larger than `size`.
+  grow?: (widget: W, data: unknown) => TileSize | undefined;
 };
 
 export type Asset = { body: Uint8Array<ArrayBuffer>; type: string };
@@ -67,4 +72,6 @@ export type WidgetState = {
   // How busy the widget is, after the provider's rise and settle times.
   // Absent means quiet. A tile without fresh data is never busy.
   level?: Level;
+  // The size the busy tile wants, from the provider's `grow`, while busy.
+  grow?: TileSize;
 };

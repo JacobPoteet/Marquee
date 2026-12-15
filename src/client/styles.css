@@ -1429,6 +1429,12 @@ a {
   min-width: 0;
 }
 
+/* A wide tile is one row tall, so its posters scale to the tile's height. */
+.plex-wide .plex-poster {
+  width: auto;
+  height: min(6.5rem, 50cqh);
+}
+
 .plex-stream {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

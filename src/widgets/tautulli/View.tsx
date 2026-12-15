@@ -29,7 +29,7 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
     );
   }
 
-  const posters = widget.size === "tall" || widget.size === "large";
+  const posters = widget.size !== "small";
   const room = widget.size === "small" ? 1 : widget.size === "wide" ? 2 : data.streams.length;
   const shown = data.streams.slice(0, room);
   const more = data.streams.length - shown.length;

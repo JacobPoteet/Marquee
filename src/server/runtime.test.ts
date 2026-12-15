@@ -171,6 +171,23 @@ describe("levels", () => {
     expect(level()).toBe("quiet");
   });
 
+  it("sends the size a busy tile asks for, and drops it once quiet", async () => {
+    let streams = 1;
+    start(
+      { clock: { every: () => 10_000, fetch: async () => ({ streams }), activity: { level: (_w, d) => ((d as { streams: number }).streams > 0 ? "active" : "quiet"), grow: (_w, d) => ((d as { streams: number }).streams === 1 ? "wide" : undefined) } } },
+      one,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runtime.states["0.0"]?.grow).toBe("wide");
+    streams = 2;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.0"]?.level).toBe("active");
+    expect(runtime.states["0.0"]?.grow).toBeUndefined();
+    streams = 0;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.0"]?.grow).toBeUndefined();
+  });
+
   it("lets a level age out between fetches, and pushes the change", async () => {
     const until = Date.now() + 12_000;
     start({ clock: { every: () => 600_000, fetch: async () => ({}), activity: { level: (_w, _d, now) => (now < until ? "active" : "quiet") } } }, one);
