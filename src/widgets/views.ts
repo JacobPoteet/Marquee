@@ -7,6 +7,7 @@ import { Bookmarks } from "./bookmarks/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
+import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
 
@@ -42,4 +43,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   qbittorrent: { component: Qbittorrent, title: "Downloads" },
   tautulli: { component: Tautulli, aside: TautulliSummary, title: "Plex" },
   pihole: { component: Pihole, title: "Pi-hole" },
+  proxmox: { component: Proxmox, aside: ProxmoxSummary, title: "Proxmox" },
 };

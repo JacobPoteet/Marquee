@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, bookmarks, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, and, on the roadmap, stock quotes, a news crawl and camera feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
@@ -64,6 +64,10 @@ The `tautulli` tile reads Plex through Tautulli; Marquee never calls Plex itself
 ### Pi-hole
 
 The `pihole` tile reads the Pi-hole v6 API: the share of queries blocked over the last 24 hours, the counts, a bar per hour and how many domains are on the blocklist. If someone switches blocking off, the tile says so in clay. Give it the Pi-hole's `url` and its web or app password as `${PIHOLE_PASSWORD}`, or no password if the Pi-hole has none. Marquee keeps one login session and reuses it, since Pi-hole allows only a few at once.
+
+### Proxmox
+
+The `proxmox` tile shows CPU, memory and the fullest storage as bars, with how many guests are running and stopped. A bar above 90% turns clay, and an offline node is named. Make an API token under Datacenter, Permissions, API Tokens, give it the PVEAuditor role on `/` so it can only read, and set `token_id` (such as `marquee@pve!wall`) and `token_secret` as `${PROXMOX_TOKEN_SECRET}`. Proxmox's own certificate is self-signed, so Marquee does not check it unless you set `verify_tls: true`. A cluster shows its nodes together, and a `large` tile lists each one.
 
 ### Edit bookmarks from the wall
 

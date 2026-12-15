@@ -1355,3 +1355,152 @@ a {
 .hole-small .hole-sub {
   font-size: 0.85rem;
 }
+
+/* Proxmox */
+
+.pve-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pve {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.25rem;
+}
+
+.pve-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pve-wide .pve-bars {
+  flex-direction: row;
+  gap: 1.5rem;
+}
+
+.pve-wide .pve-bar {
+  flex: 1;
+  min-width: 0;
+}
+
+.pve-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.pve-bar-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.pve-bar-label > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pve-bar-detail {
+  color: var(--tile-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.pve-wide .pve-bar-detail {
+  display: none;
+}
+
+.pve-track {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--tile-edge);
+  overflow: hidden;
+}
+
+.pve-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tile-ink);
+  transition: width 1s ease;
+}
+
+.pve-bar.is-high .pve-track > span {
+  background: var(--down);
+}
+
+.pve-bar.is-high .pve-bar-detail {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.pve-nodes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.pve-node {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.95rem;
+}
+
+.pve-node-detail {
+  color: var(--tile-sub);
+}
+
+.pve-node.is-offline .pve-node-detail {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.pve-foot {
+  font-size: 0.95rem;
+  color: var(--tile-sub);
+}
+
+.pve-offline {
+  color: var(--down);
+  font-weight: 600;
+}
+
+.pve-pair {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.pve-big {
+  display: flex;
+  flex-direction: column;
+}
+
+.pve-big-number {
+  font-family: var(--font-serif);
+  font-size: min(3.5rem, 22cqw, 30cqh);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.pve-big.is-high .pve-big-number {
+  color: var(--down);
+}
+
+.pve-big-label {
+  font-size: 0.9rem;
+  color: var(--tile-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pve-track > span {
+    transition: none;
+  }
+}
