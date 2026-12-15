@@ -76,16 +76,21 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
     `/api/widgets/${widgetId(page, index)}/assets/${name}`;
   const featured =
     data.cameras.find((c) => c.id === data.featured) ?? data.cameras[0]!;
-  // Cameras that show a picture take the smaller frames first.
-  const others = data.cameras
-    .filter((c) => c !== featured)
-    .sort((a, b) => Number(b.online) - Number(a.online));
-  const room = widget.size === "small" ? 0 : widget.size === "large" ? 4 : 2;
-  const thumbs = others.slice(0, room);
+  // A small tile shows the featured camera alone. A large one sets up to
+  // three more in a row below it, those with a picture first, and lists what
+  // the cameras saw in the room that is left.
+  const thumbs =
+    widget.size === "large"
+      ? data.cameras
+          .filter((c) => c !== featured)
+          .sort((a, b) => Number(b.online) - Number(a.online))
+          .slice(0, 3)
+      : [];
+  const names = new Map(data.cameras.map((c) => [c.id, c.name]));
 
   return (
     <div
-      className={`cam cam-${widget.size} ${thumbs.length ? "" : "is-alone"}`}
+      className={`cam cam-${widget.size}`}
       style={{ "--cam-count": thumbs.length } as CSSProperties}
     >
       <Shot
@@ -105,6 +110,25 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
               />
             </li>
           ))}
+        </ul>
+      )}
+      {widget.size === "large" && (
+        <ul className="cam-recent" aria-label="Recently seen">
+          {data.recent.length === 0 ? (
+            <li className="cam-recent-empty">No rings or detections lately</li>
+          ) : (
+            data.recent.map((seen) => (
+              <li key={`${seen.camera}${seen.start}`}>
+                <span className="cam-recent-what">
+                  {seen.kind === "ring" ? "Doorbell rang" : NOUN[seen.kind]}
+                </span>
+                <span className="cam-recent-where">
+                  {names.get(seen.camera) ?? "A camera"}
+                </span>
+                <span className="cam-recent-when">{ago(seen.start, now)}</span>
+              </li>
+            ))
+          )}
         </ul>
       )}
     </div>

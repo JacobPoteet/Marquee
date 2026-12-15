@@ -39,7 +39,7 @@ const growsFromSmall: Partial<Record<string, TileSize>> = {
   tautulli: "large",
   qbittorrent: "tall",
   homebridge: "tall",
-  protect: "wide",
+  protect: "large",
   arr: "large",
   news: "large",
   stocks: "wide",
@@ -66,10 +66,15 @@ export function busySize(widget: Placed): TileSize | null {
   return size && area(size) > area(widget.size) ? size : null;
 }
 
+// Widget types whose tile is always square, small or large, such as camera
+// pictures that a wide or tall tile would crop.
+export const squareTypes: ReadonlySet<string> = new Set(["protect"]);
+
 // Smaller sizes a quiet tile may take to make room, one step at a time, each
-// fitting inside the tile's own shape: large gives wide or tall, those give small.
-export function shrinkSteps(size: TileSize): TileSize[][] {
-  if (size === "large") return [["wide", "tall"], ["small"]];
+// fitting inside the tile's own shape: large gives wide or tall, those give
+// small. A square tile goes from large straight to small.
+export function shrinkSteps(size: TileSize, square = false): TileSize[][] {
+  if (size === "large") return square ? [["small"]] : [["wide", "tall"], ["small"]];
   if (size === "small") return [];
   return [["small"]];
 }

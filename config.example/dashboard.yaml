@@ -153,11 +153,13 @@ pages:
       # every `every` seconds, and every few seconds while a camera sees
       # something. A doorbell ring raises an alert; `motion` picks what else
       # grows the tile: smart (people, vehicles, animals, packages), all, or
-      # off. Make an API key in UniFi OS under Settings, Control Plane,
+      # off. The tile is square, small or large, so pictures keep their
+      # shape; large adds the other cameras and a list of what they saw.
+      # Make an API key in UniFi OS under Settings, Control Plane,
       # Integrations. The console's certificate is self-signed, so it is not
       # checked unless verify_tls is true. Uncomment once PROTECT_KEY is in .env.
       # - type: protect
-      #   size: wide
+      #   size: small
       #   url: "https://unifi.local"
       #   key: "${PROTECT_KEY}"
       #   cameras: [Front Door, Driveway, Backyard]

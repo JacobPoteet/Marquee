@@ -1105,12 +1105,10 @@
                       "const": "protect"
                     },
                     "size": {
-                      "default": "wide",
+                      "default": "small",
                       "type": "string",
                       "enum": [
                         "small",
-                        "wide",
-                        "tall",
                         "large"
                       ]
                     },
@@ -1121,9 +1119,6 @@
                       "default": "auto",
                       "type": "string",
                       "enum": [
-                        "small",
-                        "wide",
-                        "tall",
                         "large",
                         "auto",
                         "none"

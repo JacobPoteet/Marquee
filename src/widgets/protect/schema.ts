@@ -9,7 +9,11 @@ import { placement } from "../placement.ts";
 // Protect sees them.
 export const protectSchema = z.object({
   type: z.literal("protect"),
-  ...placement("wide"),
+  ...placement("small"),
+  // Camera pictures are wide, and a wide or tall tile crops them, so the tile
+  // is square: small, or large with every camera and what they saw lately.
+  size: z.enum(["small", "large"]).default("small"),
+  busy: z.enum(["large", "auto", "none"]).default("auto"),
   url: z.url(),
   key: z.string().min(1),
   // Camera names to show, in this order. Leave out to show every camera.
@@ -46,8 +50,13 @@ export type Camera = {
   event?: CameraEvent;
 };
 
+// One ring or detection, newest first in the tile's list.
+export type Seen = CameraEvent & { camera: string };
+
 export type ProtectData = {
   cameras: Camera[];
+  // What the cameras saw in the last half hour, newest first.
+  recent: Seen[];
   // The camera to show biggest: the one with the freshest event, or the one
   // a spotlight picked, or the first.
   featured: string | null;

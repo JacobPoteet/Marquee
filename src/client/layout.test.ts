@@ -80,6 +80,19 @@ describe("homeLayout", () => {
     expect(homeLayout(Array.from({ length: 25 }, (_, i) => item(`t${i}`, "small")))).toBeNull();
   });
 
+  it("shrinks a square tile, such as the cameras, from large straight to small", () => {
+    const items = [
+      ...Array.from({ length: 4 }, (_, i) => item(`l${i}`, "large", null, "quiet", false)),
+      { ...item("cameras", "large"), square: true },
+      item("plex", "small", "large", "active"),
+      item("pihole", "small", null, "quiet", false),
+    ];
+    const layout = fit(items)!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.plex!.size).toBe("large");
+    expect(layout.cameras!.size).toBe("small");
+  });
+
   it("never shrinks a tile marked shrink: false to make a page fit", () => {
     const items = [...Array.from({ length: 6 }, (_, i) => item(`l${i}`, "large", null, "quiet", false)), item("x", "small")];
     expect(homeLayout(items)).toBeNull();

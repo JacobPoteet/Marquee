@@ -1101,48 +1101,29 @@ number-flow-react::part(number) {
   font-weight: 600;
 }
 
-/* Cameras: UniFi Protect snapshots, the featured one big */
+/* Cameras: UniFi Protect snapshots, the featured one big. Every frame keeps
+   the cameras' 16:9 shape, so nothing is cropped; the tile is always square. */
 .cam {
   flex: 1;
   min-height: 0;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.8rem;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
 }
 
-/* A wide tile sets the others in a column beside the big frame. */
-.cam-wide:not(.is-alone) {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-}
-
-/* A large tile sets them in a strip below it. */
-.cam-large:not(.is-alone) {
-  grid-template-rows: minmax(0, 2.2fr) minmax(0, 1fr);
-}
-
-/* A tall tile stacks them full width, a little smaller than the big frame. */
-.cam-tall:not(.is-alone) {
-  grid-template-rows: minmax(0, 1.4fr) repeat(var(--cam-count), minmax(0, 1fr));
+/* A small tile centres its one frame. */
+.cam-small {
+  justify-content: center;
 }
 
 .cam-thumbs {
+  flex: none;
   list-style: none;
   margin: 0;
   padding: 0;
-  min-height: 0;
   display: grid;
   gap: 0.8rem;
   grid-template-columns: repeat(var(--cam-count), minmax(0, 1fr));
-}
-
-.cam-wide .cam-thumbs {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(var(--cam-count), minmax(0, 1fr));
-}
-
-.cam-tall .cam-thumbs {
-  display: contents;
 }
 
 .cam-thumbs > li {
@@ -1153,11 +1134,11 @@ number-flow-react::part(number) {
 
 .cam-shot {
   position: relative;
-  flex: 1;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   margin: 0;
   min-width: 0;
-  min-height: 0;
-  height: 100%;
   overflow: hidden;
   border-radius: 1.1rem;
   background: var(--color-slate);
@@ -1238,6 +1219,48 @@ number-flow-react::part(number) {
   top: 0.6rem;
   left: 0.6rem;
   font-size: 1.05rem;
+}
+
+.cam-recent {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 1.2rem;
+}
+
+.cam-recent > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.cam-recent-what {
+  color: var(--tile-ink);
+}
+
+.cam-recent-where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tile-sub);
+}
+
+.cam-recent-when {
+  margin-left: auto;
+  flex: none;
+  color: var(--tile-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.cam-recent-empty {
+  color: var(--tile-sub);
 }
 
 .cam-empty {

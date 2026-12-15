@@ -18,6 +18,8 @@ export const FAST_MS = 4_000;
 // The event socket tries again after this, doubling to a minute.
 const RETRY_MS = 2_000;
 const RETRY_MAX_MS = 60_000;
+// How many recent events a large tile lists.
+const RECENT = 6;
 
 export const protectProvider: Provider<Protect> = {
   every: (widget) => widget.every * 1000,
@@ -104,7 +106,8 @@ export const protectProvider: Provider<Protect> = {
       const event = events.get(camera.id);
       return { ...camera, snapshot: shots.get(camera.id)?.name ?? null, ...(event && { event }) };
     });
-    return { cameras: shown, featured: feature(shown, memory, now) };
+    const recent = (feed?.recent(widget.motion, now, RECENT) ?? []).filter((seen) => keep.has(seen.camera));
+    return { cameras: shown, recent, featured: feature(shown, memory, now) };
   },
 
   async asset(_widget, name, _signal, memory): Promise<Asset | null> {

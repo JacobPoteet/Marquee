@@ -198,7 +198,7 @@ describe("protect events", () => {
     // Motion first, then Protect learns it was a person: that wakes the tile.
     expect(send("add", { id: "e1", type: "smartDetectZone", start: t, end: null, device: "c1", smartDetectTypes: [] })).toBe(false);
     expect(send("update", { id: "e1", smartDetectTypes: ["person"] })).toBe(true);
-    const data = (now: number): ProtectData => ({ cameras: [{ id: "c1", name: "Driveway", online: true, snapshot: null, event: feed.latest("smart", now).get("c1")! }], featured: "c1" });
+    const data = (now: number): ProtectData => ({ cameras: [{ id: "c1", name: "Driveway", online: true, snapshot: null, event: feed.latest("smart", now).get("c1")! }], recent: [], featured: "c1" });
     expect(data(t).cameras[0]!.event).toEqual({ kind: "person", start: "2026-12-15T12:00:00.000Z" });
     expect(level(data(t), t + 5 * 60_000)).toBe("active");
 

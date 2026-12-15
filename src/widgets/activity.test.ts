@@ -61,6 +61,8 @@ describe("busy and shrink sizes", () => {
   it("shrinks large to wide or tall, then small", () => {
     expect(shrinkSteps("large")).toEqual([["wide", "tall"], ["small"]]);
     expect(shrinkSteps("tall")).toEqual([["small"]]);
+    // A square tile, such as the cameras, never turns wide or tall.
+    expect(shrinkSteps("large", true)).toEqual([["small"]]);
     expect(shrinkSteps("small")).toEqual([]);
   });
 });
