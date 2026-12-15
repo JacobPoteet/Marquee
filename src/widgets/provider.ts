@@ -9,7 +9,8 @@ import type { Widget, WidgetType, WidgetOf } from "./schemas.ts";
 export type Provider<W extends Widget = Widget> = {
   every: (widget: W) => number;
   fetch: (widget: W, signal: AbortSignal, memory: Map<string, unknown>) => Promise<unknown>;
-  // Config keys the browser must never see, such as `key` or `password`.
+  // Config keys the browser must never see, such as `key`, `password` or a
+  // nested `sonarr.key`.
   // Values written as ${NAME} are stripped too, whatever their key.
   secret?: readonly string[];
 };

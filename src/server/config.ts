@@ -78,10 +78,19 @@ export function redact(raw: unknown, config: DashboardConfig, providers: Provide
   for (const page of copy.pages) {
     for (const widget of page.widgets) {
       const secret = providers[widget.type]?.secret ?? [];
-      for (const key of secret) delete (widget as Record<string, unknown>)[key];
+      for (const path of secret) deletePath(widget, path.split("."));
     }
   }
   return copy;
+}
+
+// Deletes `sonarr.key` style paths; a missing step means nothing to delete.
+function deletePath(target: unknown, path: string[]): void {
+  const [head, ...rest] = path;
+  if (head === undefined || target === null || typeof target !== "object") return;
+  const record = target as Record<string, unknown>;
+  if (rest.length === 0) delete record[head];
+  else deletePath(record[head], rest);
 }
 
 function stripPlaceholders(raw: unknown, out: unknown): void {
