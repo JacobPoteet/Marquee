@@ -12,3 +12,6 @@ config/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Impeccable design critiques, local only
+.impeccable/

@@ -62,7 +62,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
                   <span className="stk-price"><Price value={row.price} /></span>
                   <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
                     <span className="stk-day"><Dir value={row.percent} /><Percent value={row.percent} /></span>
-                    {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
+                    {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)}<span className="stk-ext-word"> {data.session === "pre" ? "pre-market" : "after hours"}</span></span>}
                   </span>
                 </>
               )}

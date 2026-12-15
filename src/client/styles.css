@@ -534,6 +534,25 @@ number-flow-react::part(number) {
   .tile-band .tile-head {
     padding: 0 1rem;
   }
+  /* A pinned top story on a phone: the headline takes two lines and the
+     source drops, or the band would show a word or two of it. */
+  .tile-band .news-pinned {
+    align-items: center;
+  }
+  .tile-band .news-pinned .news-meta {
+    display: none;
+  }
+  .tile-band .news-pinned-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+  .tile-band .news-pinned-title > .scroll-text-inner {
+    display: inline;
+  }
 }
 
 /* Next background: sits in the wall's bottom-left margin, clear of the tiles,
@@ -1458,6 +1477,13 @@ number-flow-react::part(number) {
   gap: min(1rem, 2.5cqh);
 }
 
+/* A tall tile has more height than three figures need: they spread down it
+   rather than leave a hole above the footer. */
+.arr-tall .arr-stats {
+  flex: 1;
+  justify-content: space-evenly;
+}
+
 .arr-wide .arr-stats {
   flex-direction: row;
   gap: 2rem;
@@ -1663,7 +1689,6 @@ number-flow-react::part(number) {
   height: 100%;
   border-radius: inherit;
   background: var(--up);
-  transition: width 1s ease;
 }
 
 .qb-item-detail {
@@ -1724,12 +1749,6 @@ number-flow-react::part(number) {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .qb-bar > span {
-    transition: none;
-  }
 }
 
 /* Plex (Tautulli) */
@@ -1882,7 +1901,6 @@ number-flow-react::part(number) {
   height: 100%;
   border-radius: inherit;
   background: var(--tile-ink);
-  transition: width 1s ease;
 }
 
 /* A paused stream's bar stops looking live. */
@@ -1893,12 +1911,6 @@ number-flow-react::part(number) {
 .plex-more {
   font-size: 0.9rem;
   color: var(--tile-sub);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .plex-progress > span {
-    transition: none;
-  }
 }
 
 /* Pi-hole */
@@ -2080,7 +2092,6 @@ number-flow-react::part(number) {
   height: 100%;
   border-radius: inherit;
   background: var(--tile-ink);
-  transition: width 1s ease;
 }
 
 .pve-bar.is-high .pve-track > span {
@@ -2148,12 +2159,6 @@ number-flow-react::part(number) {
 .pve-big-label {
   font-size: 0.9rem;
   color: var(--tile-sub);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pve-track > span {
-    transition: none;
-  }
 }
 
 /* Weather on the clock */
@@ -3048,12 +3053,16 @@ number-flow-react::part(number) {
 .stk-row {
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 1.4fr) auto 5.5rem;
+  grid-template-columns: minmax(4.5rem, 1fr) minmax(0, 1.4fr) auto minmax(5.5rem, max-content);
   align-items: center;
   gap: 0.9rem;
   padding: min(0.6rem, 2.2cqh) 0;
   border-top: 1px solid var(--tile-edge);
   transition: padding 700ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stk-row { transition: none; }
 }
 
 .stk-symbol {
@@ -3109,6 +3118,12 @@ number-flow-react::part(number) {
 .stk-extended {
   font-size: 0.8rem;
   font-weight: 500;
+}
+
+/* A narrow tile keeps the figure and drops the words; the tile's session
+   label and the tooltip still say which. */
+@container (width < 28rem) {
+  .stk-ext-word { display: none; }
 }
 
 /* The day's change with its direction drawn beside it. */
