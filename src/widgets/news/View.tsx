@@ -95,7 +95,7 @@ function meta(story: Story, now: number): string {
   return `${story.source}, ${age(Date.parse(story.published), now)}${also}`;
 }
 
-function age(then: number, now: number): string {
+export function age(then: number, now: number): string {
   const minutes = Math.round((now - then) / 60_000);
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
@@ -109,7 +109,7 @@ function left(ms: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
 }
 
-function useNow(intervalMs: number): number {
+export function useNow(intervalMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), intervalMs);

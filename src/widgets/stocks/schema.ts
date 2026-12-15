@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { placement } from "../placement.ts";
+import type { StockStory } from "./stories.ts";
 
 // A symbol as Yahoo Finance writes it: AAPL, ^GSPC for the S&P 500, BTC-USD,
 // or a label of your own beside it.
@@ -17,6 +18,9 @@ export const stocksSchema = z.object({
   // scrolls along the tile, for many symbols. ticker: that line in a band
   // along the bottom of the screen, outside the grid, so `size` does not apply.
   view: z.enum(["rows", "crawl", "ticker"]).default("rows"),
+  // A new Yahoo Finance story about the symbols drops in above the rows for
+  // a few minutes, at most once every 45 minutes. Rows view only.
+  headlines: z.boolean().default(true),
   // Where quotes come from. Yahoo needs no key.
   source: z.enum(["yahoo"]).default("yahoo"),
 });
@@ -43,4 +47,6 @@ export type StocksData = {
   // The first exchange-traded symbol's session, for the badge.
   session: Session | null;
   quotes: Array<Quote | { symbol: string; label: string; error: string }>;
+  // The story above the rows, while it shows.
+  story?: StockStory | null;
 };

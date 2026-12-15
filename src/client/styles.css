@@ -2379,6 +2379,78 @@ a {
   overflow: hidden;
 }
 
+/* A new Yahoo Finance story drops in above the rows, which tighten under it. */
+.stk-story {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 1px solid var(--tile-edge);
+  overflow: hidden;
+  animation: stk-story-in 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes stk-story-in {
+  from { opacity: 0; transform: translateY(-0.75rem); max-height: 0; padding-bottom: 0; }
+  to { opacity: 1; transform: none; max-height: 12rem; padding-bottom: 0.8rem; }
+}
+
+.stk-story-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+.stk-story-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-clay-light);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.stk-story-title {
+  font-family: var(--font-serif);
+  font-size: min(1.9rem, 8cqh, 6cqw);
+  line-height: 1.12;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.stk-story:hover .stk-story-title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.stk-rows.is-compact .stk-name {
+  display: none;
+}
+
+.stk-rows.is-compact .stk-row {
+  padding: min(0.35rem, 1.4cqh) 0;
+}
+
+.stk-rows.is-compact .stk-price {
+  font-size: min(2.2rem, 8cqh);
+}
+
+.stk-rows.is-compact .stk-spark {
+  height: min(1.6rem, 6cqh);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stk-story,
+  .stk-story-dot {
+    animation: none;
+  }
+}
+
 .stk-row {
   width: 100%;
   display: grid;
@@ -2387,6 +2459,7 @@ a {
   gap: 0.9rem;
   padding: min(0.6rem, 2.2cqh) 0;
   border-top: 1px solid var(--tile-edge);
+  transition: padding 700ms ease;
 }
 
 .stk-symbol {

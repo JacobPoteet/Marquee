@@ -1,6 +1,7 @@
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { Quote, StocksData } from "./schema.ts";
+import { lead } from "./stories.ts";
 import { yahooQuote } from "./yahoo.ts";
 
 type Stocks = WidgetOf<"stocks">;
@@ -26,7 +27,16 @@ export const stocksProvider: Provider<Stocks> = {
     if (quotes.some((q) => q.session === "pre" || q.session === "after" || q.session === "always")) return EXTENDED;
     return CLOSED;
   },
-  fetch: (widget, signal) => collect(widget, sources[widget.source], signal),
+  async fetch(widget, signal, memory) {
+    const wantsStory = widget.headlines && widget.view === "rows" && widget.size !== "small";
+    const [data, story] = await Promise.all([
+      collect(widget, sources[widget.source], signal),
+      wantsStory ? lead(widget.symbols.map((s) => s.symbol), memory, Date.now(), signal) : null,
+    ]);
+    return { ...data, story };
+  },
+  // Busy while a story shows. It ages out between fetches.
+  activity: { level: (_widget, data, now) => ((data as StocksData).story && now < (data as StocksData).story!.until ? "active" : "quiet") },
 };
 
 export async function collect(widget: Stocks, source: Source, signal: AbortSignal): Promise<StocksData> {

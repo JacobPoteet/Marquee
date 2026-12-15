@@ -1,6 +1,7 @@
 import type { ViewProps } from "../views.ts";
 import type { Quote, StocksData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
+import { age, useNow } from "../news/View.tsx";
 
 const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
 
@@ -19,34 +20,47 @@ const failed = (row: Row): row is Extract<Row, { error: string }> => "error" in 
 
 export function Stocks({ widget, state }: ViewProps<"stocks">) {
   const data = state?.data as StocksData | undefined;
+  const now = useNow(30_000);
   if (!data) return null;
   if (widget.view === "crawl" || widget.view === "ticker") return <Crawl quotes={data.quotes} />;
   if (widget.size === "small") return <Single row={data.quotes[0]!} />;
+  const story = state?.level && data.story ? data.story : null;
   return (
-    <ul className={`stk-rows stk-${widget.size}`}>
-      {data.quotes.map((row) => (
-        <li key={row.symbol}>
-          <a className="stk-row" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
-            <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
-              {row.label}
-              {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
-            </span>
-            {failed(row) ? (
-              <span className="stk-failed">{row.error}</span>
-            ) : (
-              <>
-                <Spark quote={row} />
-                <span className="stk-price">{price(row.price)}</span>
-                <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
-                  {signed(row.percent, pct)}
-                  {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
-                </span>
-              </>
-            )}
-          </a>
-        </li>
-      ))}
-    </ul>
+    <>
+      {story && (
+        <a key={story.published} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} target="_blank" rel="noreferrer">
+          <span className="stk-story-head">
+            <span className="stk-story-dot" aria-hidden="true" />
+            Yahoo Finance, {age(story.published, now)}
+          </span>
+          <span className="stk-story-title">{story.title}</span>
+        </a>
+      )}
+      <ul className={`stk-rows stk-${widget.size}${story ? " is-compact" : ""}`}>
+        {data.quotes.map((row) => (
+          <li key={row.symbol}>
+            <a className="stk-row" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+              <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
+                {row.label}
+                {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
+              </span>
+              {failed(row) ? (
+                <span className="stk-failed">{row.error}</span>
+              ) : (
+                <>
+                  <Spark quote={row} />
+                  <span className="stk-price">{price(row.price)}</span>
+                  <span className={`stk-change ${tone(row.percent)}`} title={`${signed(row.change, price)} since the last close`}>
+                    {signed(row.percent, pct)}
+                    {row.extended && <span className={`stk-extended ${tone(row.extended.percent)}`} title={`${price(row.extended.price)} outside regular hours`}>{signed(row.extended.percent, pct)} late</span>}
+                  </span>
+                </>
+              )}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

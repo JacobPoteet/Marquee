@@ -4,6 +4,7 @@ import { parseConfig } from "../../server/config.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { collect, stocksProvider, type Source } from "./provider.ts";
 import type { Quote, StocksData } from "./schema.ts";
+import { FRESH_MS, GAP_MS, lead, READ_MS, SHOW_MS, type ReadFeed } from "./stories.ts";
 import { sessionAt, thin, yahooQuote } from "./yahoo.ts";
 
 // One trading day in New York: pre 4:00, regular 9:30 to 16:00, post to 20:00.
@@ -137,5 +138,58 @@ describe("example", () => {
     const { exampleWithWidget } = await import("../example.ts");
     const result = parseConfig(exampleWithWidget("stocks"), {});
     expect(result.ok && result.config.pages[0]!.widgets.some((w) => w.type === "stocks")).toBe(true);
+  });
+});
+
+describe("stories", () => {
+  const signal = new AbortController().signal;
+  const entry = (title: string, published: number) => ({ title, link: `https://example.com/${title}`, published, summary: "", source: null, id: title });
+
+  it("shows a fresh story for a few minutes, then waits 45 minutes before the next", async () => {
+    const t0 = Date.UTC(2026, 11, 15, 15);
+    let entries = [entry("old", t0 - FRESH_MS - 60_000), entry("new", t0 - 5 * 60_000)];
+    let reads = 0;
+    const read: ReadFeed = async () => {
+      reads++;
+      return entries;
+    };
+    const memory = new Map<string, unknown>();
+    const first = await lead(["NVDA"], memory, t0, signal, read);
+    expect(first?.title).toBe("new");
+    expect(first?.until).toBe(t0 + SHOW_MS);
+    // It holds while it shows, without reading the feed every 15 seconds.
+    expect((await lead(["NVDA"], memory, t0 + 15_000, signal, read))?.title).toBe("new");
+    expect(reads).toBe(1);
+
+    // Gone after it shows, and a newer story waits out the gap.
+    entries = [entry("newer", t0 + 20 * 60_000), ...entries];
+    expect(await lead(["NVDA"], memory, t0 + SHOW_MS, signal, read)).toBeNull();
+    expect(await lead(["NVDA"], memory, t0 + 25 * 60_000, signal, read)).toBeNull();
+    expect(reads).toBeGreaterThan(1);
+    expect((await lead(["NVDA"], memory, t0 + GAP_MS, signal, read))?.title).toBe("newer");
+  });
+
+  it("never shows a story twice or one over half an hour old, and shrugs off a failing feed", async () => {
+    const t0 = Date.UTC(2026, 11, 15, 15);
+    const memory = new Map<string, unknown>();
+    const stale: ReadFeed = async () => [entry("stale", t0 - FRESH_MS - 1)];
+    expect(await lead(["VTI"], memory, t0, signal, stale)).toBeNull();
+    const broken: ReadFeed = async () => {
+      throw new Error("HTTP 500");
+    };
+    expect(await lead(["VTI"], memory, t0 + READ_MS, signal, broken)).toBeNull();
+
+    const once = new Map<string, unknown>();
+    const same: ReadFeed = async () => [entry("same", t0)];
+    expect((await lead(["VTI"], once, t0, signal, same))?.title).toBe("same");
+    expect(await lead(["VTI"], once, t0 + GAP_MS, signal, same)).toBeNull();
+  });
+
+  it("makes the tile busy while a story shows", () => {
+    const level = stocksProvider.activity!.level;
+    const data = { session: null, quotes: [], story: { title: "x", link: null, published: 0, until: 1000 } } as StocksData;
+    expect(level({} as WidgetOf<"stocks">, data, 999)).toBe("active");
+    expect(level({} as WidgetOf<"stocks">, data, 1000)).toBe("quiet");
+    expect(level({} as WidgetOf<"stocks">, { ...data, story: null }, 0)).toBe("quiet");
   });
 });

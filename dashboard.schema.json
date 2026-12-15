@@ -822,6 +822,10 @@
                         "ticker"
                       ]
                     },
+                    "headlines": {
+                      "default": true,
+                      "type": "boolean"
+                    },
                     "source": {
                       "default": "yahoo",
                       "type": "string",
