@@ -24,6 +24,7 @@ tiles: ivory
 background:
   # A folder of photos, relative to this file. Marquee shows one at a time,
   # fading to the next every `every` minutes. Drop new photos in at any time.
+  # Moving the mouse shows a button in the bottom-left corner to skip ahead.
   # folder: photos
   # every: 60
   #

@@ -43,7 +43,7 @@ pages:
               - { name: GitHub, abbr: GH, url: "https://github.com" }
 ```
 
-With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
+With two or more photos in the folder, moving the mouse shows a small button in the bottom-left corner that skips to the next one on that screen. With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
 
 ### Tiles that grow when something happens
 
