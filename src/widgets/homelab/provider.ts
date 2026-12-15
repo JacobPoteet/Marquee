@@ -8,8 +8,16 @@ export const HISTORY = 24;
 
 type Homelab = WidgetOf<"homelab">;
 
+// A service counts as down for the wall once it has failed this long.
+export const DOWN_FOR = 60_000;
+
 export const homelabProvider: Provider<Homelab> = {
   every: (widget) => widget.every * 1000,
+  activity: {
+    level: (_widget, data, now) =>
+      (data as HomelabData).services.some((s) => !s.up && now - Date.parse(s.since) >= DOWN_FOR) ? "alert" : "quiet",
+    settle: 2 * 60_000,
+  },
   async fetch(widget, signal, memory): Promise<HomelabData> {
     const results = await Promise.all(widget.services.map((service) => checkService(service.check ?? service.url, signal)));
     const now = new Date().toISOString();

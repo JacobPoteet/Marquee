@@ -32,4 +32,9 @@ export type ArrData = {
   radarr?: AppResult<{ movies: number; missing: number; queued: number }>;
   prowlarr?: AppResult<{ grabs: number; queries: number; failures: number }>;
   upcoming: Upcoming[];
+  // Episodes and films imported in the last ADDED_MS, newest first. The tile
+  // grows to show them.
+  added?: Upcoming[];
 };
+
+export const ADDED_MS = 30 * 60_000;

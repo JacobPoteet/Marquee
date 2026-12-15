@@ -11,6 +11,7 @@ import type { ArrData } from "./schema.ts";
 let server: Server;
 let base = "";
 const hits: string[] = [];
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString();
 
 beforeAll(async () => {
@@ -33,6 +34,12 @@ beforeAll(async () => {
       ]);
     if (app === "radarr" && path === "api/v3/calendar")
       return json([{ title: "A Film", hasFile: false, inCinemas: day(-30), digitalRelease: day(3) }]);
+    if (app === "sonarr" && path === "api/v3/history/since" && url.searchParams.get("eventType") === "3")
+      return json([
+        { date: minutesAgo(4), series: { title: "New Show" }, episode: { seasonNumber: 2, episodeNumber: 5 } },
+        { date: minutesAgo(5), series: { title: "New Show" }, episode: { seasonNumber: 2, episodeNumber: 5 } },
+      ]);
+    if (app === "radarr" && path === "api/v3/history/since") return json([{ date: minutesAgo(2), movie: { title: "Fresh Film", year: 2026 } }]);
     if (app === "prowlarr" && path === "api/v1/indexerstats")
       return json({ indexers: [{ numberOfGrabs: 5, numberOfQueries: 40, numberOfFailedQueries: 1 }, { numberOfGrabs: 2, numberOfQueries: 9 }] });
     response.writeHead(404).end();
@@ -63,6 +70,15 @@ describe("arr provider", () => {
     expect(data.radarr).toEqual({ ok: true, movies: 2, missing: 1, queued: 0 });
     expect(data.prowlarr).toEqual({ ok: true, grabs: 7, queries: 49, failures: 1 });
     expect(data.upcoming.map((u) => `${u.title} ${u.detail}`)).toEqual(["Sooner Show S1 E1", "Later Show S3 E7", "A Film Digital release"]);
+  });
+
+  it("lists what was just imported, newest first, once per episode, and grows while it is new", async () => {
+    const { widget: arr } = widget(all());
+    const data = (await arrProvider.fetch(arr, new AbortController().signal, new Map())) as ArrData;
+    expect(data.added?.map((a) => `${a.title} ${a.detail}`)).toEqual(["Fresh Film 2026", "New Show S2 E5"]);
+    const level = arrProvider.activity!.level;
+    expect(level(arr, data, Date.now())).toBe("active");
+    expect(level(arr, data, Date.now() + 31 * 60_000)).toBe("quiet");
   });
 
   it("reads the big lists once per 15 minutes", async () => {

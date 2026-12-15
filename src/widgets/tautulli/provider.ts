@@ -33,6 +33,11 @@ type Library = { section_type?: string; count?: string | number };
 export const tautulliProvider: Provider<Tautulli> = {
   every: (widget) => widget.every * 1000,
   secret: ["key"],
+  // Busy while anyone streams, and for 2 min after the last one stops.
+  activity: {
+    level: (_widget, data) => ((data as TautulliData).streams.length > 0 ? "active" : "quiet"),
+    settle: 2 * 60_000,
+  },
 
   async fetch(widget, signal, memory): Promise<TautulliData> {
     const [activity, library] = await Promise.all([

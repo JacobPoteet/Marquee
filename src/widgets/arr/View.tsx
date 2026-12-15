@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { AppResult, ArrData, Upcoming } from "./schema.ts";
 
@@ -48,7 +49,11 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
         </ul>
         <p className="arr-foot">{summary(data)}</p>
       </div>
-      {large && <Coming upcoming={data.upcoming} days={widget.days} />}
+      {data.added?.length && widget.size !== "small" && widget.size !== "wide" ? (
+        <JustAdded added={data.added} />
+      ) : (
+        large && <Coming upcoming={data.upcoming} days={widget.days} />
+      )}
     </div>
   );
 }
@@ -72,6 +77,36 @@ function summary(data: ArrData): string {
   if (parts.length === 0) return "Nothing wanted or queued";
   const text = parts.join(", ");
   return text[0]!.toUpperCase() + text.slice(1);
+}
+
+// What Sonarr and Radarr imported in the last half hour, while the tile is
+// grown for it.
+function JustAdded({ added }: { added: Upcoming[] }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <section className="arr-coming arr-added" aria-label="Just added">
+      <h3 className="arr-coming-title">Just added</h3>
+      <ul>
+        {added.map((item) => (
+          <li key={`${item.app}${item.title}${item.detail}`} className="arr-coming-item">
+            <span className="arr-coming-name">{item.title}</span>
+            <span className="arr-coming-detail">
+              {item.detail}, {item.app === "sonarr" ? "Sonarr" : "Radarr"}, {ago(Date.parse(item.at), now)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function ago(then: number, now: number): string {
+  const minutes = Math.round((now - then) / 60_000);
+  return minutes < 1 ? "just now" : `${minutes} min ago`;
 }
 
 function Coming({ upcoming, days }: { upcoming: Upcoming[]; days: number }) {
