@@ -386,25 +386,47 @@ a {
 .tickers {
   display: flex;
   flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 2.5rem 2.5rem;
 }
 
+/* A pill: the name and a live dot, a hairline, then the crawl. */
 .tile.tile-band {
   flex: none;
-  height: 4.25rem;
+  height: 3.6rem;
   flex-direction: row;
   align-items: center;
-  gap: 1.75rem;
-  padding: 0 2.5rem;
-  border-radius: 0;
-  border-width: 1px 0 0;
+  gap: 0;
+  padding: 0;
+  border-radius: 999px;
 }
 
 .tile-band .tile-head {
   flex: none;
+  height: 100%;
+  padding: 0 1.5rem;
+  border-right: 1px solid var(--tile-edge);
 }
 
 .tile-band .tile-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   font-size: 1.6rem;
+}
+
+.tile-band .tile-title::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-clay-light);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.tile-band .news-crawl-wrap,
+.tile-band .stk-crawl {
+  padding-left: 1.5rem;
 }
 
 .tile-band .news-crawl-wrap,
@@ -419,17 +441,12 @@ a {
 }
 
 .tile-band .news-crawl-title {
-  font-size: 1.45rem;
+  font-family: var(--font-sans);
+  font-size: 1.2rem;
 }
 
 .tile-band .stk-crawl-price {
   font-size: 1.6rem;
-}
-
-/* The ticker covers the bottom-left corner, so the button moves to the top. */
-:root:has(.tickers) .backdrop-next {
-  top: 0.6rem;
-  bottom: auto;
 }
 
 @media (max-aspect-ratio: 1/1), (max-width: 700px) {
@@ -440,12 +457,14 @@ a {
   .tickers {
     position: sticky;
     bottom: 0;
+    padding: 0 1rem 1rem;
   }
   .tile.tile-band {
     min-height: 0;
-    height: 3.75rem;
+    height: 3.25rem;
+  }
+  .tile-band .tile-head {
     padding: 0 1rem;
-    gap: 1rem;
   }
 }
 
@@ -498,8 +517,8 @@ a {
 }
 
 /* Cut-off text (ScrollText): one line that slides to show its end and back,
-   like a long track title on an iPod. It rests at each end, and fades at the
-   edge it is cut at. The element keeps its own font and overflow: hidden. */
+   like a long track title on an iPod. It rests at each end, fades back to
+   the start, and fades at the edge it is cut at. The element keeps its own font and overflow: hidden. */
 
 .scroll-text-inner {
   display: inline-block;
@@ -511,14 +530,18 @@ a {
 }
 
 .scroll-text.is-scrolling > .scroll-text-inner {
-  animation: scroll-text var(--scroll-loop) ease-in-out var(--scroll-start) infinite;
+  animation: scroll-text var(--scroll-loop) linear var(--scroll-start) infinite;
 }
 
+/* Rest, slide to the end (1.5em past the cut, so the end clears the fade),
+   rest, then fade out and fade back in at the start rather than sliding back. */
 @keyframes scroll-text {
-  0%, 20% { transform: translateX(0); }
-  /* 1.5em past the cut, so the end clears the fade. */
-  70%, 85% { transform: translateX(calc(var(--scroll-by) - 1.5em)); }
-  100% { transform: translateX(0); }
+  0%, 15% { transform: translateX(0); opacity: 1; animation-timing-function: ease-in-out; }
+  75% { transform: translateX(calc(var(--scroll-by) - 1.5em)); opacity: 1; }
+  88% { transform: translateX(calc(var(--scroll-by) - 1.5em)); opacity: 1; animation-timing-function: ease-in; }
+  92% { transform: translateX(calc(var(--scroll-by) - 1.5em)); opacity: 0; }
+  92.01% { transform: translateX(0); opacity: 0; animation-timing-function: ease-out; }
+  100% { transform: translateX(0); opacity: 1; }
 }
 
 /* Still, it is cut off with an ellipsis as before. */
