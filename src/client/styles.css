@@ -19,6 +19,8 @@
   --color-grey-400: #b0aea5;
   --color-grey-300: #d1cfc5;
   --color-olive: #4f6634;
+  /* Olive for small status dots, which read as grey in the darker olive. */
+  --color-olive-light: #649230;
   --color-clay: #a84a2e;
   --color-clay-light: #d97757;
 }
@@ -858,10 +860,11 @@ a {
 }
 
 .lab-dot {
-  width: 0.45rem;
-  height: 0.45rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: none;
   border-radius: 50%;
-  background: var(--up);
+  background: var(--color-olive-light);
 }
 
 .lab-icon {
