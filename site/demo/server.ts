@@ -38,6 +38,7 @@ class DemoServer {
   #runtime: WidgetRuntime;
   #levels = new Map<string, string>();
   #names: string[] = [];
+  #standby = new Set<number>();
 
   constructor() {
     const providers: Providers = {};
@@ -72,6 +73,7 @@ class DemoServer {
     if (result.ok) {
       this.state = { config: result.clientConfig, errors: [], loadedAt: new Date().toISOString() };
       this.#names = result.config.pages[0]?.widgets.map((w) => w.title ?? label[w.type] ?? w.type) ?? [];
+      this.#standby = new Set(result.config.pages[0]?.widgets.flatMap((w, i) => (w.show === "standby" ? [i] : [])) ?? []);
       this.#runtime.apply(result.config);
     } else {
       this.state = { config: this.state.config, errors: result.errors, loadedAt: new Date().toISOString() };
@@ -107,6 +109,8 @@ class DemoServer {
 
   // A line in the director's log for each level it grants.
   #note(id: string, state: WidgetState): void {
+    const index = Number(id.split(".")[1]);
+    if (this.#standby.has(index)) return this.#noteStandby(id, index, state);
     const level = state.spotlight ? "spotlight" : (state.level ?? "quiet");
     const before = this.#levels.get(id) ?? "quiet";
     if (level === before) return;
@@ -122,6 +126,18 @@ class DemoServer {
             : before === "spotlight"
               ? `${name} hands back the spotlight`
               : `${name} settles and gives its room back`;
+    this.#write({ at: Date.now(), kind: "grant", text });
+  }
+
+  // A standby widget comes onto the wall in an idle tile's place, or in room
+  // of its own, and leaves when it goes quiet.
+  #noteStandby(id: string, index: number, state: WidgetState): void {
+    const where = state.level ? `on:${state.takes ?? ""}` : "off";
+    if ((this.#levels.get(id) ?? "off") === where) return;
+    this.#levels.set(id, where);
+    const name = this.#names[index] ?? id;
+    const taken = state.takes ? this.#names[Number(state.takes.split(".")[1])] : undefined;
+    const text = !state.level ? `${name} goes back on standby` : taken ? `${name} takes the idle ${taken} tile's place` : `${name} comes onto the wall, and quiet tiles shrink to make room`;
     this.#write({ at: Date.now(), kind: "grant", text });
   }
 

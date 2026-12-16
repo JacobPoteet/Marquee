@@ -14,6 +14,11 @@
 #   busy: large    the size while busy; auto (the default) is one step up,
 #                  none keeps the tile still
 #   shrink: false  never give up room to a busy neighbour
+#   show: standby  stay off the wall until busy, then take an idle tile's
+#                  place (Plex with nobody watching, markets shut); off
+#                  keeps the widget here with no tile
+#   replaces: [tautulli, Markets]  the tiles a standby widget may take, in
+#                  order, by type or title; unset, the last listed idle one
 
 title: Marquee
 
