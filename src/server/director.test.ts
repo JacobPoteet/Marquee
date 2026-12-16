@@ -63,4 +63,52 @@ describe("director", () => {
     director.step(new Map([["0.0", want("quiet", true)]]), 10 * MIN);
     expect(levelsOf(director.step(new Map([["0.0", want("quiet", false)]]), 10 * MIN + S))).toEqual({ "0.0": "quiet" });
   });
+
+  describe("standby", () => {
+    const takesOf = (grants: Map<string, { takes?: string }>) => Object.fromEntries([...grants].flatMap(([id, g]) => (g.takes ? [[id, g.takes]] : [])));
+    const idle = (level: Level = "quiet"): Want => ({ level, spotlight: false, idle: true });
+    const standby = (level: Level, candidates: string[]): Want => ({ level, spotlight: false, standby: candidates });
+
+    it("hands a busy standby widget the first idle tile it may take, and lets it go once quiet", () => {
+      const director = new Director({ gap: 0, idle: 0, hold: 0 }, 0);
+      const wants = (level: Level) => new Map([["0.0", want("quiet")], ["0.1", idle()], ["0.2", idle()], ["0.3", standby(level, ["0.0", "0.2", "0.1"])]]);
+      expect(takesOf(director.step(wants("quiet"), 0))).toEqual({});
+      // 0.0 is not idle, so the next in line goes.
+      expect(takesOf(director.step(wants("active"), S))).toEqual({ "0.3": "0.2" });
+      expect(takesOf(director.step(wants("active"), 2 * S))).toEqual({ "0.3": "0.2" });
+      expect(takesOf(director.step(wants("quiet"), 3 * S))).toEqual({});
+    });
+
+    it("gives a tile its place back once it stops being idle, and moves the standby widget on", () => {
+      const director = new Director({ gap: 0, idle: 0, hold: 0 }, 0);
+      const both = new Map([["0.0", idle()], ["0.1", idle()], ["0.2", standby("active", ["0.0", "0.1"])]]);
+      expect(takesOf(director.step(both, 0))).toEqual({ "0.2": "0.0" });
+      const busy = new Map([["0.0", want("quiet")], ["0.1", idle()], ["0.2", standby("active", ["0.0", "0.1"])]]);
+      expect(takesOf(director.step(busy, S))).toEqual({ "0.2": "0.1" });
+      const none = new Map([["0.0", want("quiet")], ["0.1", want("quiet")], ["0.2", standby("active", ["0.0", "0.1"])]]);
+      expect(takesOf(director.step(none, 2 * S))).toEqual({});
+    });
+
+    it("never gives two standby widgets the same tile, nor takes a busy one", () => {
+      const director = new Director({ gap: 0, idle: 0, hold: 0 }, 0);
+      const wants = new Map([["0.0", idle("active")], ["0.1", idle()], ["0.2", standby("alert", ["0.0", "0.1"])], ["0.3", standby("alert", ["0.0", "0.1"])]]);
+      director.step(wants, 0);
+      expect(takesOf(director.step(wants, 0))).toEqual({ "0.2": "0.1" });
+    });
+
+    it("waits its turn to come onto the wall like any tile that grows", () => {
+      const director = new Director({ gap: 20 * S, idle: 0, hold: 0 }, 0);
+      director.step(new Map([["0.0", want("active")], ["0.1", idle()], ["0.2", standby("quiet", ["0.1"])]]), 0);
+      const wants = new Map([["0.0", want("active")], ["0.1", idle()], ["0.2", standby("active", ["0.1"])]]);
+      expect(takesOf(director.step(wants, 5 * S))).toEqual({});
+      expect(takesOf(director.step(wants, 20 * S))).toEqual({ "0.2": "0.1" });
+    });
+
+    it("never shows off a tile a standby widget has taken", () => {
+      const director = new Director({ gap: 0, idle: 10 * MIN, hold: 2 * MIN }, 0);
+      const wants = new Map([["0.0", { ...idle(), spotlight: true }], ["0.1", standby("active", ["0.0"])]]);
+      director.step(wants, 0);
+      expect(levelsOf(director.step(wants, 20 * MIN))).toEqual({ "0.0": "quiet", "0.1": "active" });
+    });
+  });
 });

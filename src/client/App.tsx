@@ -20,9 +20,9 @@ export function App() {
   useAwake();
 
   const pageWidgets = config?.pages[0]?.widgets;
-  const { places, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
+  const { places, hidden, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
   // News or stocks shown as a ticker, in a band under the grid.
-  const tickers = (pageWidgets ?? NONE).flatMap((widget, index) => (isTicker(widget) ? [{ widget, index }] : []));
+  const tickers = (pageWidgets ?? NONE).flatMap((widget, index) => (isTicker(widget) && !hidden.has(index) ? [{ widget, index }] : []));
   const [floating, setFloating] = useState<string | null>(null);
 
   // Typing anywhere on the wall opens search: the search tile takes the key,
@@ -60,7 +60,7 @@ export function App() {
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">
             {config.pages[0].widgets.map((widget, index) =>
-              isTicker(widget) ? null : (
+              isTicker(widget) || hidden.has(index) ? null : (
                 <Tile
                   key={index}
                   widget={widget}

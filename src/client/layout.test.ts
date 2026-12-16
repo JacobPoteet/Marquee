@@ -237,4 +237,53 @@ describe("fit", () => {
     expect(valid(layout)).toBe(true);
     expect(layout.homelab!.size).toBe("large");
   });
+
+describe("standby tiles", () => {
+  const standby = (id: string, size: TileSize, level: Level = "quiet", takes?: string): Item => ({ ...item(id, size, null, level), standby: true, ...(takes && { takes }) });
+
+  it("leaves a quiet standby tile out of the home layout", () => {
+    expect(fit([...wall(), standby("sports", "wide")])).toEqual(pack(wall()));
+    expect(homeLayout([...wall(), standby("sports", "large")])).toEqual(pack(wall()));
+    expect(cellsAsked([...wall(), standby("sports", "large")])).toBe(cellsAsked(wall()));
+  });
+
+  it("swaps a busy standby tile into the place of the tile it takes, at that size, and moves nothing else", () => {
+    const home = pack(wall())!;
+    const layout = fit([...wall(), standby("sports", "wide", "active", "plex")])!;
+    expect(layout.plex).toBeUndefined();
+    expect(layout.sports).toEqual(home.plex);
+    for (const id of Object.keys(home)) if (id !== "plex") expect(layout[id]).toEqual(home[id]);
+  });
+
+  it("makes room for a busy standby tile with nothing to take by shrinking quiet tiles, the last listed first", () => {
+    // The wall has two cells free; a large tile needs two more.
+    const wide = fit([...wall(), standby("sports", "wide", "active")])!;
+    expect(wide.sports!.size).toBe("wide");
+    expect(wide.bookmarks!.size).toBe("wide");
+    const layout = fit([...wall(), standby("sports", "large", "active")])!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.sports!.size).toBe("large");
+    expect(layout.bookmarks!.size).toBe("small");
+    for (const id of Object.keys(pack(wall())!)) expect(layout[id]).toBeDefined();
+  });
+
+  it("brings a standby tile with nothing to take in at its busy size", () => {
+    const layout = fit([...wall(), { ...standby("plex2", "small", "active"), busy: "wide" }])!;
+    expect(layout.plex2!.size).toBe("wide");
+  });
+
+  it("keeps a busy standby tile off the wall when even shrinking finds no room", () => {
+    const pinned = wall({}, true).map((it) => ({ ...it, shrink: false }));
+    const layout = fit([...pinned, standby("sports", "large", "active")])!;
+    expect(layout.sports).toBeUndefined();
+    expect(layout).toEqual(pack(pinned));
+  });
+
+  it("still lets other tiles grow beside a standby tile in a taken place", () => {
+    const layout = fit([...wall({ homelab: "active" }), standby("sports", "small", "active", "plex")])!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.homelab!.size).toBe("large");
+    expect(layout.sports!.size).toBe("small");
+  });
+});
 });

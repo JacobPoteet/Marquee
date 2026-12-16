@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardConfig } from "../shared/schema.ts";
 import type { Providers, WidgetState } from "../widgets/provider.ts";
 import { parseConfig } from "./config.ts";
-import { describe as describeError, WidgetRuntime } from "./runtime.ts";
+import { candidates, describe as describeError, WidgetRuntime } from "./runtime.ts";
 
 // The runtime runs whatever providers it is given, so these tests hand the
 // clock widget a fake one.
@@ -109,6 +109,14 @@ describe("WidgetRuntime", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(Object.keys(runtime.states)).toEqual(["0.2"]);
+  });
+
+  it("gives no timer or state to a widget switched off with show: off", async () => {
+    const fetch = vi.fn(async () => ({}));
+    start({ clock: { every: () => 5000, fetch } }, "pages: [{ name: Home, widgets: [{ type: clock, show: off }, { type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(Object.keys(runtime.states)).toEqual(["0.1"]);
   });
 
   it("fetches again each interval but pushes only real changes", async () => {
@@ -317,5 +325,54 @@ describe("describe", () => {
   it("keeps a provider's own words", () => {
     expect(describeError(new Error("API key refused"), live)).toBe("API key refused");
     expect(describeError("nope", live)).toBe("The request failed");
+  });
+});
+
+describe("standby", () => {
+  it("sends a busy standby widget the idle tile it takes, and drops it once the tile is busy", async () => {
+    let plex = 0;
+    let game = false;
+    start(
+      {
+        tautulli: { every: () => 10_000, fetch: async () => ({ plex }), idle: (_w, d) => (d as { plex: number }).plex === 0 },
+        clock: { every: () => 10_000, fetch: async () => ({ game }), activity: { level: (_w, d) => ((d as { game: boolean }).game ? "active" : "quiet") } },
+      },
+      `{ director: { gap: 0 }, pages: [{ name: Home, widgets: [
+        { type: tautulli, url: "http://t", key: k },
+        { type: clock, show: standby, replaces: [tautulli] },
+      ] }] }`,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runtime.states["0.1"]?.takes).toBeUndefined();
+    game = true;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.1"]).toMatchObject({ level: "active", takes: "0.0" });
+    plex = 1;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.1"]?.level).toBe("active");
+    expect(runtime.states["0.1"]?.takes).toBeUndefined();
+  });
+
+  it("never offers a standby widget for the spotlight", async () => {
+    start(
+      { clock: { every: () => 10_000, fetch: async () => ({}), spotlight: { has: () => true, inPlace: true } } },
+      "{ director: { gap: 0, idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [{ type: clock, show: standby }] }] }",
+    );
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+  });
+});
+
+describe("candidates", () => {
+  const widgets = (text: string) => config(`pages: [{ name: Home, widgets: [${text}] }]`).pages[0]!.widgets;
+
+  it("takes the tiles replaces names, by type or title, in that order", () => {
+    const page = widgets(`{ type: stocks, symbols: [AAPL] }, { type: clock, title: Den }, { type: tautulli, url: "http://t", key: k }, { type: clock, show: standby, replaces: [tautulli, Markets, Nowhere] }`);
+    expect(candidates(page, 3)).toEqual([2, 0]);
+  });
+
+  it("falls back to every tile on the wall, the last listed first, skipping tickers, standby and off tiles", () => {
+    const page = widgets(`{ type: clock }, { type: stocks, view: ticker, symbols: [AAPL] }, { type: clock, show: off }, { type: clock, show: standby }, { type: clock }, { type: clock, show: standby }`);
+    expect(candidates(page, 5)).toEqual([4, 0]);
   });
 });

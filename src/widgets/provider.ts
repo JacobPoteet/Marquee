@@ -36,6 +36,10 @@ export type Provider<W extends Widget = Widget> = {
   activity?: Activity<W>;
   // What the widget can show off when the wall has been still.
   spotlight?: Spotlight<W>;
+  // Whether the tile has nothing worth looking at right now, such as Plex
+  // with nobody watching or markets that are shut, so a standby widget may
+  // take its place. Widgets without it are never taken.
+  idle?: (widget: W, data: unknown, now: number) => boolean;
 };
 
 // quiet: the tile keeps its configured size.
@@ -96,4 +100,7 @@ export type WidgetState = {
   // Set while the director shows this tile off on a still wall, rather than
   // for something that happened.
   spotlight?: boolean;
+  // For a standby widget on the wall: the id of the idle tile whose place it
+  // takes. Absent while busy means it needs room of its own.
+  takes?: string;
 };
