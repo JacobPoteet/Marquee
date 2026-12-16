@@ -169,9 +169,12 @@ async function decode(file: Uint8Array): Promise<(() => Promise<Pixels>)[]> {
   const loaded = libheifModule as LibHeif | (() => Promise<LibHeif>);
   const libheif = typeof loaded === "function" ? await loaded() : loaded;
   // Mac wallpapers are tiled into more pieces than libheif's default limit
-  // of 1000 items allows. max_items sits at byte 28 of heif_security_limits.
+  // of 1000 items allows, and one with many frames holds more than the
+  // default 100 properties in its ipco box. In heif_security_limits,
+  // max_items sits at byte 28 and max_children_per_box at byte 60.
   const limits = libheif._heif_get_global_security_limits();
   libheif.HEAPU32[limits / 4 + 7] = 100_000;
+  libheif.HEAPU32[limits / 4 + 15] = 100_000;
   const images = new libheif.HeifDecoder().decode(file);
   if (images.length === 0) throw new Error("libheif found no images in that file");
   return images.map((image: HeifImage) => async () => {
