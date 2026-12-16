@@ -54,7 +54,7 @@ export function App() {
 
   return (
     <>
-      <Backdrop background={config?.background} theme={theme} dark={dark} phase={phase} edit={edit} />
+      <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} edit={edit} />
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">

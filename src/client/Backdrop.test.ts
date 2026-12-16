@@ -55,9 +55,16 @@ describe("sourceOf", () => {
     expect(sourceOf(background, false, 0.5, frames).dimmed).toBe(false);
   });
 
-  it("holds the valley while a folder's frames load", () => {
+  it("waits for a folder's frames without the valley, and lets the valley stand in once the server has answered without them", () => {
     const background = { ...base, wallpapers: [{ name: "Fuji", folder: "wallpapers/fuji" }], wallpaper: "Fuji" };
-    expect(sourceOf(background, false, null, {})).toEqual({ key: "Fuji", dimmed: false });
+    expect(sourceOf(background, false, null, {}, false)).toEqual({ key: "Fuji", dimmed: false, waiting: true });
+    expect(sourceOf(background, false, null, {}, true)).toEqual({ key: "Fuji", dimmed: false });
+  });
+
+  it("carries the frame's small copy to draw while the frame loads", () => {
+    const background = { ...base, wallpapers: [{ name: "Fuji", folder: "wallpapers/fuji" }], wallpaper: "Fuji" };
+    const withThumbs: Dynamic = { ...fuji, frames: fuji.frames.map((frame, i) => ({ ...frame, thumb: `/f${i}-thumb.jpg` })) };
+    expect(sourceOf(background, false, null, { Fuji: withThumbs })).toEqual({ key: "Fuji", image: "/f2.jpg", thumb: "/f2-thumb.jpg", dimmed: false });
   });
 
   it("keeps the old order with nothing chosen: a folder, then an image, then the valley", () => {

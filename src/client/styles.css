@@ -125,6 +125,16 @@ a {
   animation: backdrop-in 4s ease both;
 }
 
+/* A dynamic wallpaper frame's small copy, blurred, while the frame loads. */
+.backdrop > .backdrop-thumb {
+  filter: blur(24px);
+  transform: scale(1.06);
+}
+
+.backdrop > .backdrop-thumb.is-dimmed {
+  filter: blur(24px) brightness(0.5) saturate(0.8);
+}
+
 @keyframes backdrop-in {
   from { opacity: 0; }
 }

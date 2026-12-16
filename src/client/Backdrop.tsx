@@ -8,6 +8,8 @@ export type Background = NonNullable<DashboardConfig["background"]>;
 export type Theme = DashboardConfig["theme"];
 
 type Props = {
+  // False until the first config arrives, when nothing is known to show.
+  known: boolean;
   background: Background | undefined;
   theme: Theme;
   dark: boolean;
@@ -21,24 +23,31 @@ type Props = {
 // so the wall never sits on a flat colour. Each new picture fades in over the
 // last, so a dynamic wallpaper's next frame, or a switch to dark, fades too.
 // A button in the bottom-left margin opens the wallpaper sheet.
-export function Backdrop({ background, theme, dark, phase, edit }: Props) {
-  const dynamics = useDynamics(background);
-  const source = sourceOf(background, dark, phase, dynamics);
-  const { current, previous, count, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000);
+export function Backdrop({ known, background, theme, dark, phase, edit }: Props) {
+  const { dynamics, settled } = useDynamics(background);
+  const source = sourceOf(background, dark, phase, dynamics, settled);
+  const { current, previous, count, ready, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000);
   const [open, setOpen] = useState(false);
   const shade = background?.dim ?? 0;
   const blur = background?.blur ?? 0;
   // A photo with no dark version steps down with the room instead.
   const dimmed = source.dimmed ? "is-dimmed" : "";
 
+  // The valley is for when it is chosen or nothing else can show. While a
+  // picture is on its way the wall holds its plain colour, or the frame's
+  // small blurred copy, and the picture fades in over that: no valley
+  // flashing up first on every load.
+  const valley = known && (source.key === "valley" || (!source.waiting && ready && !current));
+
   // Only the photo on screen and the one fading out are in the page, so a
   // folder of hundreds of photos costs two decoded images, not hundreds.
   return (
     <>
       <div className="backdrop" aria-hidden="true" style={blur ? { filter: `blur(${blur}px)`, inset: `${-blur * 2}px` } : undefined}>
-        <Valley night={dark} />
+        {valley && <Valley night={dark} />}
+        {source.thumb && <img key={source.thumb} src={source.thumb} alt="" className={`backdrop-thumb ${dimmed}`.trim()} />}
         {previous && <img key={previous} src={previous} alt="" className={dimmed} />}
-        {current && <img key={current} src={current} alt="" className={`${previous ? "backdrop-in" : ""} ${dimmed}`.trim()} />}
+        {current && <img key={current} src={current} alt="" className={`backdrop-in ${dimmed}`.trim()} />}
         {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
       </div>
       <WallpaperButton onOpen={() => setOpen(true)} />
@@ -75,11 +84,12 @@ function WallpaperButton({ onOpen }: { onOpen: () => void }) {
 }
 
 // Every dynamic wallpaper's frames, by name: two links make their own, and a
-// folder's come from the server once per change to the list.
-export function useDynamics(background: Background | undefined): Record<string, Dynamic> {
+// folder's come from the server once per change to the list. `settled` turns
+// true once the server has answered for the list as it is now.
+export function useDynamics(background: Background | undefined): { dynamics: Record<string, Dynamic>; settled: boolean } {
   const wallpapers = background?.wallpapers;
   const key = JSON.stringify(wallpapers ?? []);
-  const [fetched, setFetched] = useState<Record<string, Dynamic>>({});
+  const [fetched, setFetched] = useState<{ key: string; dynamics: Record<string, Dynamic> }>({ key: "", dynamics: {} });
   useEffect(() => {
     let live = true;
     const folders = (wallpapers ?? []).filter((wallpaper) => wallpaper.folder);
@@ -93,7 +103,7 @@ export function useDynamics(background: Background | undefined): Record<string, 
         }
       }),
     ).then((entries) => {
-      if (live) setFetched(Object.fromEntries(entries.filter((entry) => entry !== null)));
+      if (live) setFetched({ key, dynamics: Object.fromEntries(entries.filter((entry) => entry !== null)) });
     });
     return () => {
       live = false;
@@ -102,29 +112,36 @@ export function useDynamics(background: Background | undefined): Record<string, 
     // wallpapers is no reason to fetch again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  const all: Record<string, Dynamic> = { ...fetched };
+  const all: Record<string, Dynamic> = { ...fetched.dynamics };
   for (const wallpaper of wallpapers ?? []) {
     const own = linkFrames(wallpaper);
     if (own) all[wallpaper.name] = own;
   }
-  return all;
+  return { dynamics: all, settled: fetched.key === key };
 }
 
-export type Source = { key: string; folder?: string; image?: string; dimmed: boolean };
+// `thumb` is the frame's small copy, drawn blurred while the frame loads.
+// `waiting` means a picture is coming that is not known yet.
+export type Source = { key: string; folder?: string; image?: string; thumb?: string; dimmed: boolean; waiting?: true };
 
 // What the backdrop shows. `wallpaper` names a dynamic wallpaper, `valley`,
 // `folder` or `image`; with none named, or a name that is gone, a folder
 // wins, then `image`, then the valley, as before wallpapers existed. A
 // dynamic wallpaper shows its frame for the sun now, or its light or dark
 // frame when the wall does not follow the sun.
-export function sourceOf(background: Background | undefined, dark: boolean, phase: number | null, dynamics: Record<string, Dynamic>): Source {
+export function sourceOf(background: Background | undefined, dark: boolean, phase: number | null, dynamics: Record<string, Dynamic>, settled = true): Source {
   const pick = background?.wallpaper;
   const chosen = background?.wallpapers.find((wallpaper) => wallpaper.name === pick);
   if (chosen) {
     const dynamic = dynamics[chosen.name];
-    // A folder's frames are still on their way: hold the valley meanwhile.
     const shown = dynamic ? chooseFrame(dynamic, dark, phase) : null;
-    return shown ? { key: chosen.name, image: shown.frame.src, dimmed: shown.dimmed } : { key: chosen.name, dimmed: false };
+    if (shown) {
+      const { src, thumb } = shown.frame;
+      return { key: chosen.name, image: src, ...(thumb ? { thumb } : {}), dimmed: shown.dimmed };
+    }
+    // A folder's frames are still on their way; once the server has answered
+    // without them, the valley stands in.
+    return settled ? { key: chosen.name, dimmed: false } : { key: chosen.name, dimmed: false, waiting: true };
   }
   if (pick === "valley") return { key: "valley", dimmed: false };
   if (pick === "image" && background?.image) return { key: "image", image: background.image, dimmed: dark };
@@ -149,8 +166,12 @@ export function nextPhoto(photos: readonly string[], current: string | null): st
 
 // A single image, or a folder listed again before each change, so a photo
 // dropped into the folder joins the rotation on screens already open.
-function usePhotoCycle(folder: string | undefined, image: string | undefined, everyMs: number): { current: string | null; previous: string | null; count: number; skip: () => void } {
+// `ready` turns true once the first look for a picture has finished.
+function usePhotoCycle(folder: string | undefined, image: string | undefined, everyMs: number): { current: string | null; previous: string | null; count: number; ready: boolean; skip: () => void } {
   const [current, setCurrent] = useState<string | null>(null);
+  // Which picture the last finished look was for; ready while it is this one.
+  const wanted = `${folder ?? ""}|${image ?? ""}`;
+  const [lookedFor, setLookedFor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
   const [count, setCount] = useState(0);
   // Moves to the next photo now and restarts the wait, so a skipped-to photo
@@ -177,7 +198,10 @@ function usePhotoCycle(folder: string | undefined, image: string | undefined, ev
       if (!live) return;
       setCount(photos.length);
       const next = nextPhoto(photos, shown.current);
-      if (next === shown.current) return;
+      if (next === shown.current) {
+        setLookedFor(wanted);
+        return;
+      }
       // Fade in only once the photo has loaded, so it never draws half-loaded.
       if (next) await preload(next);
       if (!live) return;
@@ -185,6 +209,7 @@ function usePhotoCycle(folder: string | undefined, image: string | undefined, ev
       shown.current = next;
       setPrevious(last);
       setCurrent(next);
+      setLookedFor(wanted);
       clearTimeout(fade);
       fade = setTimeout(() => live && setPrevious(null), FADE_MS + 500);
     };
@@ -200,10 +225,10 @@ function usePhotoCycle(folder: string | undefined, image: string | undefined, ev
       clearInterval(id);
       clearTimeout(fade);
     };
-  }, [folder, image, everyMs]);
+  }, [folder, image, everyMs, wanted]);
 
   const skip = useCallback(() => skipRef.current(), []);
-  return { current, previous, count, skip };
+  return { current, previous, count, ready: lookedFor === wanted, skip };
 }
 
 function preload(src: string): Promise<void> {
