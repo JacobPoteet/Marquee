@@ -25,7 +25,7 @@ export function News({ widget, state }: ViewProps<"news">) {
   return (
     <div className={`news news-${widget.size}`}>
       {showTop && (
-        <a className="news-top" href={top.link ?? undefined} target="_blank" rel="noreferrer">
+        <a className="news-top" href={top.link ?? undefined} rel="noreferrer">
           <span className="news-top-head">
             <span className={`news-top-label${lead!.kind === "breaking" ? " is-breaking" : ""}`}>{lead!.kind === "breaking" ? "Breaking" : "Top story"}</span>
             <span className="news-meta">{meta(top, now)}</span>
@@ -37,7 +37,7 @@ export function News({ widget, state }: ViewProps<"news">) {
       <ul className="news-rows">
         {rows.map((story) => (
           <li key={`${story.source}-${story.published}-${story.title}`}>
-            <a className="news-row" href={story.link ?? undefined} target="_blank" rel="noreferrer" title={story.summary || undefined}>
+            <a className="news-row" href={story.link ?? undefined} rel="noreferrer" title={story.summary || undefined}>
               <span className="news-title">{story.title}</span>
               <ScrollText className="news-meta">{meta(story, now)}</ScrollText>
             </a>
@@ -56,7 +56,7 @@ export function News({ widget, state }: ViewProps<"news">) {
 // Headlines in one line that scrolls; drawn twice so the loop has no seam.
 function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null; now: number }) {
   const items = stories.slice(0, 15).map((story) => (
-    <a key={`${story.source}-${story.published}-${story.title}`} className="news-crawl-item" href={story.link ?? undefined} target="_blank" rel="noreferrer">
+    <a key={`${story.source}-${story.published}-${story.title}`} className="news-crawl-item" href={story.link ?? undefined} rel="noreferrer">
       <span className="news-crawl-title">{story.title}</span>
       <span className="news-meta">{meta(story, now)}</span>
     </a>
@@ -67,7 +67,7 @@ function Crawl({ stories, lead, now }: { stories: Story[]; lead: Featured | null
   return (
     <div className="news-crawl-wrap">
       {lead ? (
-        <a className="news-pinned" href={lead.story.link ?? undefined} target="_blank" rel="noreferrer">
+        <a className="news-pinned" href={lead.story.link ?? undefined} rel="noreferrer">
           <span className={`news-top-label${lead.kind === "breaking" ? " is-breaking" : ""}`}>{lead.kind === "breaking" ? "Breaking" : "Top story"}</span>
           <ScrollText className="news-crawl-title news-pinned-title">{lead.story.title}</ScrollText>
           <span className="news-meta">{meta(lead.story, now)}</span>

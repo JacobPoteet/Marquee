@@ -22,7 +22,7 @@ export function Qbittorrent({ widget, state }: ViewProps<"qbittorrent">) {
 
   return (
     <div className={`qb qb-${widget.size}`}>
-      <a className="qb-figure" href={home} target="_blank" rel="noreferrer">
+      <a className="qb-figure" href={home} rel="noreferrer">
         {busy ? (
           <>
             <span className="qb-number">{speed(data.down).value}</span>
@@ -53,7 +53,6 @@ export function Qbittorrent({ widget, state }: ViewProps<"qbittorrent">) {
             <li key={client.name}>
               <a
                 href={widget.clients.find((c) => c.name === client.name)?.url}
-                target="_blank"
                 rel="noreferrer"
                 title={"error" in client ? client.error : undefined}
               >

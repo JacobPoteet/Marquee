@@ -24,7 +24,7 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
 
   if (data.streams.length === 0) {
     return (
-      <a className="plex-idle" href={href} target="_blank" rel="noreferrer">
+      <a className="plex-idle" href={href} rel="noreferrer">
         <span className="plex-idle-head">Nothing playing</span>
         {data.library && <span className="plex-idle-sub">{ready(data.library)}</span>}
       </a>
@@ -42,7 +42,7 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
       <ul className="plex-streams">
         {shown.map((stream) => (
           <li key={stream.id}>
-            <motion.a {...arrive} whileTap={pressRow.whileTap} className={`plex-stream${stream.paused ? " is-paused" : ""}`} href={href} target="_blank" rel="noreferrer">
+            <motion.a {...arrive} whileTap={pressRow.whileTap} className={`plex-stream${stream.paused ? " is-paused" : ""}`} href={href} rel="noreferrer">
               {posters && <Poster src={stream.poster ? asset(stream.poster) : undefined} square={stream.square} />}
               <span className="plex-stream-text">
                 <ScrollText className="plex-stream-title">{stream.title}</ScrollText>

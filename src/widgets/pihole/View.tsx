@@ -14,7 +14,7 @@ export function Pihole({ widget, state }: ViewProps<"pihole">) {
   const foot = widget.size === "tall" || widget.size === "large";
 
   return (
-    <a className={`hole hole-${widget.size}`} href={href} target="_blank" rel="noreferrer">
+    <a className={`hole hole-${widget.size}`} href={href} rel="noreferrer">
       <span className="hole-figure">
         <span className="hole-percent">
           <Num value={data.percent / 100} format={{ style: "percent", maximumFractionDigits: data.percent < 10 ? 1 : 0, minimumFractionDigits: data.percent < 10 ? 1 : 0 }} />

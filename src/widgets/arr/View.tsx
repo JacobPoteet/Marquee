@@ -33,7 +33,7 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
         <ul className="arr-stats">
           {stats.map((stat) => (
             <li key={stat.app}>
-              <motion.a {...press} style={{ originX: 0 }} className="arr-stat" href={stat.url} target="_blank" rel="noreferrer">
+              <motion.a {...press} style={{ originX: 0 }} className="arr-stat" href={stat.url} rel="noreferrer">
                 {"value" in stat ? (
                   <>
                     <span className="arr-number"><Num value={stat.value} /></span>

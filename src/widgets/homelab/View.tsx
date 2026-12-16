@@ -47,7 +47,7 @@ export function Homelab(props: ViewProps<"homelab">) {
       <ul className="lab-chips">
           {rest.map((row) => (
             <li key={row.service.name}>
-              <motion.a {...press} className="lab-chip" href={row.service.url} target="_blank" rel="noreferrer">
+              <motion.a {...press} className="lab-chip" href={row.service.url} rel="noreferrer">
                 <motion.span key={row.status?.since ?? "unchecked"} className="lab-dot" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={transition("pop")} />
                 <ServiceIcon service={row.service} />
                 {row.service.name}
@@ -65,7 +65,7 @@ function Alert({ row }: { row: Row }) {
   const minutes = Math.floor((now - since) / 60_000);
   const age = minutes < 1 ? "Down just now" : minutes < 60 ? `Down for ${minutes} min` : `Down for ${Math.floor(minutes / 60)} h ${minutes % 60} min`;
   return (
-    <motion.a {...arrive} whileTap={press.whileTap} className="lab-alert" href={row.service.url} target="_blank" rel="noreferrer">
+    <motion.a {...arrive} whileTap={press.whileTap} className="lab-alert" href={row.service.url} rel="noreferrer">
       <span className="lab-alert-head">{row.service.name} is down</span>
       <span className="lab-alert-body">
         {row.status?.reason}. {age}.

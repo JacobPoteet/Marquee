@@ -23,7 +23,7 @@ export function Proxmox({ widget, state }: ViewProps<"proxmox">) {
 
   if (widget.size === "small") {
     return (
-      <a className="pve pve-small" href={widget.url} target="_blank" rel="noreferrer">
+      <a className="pve pve-small" href={widget.url} rel="noreferrer">
         <span className="pve-pair">
           <Big label="CPU" share={data.cpu} />
           <Big label="memory" share={share(data.memory)} />
@@ -34,7 +34,7 @@ export function Proxmox({ widget, state }: ViewProps<"proxmox">) {
   }
 
   return (
-    <a className={`pve pve-${widget.size}`} href={widget.url} target="_blank" rel="noreferrer">
+    <a className={`pve pve-${widget.size}`} href={widget.url} rel="noreferrer">
       <span className="pve-bars">
         <Bar label="CPU" value={data.cpu} detail={`${percent(data.cpu)}`} />
         <Bar label="Memory" value={share(data.memory)} detail={of(data.memory)} />

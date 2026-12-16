@@ -214,7 +214,6 @@ function Bookmark({ link, onContextMenu }: { link: Link; onContextMenu?: () => v
       {...press}
       className="bookmark"
       href={link.url}
-      target="_blank"
       rel="noreferrer"
       onContextMenu={
         onContextMenu &&

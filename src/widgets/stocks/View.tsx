@@ -38,7 +38,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   return (
     <>
       {story && (
-        <motion.a key={story.published} {...arrive} whileTap={pressRow.whileTap} style={{ originY: 0 }} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} target="_blank" rel="noreferrer">
+        <motion.a key={story.published} {...arrive} whileTap={pressRow.whileTap} style={{ originY: 0 }} className="stk-story" href={story.link ?? quotePage(data.quotes[0]!.symbol)} rel="noreferrer">
           <span className="stk-story-head">
             <span className="stk-story-dot" aria-hidden="true" />
             Yahoo Finance, {age(story.published, now)}
@@ -49,7 +49,7 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
       <ul className={`stk-rows stk-${widget.size}${story ? " is-compact" : ""}`}>
         {data.quotes.map((row) => (
           <li key={row.symbol}>
-            <motion.a {...pressRow} className="stk-row" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+            <motion.a {...pressRow} className="stk-row" href={quotePage(row.symbol)} rel="noreferrer">
               <span className="stk-symbol" title={failed(row) ? row.symbol : row.name}>
                 {row.label}
                 {widget.size === "large" && !failed(row) && row.name !== row.label && <ScrollText className="stk-name">{row.name}</ScrollText>}
@@ -78,14 +78,14 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
 function Single({ row }: { row: Row }) {
   if (failed(row)) {
     return (
-      <a className="stk-single" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+      <a className="stk-single" href={quotePage(row.symbol)} rel="noreferrer">
         <span className="stk-symbol">{row.label}</span>
         <span className="stk-failed">{row.error}</span>
       </a>
     );
   }
   return (
-    <a className="stk-single" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+    <a className="stk-single" href={quotePage(row.symbol)} rel="noreferrer">
       <span className="stk-symbol" title={row.name}>{row.label}</span>
       <span className="stk-single-price"><Price value={row.price} /></span>
       <span className={`stk-change ${tone(row.percent)}`}><span className="stk-day"><Dir value={row.percent} /><Percent value={row.percent} /></span></span>
@@ -121,12 +121,12 @@ function MoversView({ data, size }: { data: StocksData; size: "wide" | "tall" | 
   return (
     <div className={`mv mv-${size}`}>
       {failed(first) ? (
-        <a className="mv-hero" href={quotePage(first.symbol)} target="_blank" rel="noreferrer">
+        <a className="mv-hero" href={quotePage(first.symbol)} rel="noreferrer">
           <span className="stk-symbol">{first.label}</span>
           <span className="stk-failed">{first.error}</span>
         </a>
       ) : (
-        <a className="mv-hero" href={quotePage(first.symbol)} target="_blank" rel="noreferrer">
+        <a className="mv-hero" href={quotePage(first.symbol)} rel="noreferrer">
           <span className="mv-hero-name">
             <span className="stk-symbol">{first.label}</span>
             {first.name !== first.label && <span className="mv-hero-sub">{first.name}</span>}
@@ -161,7 +161,7 @@ function MoversView({ data, size }: { data: StocksData; size: "wide" | "tall" | 
 function MoverRow({ mover }: { mover: Mover }) {
   return (
     <li>
-      <a className="mv-row" href={quotePage(mover.symbol)} target="_blank" rel="noreferrer" title={`${mover.name}, ${price(mover.price)}`}>
+      <a className="mv-row" href={quotePage(mover.symbol)} rel="noreferrer" title={`${mover.name}, ${price(mover.price)}`}>
         <span className="mv-who">
           <span className="mv-symbol">{mover.symbol}</span>
           {company(mover.name) !== mover.symbol && <span className="mv-company">{company(mover.name)}</span>}
@@ -176,7 +176,7 @@ function MoverRow({ mover }: { mover: Mover }) {
 // the loop has no seam; with reduced motion it sits still and wraps.
 function Crawl({ quotes }: { quotes: Row[] }) {
   const items = quotes.map((row) => (
-    <a key={row.symbol} className="stk-crawl-item" href={quotePage(row.symbol)} target="_blank" rel="noreferrer">
+    <a key={row.symbol} className="stk-crawl-item" href={quotePage(row.symbol)} rel="noreferrer">
       <span className="stk-symbol">{row.label}</span>
       {failed(row) ? (
         <span className="stk-failed">{row.error}</span>
