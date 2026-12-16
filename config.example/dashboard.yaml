@@ -238,6 +238,18 @@ pages:
       #     - MSFT
       #     - { symbol: "^GSPC", label: "S&P 500" }
 
+      # Today and the next few days from ICS feeds. In Google Calendar, the
+      # address is under Settings, your calendar, Integrate calendar, "Secret
+      # address in iCal format". Anyone with it can read the calendar, so it
+      # goes in .env; the server never sends it to a screen. `name` labels a
+      # feed's events when there are several. An event `soon` minutes away
+      # grows the tile. Uncomment once CAL_HOME is in .env.
+      # - type: calendar
+      #   size: tall
+      #   days: 3
+      #   calendars:
+      #     - { name: Home, url: "${CAL_HOME}" }
+
       # Scores from ESPN, which needs no key, for the teams you track. A team
       # is its league and ESPN's abbreviation: nfl/PIT, nhl/PIT, mlb/PIT,
       # nba/BOS, college-football/PSU (or ncaaf/PSU), epl/ARS, or any ESPN

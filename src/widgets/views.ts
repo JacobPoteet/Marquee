@@ -4,6 +4,7 @@ import type { Widget, WidgetOf, WidgetType } from "./schemas.ts";
 import type { EditApi } from "../client/useEdit.ts";
 import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
+import { Calendar, CalendarSummary } from "./calendar/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
 import { Protect, ProtectSummary } from "./protect/View.tsx";
@@ -68,4 +69,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   homebridge: { component: Homebridge, aside: HomebridgeSummary, title: "Home" },
   protect: { component: Protect, aside: ProtectSummary, title: "Cameras" },
   sports: { component: Sports, aside: SportsAside, overlay: SportsEditor, title: "Scores" },
+  calendar: { component: Calendar, aside: CalendarSummary, title: "Calendar" },
 };

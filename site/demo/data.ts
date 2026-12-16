@@ -1,4 +1,5 @@
 import type { ArrData, Upcoming } from "../../src/widgets/arr/schema.ts";
+import type { CalendarData, CalendarEvent } from "../../src/widgets/calendar/schema.ts";
 import type { Accessory, HomebridgeData } from "../../src/widgets/homebridge/schema.ts";
 import type { HomelabData } from "../../src/widgets/homelab/schema.ts";
 import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
@@ -25,6 +26,7 @@ export const events = {
   leak: "The leak sensor gets wet",
   hot: "Proxmox runs above 90%",
   game: "The Harbor Hawks kick off",
+  meeting: "A meeting is ten minutes away",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -64,6 +66,8 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
       return proxmox(on, now);
     case "sports":
       return sports(on, now, memory);
+    case "calendar":
+      return calendarFeed(on, now);
     default:
       return {};
   }
@@ -349,5 +353,26 @@ function sports(on: Switches, now: number, memory: Map<string, unknown>): Sports
     ...(ended !== undefined && { endedAt: ended }),
   };
   return { games: [today, next] };
+}
+
+// A family calendar and a work one. The meeting switch puts a call ten
+// minutes out, which grows a calendar tile, or brings one off standby.
+function calendarFeed(on: Switches, now: number): CalendarData {
+  const day = new Date(now);
+  const at = (days: number, hours: number, minutes = 0) => new Date(day.getFullYear(), day.getMonth(), day.getDate() + days, hours, minutes).toISOString();
+  const date = (days: number) => {
+    const d = new Date(day.getFullYear(), day.getMonth(), day.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const event = (id: string, title: string, start: string, end: string, calendar: string, location: string | null = null, allDay = false): CalendarEvent => ({ id, title, start, end, allDay, calendar, location });
+  const events = [
+    event("recycling", "Recycling pickup", date(0), date(1), "Home", null, true),
+    event("dinner", "Dinner with the Okafors", at(0, 19), at(0, 21), "Home", "Juniper Kitchen"),
+    event("review", "Design review", at(1, 10), at(1, 11), "Work", "Room 4B"),
+    event("dentist", "Dentist", at(1, 15, 30), at(1, 16, 30), "Home", "Elm St"),
+    event("standup", "Standup", at(2, 9), at(2, 9, 15), "Work"),
+  ];
+  if (on.meeting !== null) events.unshift(event("call", "Call with the contractor", iso(on.meeting + 10 * MIN), iso(on.meeting + 40 * MIN), "Work"));
+  return { events: events.filter((e) => e.allDay || Date.parse(e.end) > now), failed: [] };
 }
 

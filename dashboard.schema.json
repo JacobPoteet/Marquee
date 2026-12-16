@@ -1604,6 +1604,102 @@
                     "teams"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "calendar"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Calendar",
+                      "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "calendars": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "days": {
+                      "default": 3,
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 14
+                    },
+                    "every": {
+                      "default": 15,
+                      "type": "number",
+                      "minimum": 5
+                    },
+                    "soon": {
+                      "default": 15,
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "calendars"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }

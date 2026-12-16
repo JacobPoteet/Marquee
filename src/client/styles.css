@@ -4043,6 +4043,158 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
+/* Calendar: days under their names, events by start. A timed event's
+   start in the serif, its title in the sans; what is on now or soon in ink
+   and bold, the rest of the line in grey. */
+.cal-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cal {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: min(0.9rem, 3cqh);
+  overflow: hidden;
+}
+
+.cal-day-name {
+  margin: 0 0 0.3rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.cal-day-date {
+  font-weight: 500;
+  color: var(--tile-sub);
+}
+
+.cal-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cal-events > li + li .cal-event {
+  border-top: 1px solid var(--tile-edge);
+}
+
+.cal-event {
+  display: grid;
+  grid-template-columns: minmax(4.6rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.8rem;
+  padding: min(0.45rem, 1.8cqh) 0;
+}
+
+.cal-when {
+  display: flex;
+  flex-direction: column;
+}
+
+.cal-time {
+  font-family: var(--font-serif);
+  font-size: min(1.5rem, 8cqh);
+  line-height: 1.05;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-allday,
+.cal-when-day {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+.cal-what {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cal-title {
+  font-size: min(1.1rem, 7cqh);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-sub {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cal-now {
+  color: var(--tile-ink);
+  font-weight: 700;
+}
+
+.cal-event:not(.is-on):not(.is-soon) .cal-title {
+  font-weight: 500;
+}
+
+.cal-clear,
+.cal-failed {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--tile-sub);
+}
+
+.cal-failed {
+  margin-top: auto;
+  color: var(--down);
+}
+
+/* A small tile: the next event, large. */
+.cal-small .cal-event {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  padding: 0;
+}
+
+.cal-small .cal-time {
+  font-size: min(2.6rem, 20cqh, 20cqw);
+}
+
+.cal-small .cal-title {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cal-empty {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.cal-empty-head {
+  font-family: var(--font-serif);
+  font-size: min(2.6rem, 15cqw, 22cqh);
+  line-height: 1;
+}
+
+.cal-empty-sub {
+  font-size: 1.05rem;
+  color: var(--tile-sub);
+}
+
 :root[data-theme="dark"] {
   --night-ink: #ebe7dd;
   --night-sub: #a6a399;

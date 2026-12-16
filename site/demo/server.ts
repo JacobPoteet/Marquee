@@ -162,6 +162,7 @@ const label: Partial<Record<Widget["type"], string>> = {
   search: "Search",
   weather: "Weather",
   sports: "Scores",
+  calendar: "Calendar",
 };
 
 const undone: Record<EventName, string> = {
@@ -174,6 +175,7 @@ const undone: Record<EventName, string> = {
   leak: "The leak sensor dries out",
   hot: "Proxmox cools down",
   game: "The final whistle",
+  meeting: "The call is over",
 };
 
 export const server = new DemoServer();
