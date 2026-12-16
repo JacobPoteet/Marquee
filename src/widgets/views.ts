@@ -13,6 +13,7 @@ import { Search } from "./search/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
+import { Sports, SportsAside, SportsEditor } from "./sports/View.tsx";
 import { Stocks, StocksAside, StocksEditor } from "./stocks/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
 import { Weather } from "./weather/View.tsx";
@@ -66,4 +67,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   search: { component: Search },
   homebridge: { component: Homebridge, aside: HomebridgeSummary, title: "Home" },
   protect: { component: Protect, aside: ProtectSummary, title: "Cameras" },
+  sports: { component: Sports, aside: SportsAside, overlay: SportsEditor, title: "Scores" },
 };

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { ListOp } from "../widgets/EditList.tsx";
 
 // Whether this browser may change the wall, and the calls that change it.
 // The server keeps the edit code; the browser only holds the cookie it got
@@ -10,10 +11,9 @@ export type BookmarkOp =
   | { op: "rename"; url: string; name: string }
   | { op: "move"; url: string; group: string; index: number };
 
-export type StockOp =
-  | { op: "add"; symbol: string; index?: number }
-  | { op: "remove"; symbol: string }
-  | { op: "move"; symbol: string; index: number };
+export type StockOp = ListOp;
+// `symbol` is a team as the config writes it: nfl/PIT.
+export type TeamOp = ListOp;
 
 export type WallpaperOp =
   | { op: "theme"; theme: "light" | "dark" | "auto" }
@@ -29,6 +29,7 @@ export type EditApi = {
   unlock: (code: string, remember: boolean) => Promise<string | null>;
   send: (page: number, widget: number, op: BookmarkOp) => Promise<string | null>;
   sendStock: (page: number, widget: number, op: StockOp) => Promise<string | null>;
+  sendTeam: (page: number, widget: number, op: TeamOp) => Promise<string | null>;
   sendWallpaper: (op: WallpaperOp) => Promise<string | null>;
   preview: (url: string) => Promise<Preview | null>;
 };
@@ -65,6 +66,7 @@ export function useEdit(changed: () => void): EditApi {
 
   const send = useCallback((page: number, widget: number, op: BookmarkOp) => change("/api/bookmarks", { page, widget, op }), [change]);
   const sendStock = useCallback((page: number, widget: number, op: StockOp) => change("/api/stocks", { page, widget, op }), [change]);
+  const sendTeam = useCallback((page: number, widget: number, op: TeamOp) => change("/api/sports", { page, widget, op }), [change]);
   const sendWallpaper = useCallback((op: WallpaperOp) => change("/api/wallpapers", op), [change]);
 
   const preview = useCallback(async (url: string) => {
@@ -72,7 +74,7 @@ export function useEdit(changed: () => void): EditApi {
     return response.ok ? ((await response.json()) as Preview) : null;
   }, []);
 
-  return { ...status, unlock, send, sendStock, sendWallpaper, preview };
+  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, preview };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

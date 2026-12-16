@@ -1502,6 +1502,108 @@
                     "key"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "sports"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Scores",
+                      "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "show": {
+                      "default": "standby",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "teams": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^.+\\/[^/]+$"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "league": {
+                                "type": "string"
+                              },
+                              "team": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "league",
+                              "team"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "before": {
+                      "default": 15,
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "after": {
+                      "default": 30,
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "teams"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }

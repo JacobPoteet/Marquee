@@ -11,6 +11,8 @@ import { listPhotos, readManifest, readPhoto } from "./backgrounds.ts";
 import { applyWallpaperEdit, wallpaperEdit } from "./wallpapers.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
+import { applyTeamEdit, teamEdit } from "../widgets/sports/edit.ts";
+import { lookupTeam } from "../widgets/sports/espn.ts";
 import { yahooQuote } from "../widgets/stocks/yahoo.ts";
 import type { EditGate } from "./edit-gate.ts";
 import type { WidgetRuntime } from "./runtime.ts";
@@ -219,6 +221,23 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       }
     }
     const result = await store.edit((text) => applyStockEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  app.post("/api/sports", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = teamEdit.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    // A typo would track a team that never plays, so ask ESPN before saving.
+    if (body.data.op.op === "add") {
+      try {
+        const found = await lookupTeam(body.data.op.symbol, AbortSignal.timeout(8000));
+        body.data.op.symbol.team = found.abbr;
+      } catch (error) {
+        return c.json({ error: error instanceof Error ? error.message : "ESPN does not know that team" }, 409);
+      }
+    }
+    const result = await store.edit((text) => applyTeamEdit(text, body.data));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 

@@ -238,6 +238,22 @@ pages:
       #     - MSFT
       #     - { symbol: "^GSPC", label: "S&P 500" }
 
+      # Scores from ESPN, which needs no key, for the teams you track. A team
+      # is its league and ESPN's abbreviation: nfl/PIT, nhl/PIT, mlb/PIT,
+      # nba/BOS, college-football/PSU (or ncaaf/PSU), epl/ARS, or any ESPN
+      # path such as soccer/ger.1/FCB. The tile waits on standby and comes
+      # onto the wall `before` minutes ahead of a game, in place of an idle
+      # tile, and leaves `after` minutes past the final. show: always keeps
+      # it up with each team's next game and last result. The Edit button
+      # beside its name adds and removes teams once an edit code is set.
+      # Commented out so the example makes no calls until you pick your teams.
+      # - type: sports
+      #   size: wide
+      #   teams: [nfl/PIT, nhl/PIT]
+      #   replaces: [tautulli, Markets]
+      #   before: 15
+      #   after: 30
+
       # News from any RSS or Atom feeds: the newest story takes the top slot
       # with its first sentence for top_minutes, then headlines with their
       # source and age. The same story from two feeds shows once. view: crawl
