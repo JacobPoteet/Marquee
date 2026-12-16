@@ -1,0 +1,140 @@
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { createApp } from "./app.ts";
+import { EditGate } from "./edit-gate.ts";
+import { applyWidgetEdit, fieldsOf, pageFields, type WidgetEdit } from "./fields.ts";
+import { parseConfig } from "./config.ts";
+import { WidgetRuntime } from "./runtime.ts";
+import { ConfigStore } from "./store.ts";
+
+const yaml = `pages:
+  - name: Home
+    widgets:
+      # The time, big.
+      - type: clock
+        size: large
+      - type: tautulli
+        url: \${TAUTULLI_URL}
+        key: \${TAUTULLI_KEY}
+      - type: sports
+        teams: [ nfl/PIT ]
+      - type: news
+        feeds: [ "https://example.com/rss" ]
+`;
+
+const env = { TAUTULLI_URL: "http://plex.lan:8181", TAUTULLI_KEY: "secret" };
+
+const edit = (text: string, widget: number, op: WidgetEdit["op"]) => applyWidgetEdit(text, { page: 0, widget, op });
+
+function applied(text: string, widget: number, op: WidgetEdit["op"]): string {
+  const result = edit(text, widget, op);
+  if (!result.ok) throw new Error(result.error);
+  expect(parseConfig(result.text, env).ok).toBe(true);
+  return result.text;
+}
+
+describe("fieldsOf", () => {
+  it("leaves out secrets and the keys the menu has its own controls for", () => {
+    const keys = fieldsOf("tautulli").fields.map((field) => field.key);
+    expect(keys).toContain("url");
+    expect(keys).not.toContain("key");
+    expect(keys).not.toContain("type");
+    expect(keys).not.toContain("show");
+  });
+
+  it("keeps a list that holds a secret out of the form, for dashboard.yaml", () => {
+    const { fields, elsewhere } = fieldsOf("calendar");
+    expect(fields.map((field) => field.key)).not.toContain("calendars");
+    expect(elsewhere).toEqual(["calendars"]);
+  });
+
+  it("describes each field the way its schema does", () => {
+    const fields = new Map(fieldsOf("calendar").fields.map((field) => [field.key, field]));
+    expect(fields.get("days")).toMatchObject({ kind: "number", integer: true, min: 1, max: 14, default: 3, optional: true });
+    expect(fields.get("every")?.label).toBe("Every (min)");
+    expect(fields.get("size")).toMatchObject({ kind: "choice", options: ["small", "wide", "tall", "large"] });
+    expect(fields.get("shrink")).toMatchObject({ kind: "boolean", default: true });
+    expect(fields.get("replaces")).toMatchObject({ kind: "list", optional: true });
+    expect(fieldsOf("homelab").fields.find((field) => field.key === "every")?.label).toBe("Every (s)");
+    expect(fieldsOf("search").fields.find((field) => field.key === "engine")).toMatchObject({ kind: "text", options: expect.arrayContaining(["google", "kagi"]) });
+  });
+
+  it("marks a field set through ${NAME} as locked", () => {
+    const [, tautulli] = pageFields(yaml);
+    expect(tautulli?.fields.find((field) => field.key === "url")?.locked).toBe(true);
+    expect(tautulli?.fields.find((field) => field.key === "every")?.locked).toBeUndefined();
+  });
+});
+
+describe("applyWidgetEdit", () => {
+  it("switches a widget to standby and back, leaving out the default", () => {
+    const standby = applied(yaml, 0, { op: "show", show: "standby" });
+    expect(standby).toContain("      - type: clock\n        size: large\n        show: standby\n");
+    expect(standby).toContain("# The time, big.");
+    expect(applied(standby, 0, { op: "show", show: "always" })).toBe(yaml);
+  });
+
+  it("writes always for a widget that stands by unless told otherwise", () => {
+    const always = applied(yaml, 2, { op: "show", show: "always" });
+    expect(always).toContain("teams: [ nfl/PIT ]\n        show: always\n");
+    expect(applied(always, 2, { op: "show", show: "standby" })).toBe(yaml);
+  });
+
+  it("sets fields, and clearing one goes back to its default", () => {
+    const text = applied(yaml, 3, { op: "set", values: { every: 10, title: "Headlines", prefer: ["Reuters", "AP"], shrink: false } });
+    expect(text).toContain("        every: 10\n        title: Headlines\n        prefer: [ Reuters, AP ]\n        shrink: false\n");
+    expect(applied(text, 3, { op: "set", values: { every: null, title: null, prefer: null, shrink: null } })).toBe(yaml);
+  });
+
+  it("refuses a secret, a field set in .env, and a ${NAME} value", () => {
+    expect(edit(yaml, 1, { op: "set", values: { key: "mine" } })).toEqual({ ok: false, error: "key is not a setting the menu can change" });
+    expect(edit(yaml, 1, { op: "set", values: { url: "http://evil.example" } })).toEqual({ ok: false, error: "Address is set in .env; change it there" });
+    expect(edit(yaml, 0, { op: "set", values: { title: "${TAUTULLI_KEY}" } })).toMatchObject({ ok: false });
+    expect(edit(yaml, 0, { op: "set", values: { type: "news" } })).toMatchObject({ ok: false });
+  });
+
+  it("refuses a value of the wrong kind", () => {
+    expect(edit(yaml, 3, { op: "set", values: { every: "often" } })).toEqual({ ok: false, error: "Every (min) takes a number" });
+  });
+
+  it("moves a widget, with its comment", () => {
+    const text = applied(yaml, 0, { op: "move", index: 2 });
+    const types = [...text.matchAll(/- type: (\w+)/g)].map((match) => match[1]);
+    expect(types).toEqual(["tautulli", "sports", "clock", "news"]);
+    expect(text).toContain("      # The time, big.\n      - type: clock");
+  });
+
+  it("refuses a widget that is not there", () => {
+    expect(edit(yaml, 9, { op: "show", show: "off" })).toEqual({ ok: false, error: "That widget is not on the page" });
+  });
+});
+
+describe("widget menu routes", () => {
+  async function setup(gate: EditGate) {
+    const dir = mkdtempSync(join(tmpdir(), "marquee-menu-"));
+    const path = join(dir, "dashboard.yaml");
+    writeFileSync(path, yaml);
+    const store = new ConfigStore(path, env);
+    await store.reload();
+    return { app: createApp({ store, gate, runtime: new WidgetRuntime({}), version: "test", clientRoot: null }), path };
+  }
+  const post = (body: unknown) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  it("needs the edit code", async () => {
+    const { app } = await setup(new EditGate("code"));
+    expect((await app.request("/api/widgets/fields")).status).toBe(401);
+    expect((await app.request("/api/widgets", post({ page: 0, widget: 0, op: { op: "show", show: "off" } }))).status).toBe(401);
+  });
+
+  it("answers every widget's form and writes a change", async () => {
+    const { app, path } = await setup(EditGate.open());
+    const forms = (await (await app.request("/api/widgets/fields")).json()) as { fields: { key: string }[] }[];
+    expect(forms).toHaveLength(4);
+    expect(JSON.stringify(forms)).not.toContain("plex.lan");
+    const response = await app.request("/api/widgets", post({ page: 0, widget: 0, op: { op: "show", show: "off" } }));
+    expect(response.status).toBe(200);
+    expect(readFileSync(path, "utf8")).toContain("show: off");
+  });
+});

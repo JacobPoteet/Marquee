@@ -6,7 +6,7 @@ import { ScrollText } from "../ScrollText.tsx";
 import { useFit } from "../useFit.ts";
 import { motion } from "motion/react";
 import { press } from "../press.tsx";
-import { Sheet, useUnlock } from "../EditSheet.tsx";
+import { EDIT_TILE, Sheet, useUnlock } from "../EditSheet.tsx";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];
@@ -43,6 +43,15 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
     const id = setTimeout(() => setMessage(null), 10_000);
     return () => clearTimeout(id);
   }, [message]);
+
+  // The widget menu's Edit bookmarks.
+  useEffect(() => {
+    const onEdit = (event: Event) => {
+      if ((event as CustomEvent<number>).detail === index) gated(() => setEditing(true));
+    };
+    window.addEventListener(EDIT_TILE, onEdit);
+    return () => window.removeEventListener(EDIT_TILE, onEdit);
+  }, [gated, index]);
 
   // B anywhere on the wall opens Add, unless you are typing in a field.
   useEffect(() => {

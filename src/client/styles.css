@@ -4195,6 +4195,193 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
+/* The widget menu (WidgetMenu.tsx), beside the wallpaper button. */
+
+.widget-menu-button {
+  left: 2.5rem;
+}
+
+.sheet:has(.wm-body) {
+  width: min(40rem, calc(100vw - 2rem));
+}
+
+.wm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.wm-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.6rem 0.45rem 0.4rem;
+  border-radius: 0.9rem;
+  background: #fff;
+  border: 1.5px solid transparent;
+  cursor: grab;
+}
+
+.wm-row.is-dragging {
+  opacity: 0.4;
+}
+
+.wm-row.is-over {
+  border-color: var(--color-slate);
+}
+
+.wm-row.is-off .wm-title {
+  color: var(--color-grey-600);
+}
+
+.wm-handle {
+  all: unset;
+  cursor: grab;
+  padding: 0.2rem 0.35rem;
+  border-radius: 0.4rem;
+  color: var(--color-grey-400);
+  letter-spacing: -0.15em;
+}
+
+.wm-handle:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+.wm-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wm-title {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-status {
+  font-size: 0.85rem;
+  color: var(--color-grey-600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wm-modes {
+  display: flex;
+  padding: 0.15rem;
+  border-radius: 999px;
+  background: rgb(20 20 19 / 0.06);
+}
+
+.wm-mode {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.3rem 0.7rem;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  color: var(--color-grey-600);
+  background: transparent;
+}
+
+.wm-mode.is-on {
+  background: var(--color-slate);
+  color: var(--color-ivory);
+}
+
+.wm-mode:disabled {
+  cursor: default;
+}
+
+.wm-open {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+  box-shadow: inset 0 0 0 1.5px var(--color-grey-300);
+}
+
+.wm-back {
+  all: unset;
+  align-self: flex-start;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-grey-600);
+}
+
+.wm-back:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.wm-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.8rem 1rem;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 0.1rem;
+}
+
+.wm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.wm-field-check {
+  align-self: end;
+  padding-bottom: 0.6rem;
+}
+
+.wm-replaces {
+  grid-column: 1 / -1;
+}
+
+.wm-label {
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-grey-600);
+}
+
+.wm-locked {
+  padding: 0.65rem 0;
+  font-size: 0.95rem;
+  color: var(--color-grey-600);
+}
+
+.wm-rank {
+  font-family: var(--font-serif);
+  margin-right: 0.4rem;
+}
+
+.wm-editors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wm-saved {
+  align-self: center;
+  margin-right: auto;
+  font-weight: 600;
+  color: var(--color-olive);
+}
+
 :root[data-theme="dark"] {
   --night-ink: #ebe7dd;
   --night-sub: #a6a399;
@@ -4559,3 +4746,16 @@ number-flow-react::part(number) {
 :root[data-theme="dark"] .wps-stats dt,
 :root[data-theme="dark"] .wps-hours,
 :root[data-theme="dark"] .wps-until { color: var(--night-sub); }
+
+:root[data-theme="dark"] .wm-row { background: var(--night-field); color: var(--night-ink); border-color: var(--night-line); }
+:root[data-theme="dark"] .wm-row.is-over { border-color: var(--night-ink); }
+:root[data-theme="dark"] .wm-modes { background: rgb(255 255 255 / 0.06); }
+:root[data-theme="dark"] .wm-mode.is-on { background: var(--night-ink); color: var(--color-slate); }
+:root[data-theme="dark"] .wm-status,
+:root[data-theme="dark"] .wm-label,
+:root[data-theme="dark"] .wm-locked,
+:root[data-theme="dark"] .wm-back,
+:root[data-theme="dark"] .wm-mode { color: var(--night-sub); }
+:root[data-theme="dark"] .wm-mode.is-on { color: var(--color-slate); }
+:root[data-theme="dark"] .wm-open { box-shadow: inset 0 0 0 1.5px var(--night-line); }
+:root[data-theme="dark"] .wm-saved { color: var(--color-olive-light); }
