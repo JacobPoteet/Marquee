@@ -1,6 +1,7 @@
 import type { ViewProps } from "../views.ts";
 import { useNow } from "../news/View.tsx";
-import { endMs, startMs } from "./times.ts";
+import { endMs, nothingOn, startMs, upcoming } from "./times.ts";
+import { widgetId, type Widget, type WidgetStates } from "../../shared/schema.ts";
 import type { CalendarData, CalendarEvent } from "./schema.ts";
 
 const DAY = 86_400_000;
@@ -107,7 +108,7 @@ function Empty({ days }: { days: number }) {
   return (
     <div className="cal-empty">
       <span className="cal-empty-head">Nothing on</span>
-      <span className="cal-empty-sub">{days === 1 ? "for the rest of today" : `in the next ${days} days`}</span>
+      <span className="cal-empty-sub">{nothingOn(days)}</span>
     </div>
   );
 }
@@ -129,4 +130,14 @@ function dayName(start: number, now: number, dated = false): string {
   if (days === 1) return "Tomorrow";
   if (dated && days >= 7) return new Date(start).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   return new Date(start).toLocaleDateString([], { weekday: "long" });
+}
+
+// The line a clock shows under its date while the page's standby calendar
+// has nothing coming up, in place of a tile that says so. Null while the
+// calendar has something to show, or has not loaded.
+export function calendarLine(widgets: readonly Widget[], states: WidgetStates, page: number, now: number): string | null {
+  const calendars = widgets.flatMap((widget, i) => (widget.type === "calendar" && widget.show === "standby" ? [{ widget, state: states[widgetId(page, i)] }] : []));
+  if (calendars.length === 0) return null;
+  const empty = calendars.every(({ widget, state }) => state?.status === "ok" && upcoming((state.data as CalendarData).events, widget.days, now).length === 0);
+  return empty ? `Nothing on ${nothingOn(Math.min(...calendars.map(({ widget }) => widget.days)))}` : null;
 }

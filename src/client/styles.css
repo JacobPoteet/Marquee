@@ -348,6 +348,18 @@ number-flow-react::part(number) {
   line-height: 1.1;
 }
 
+.clock-day {
+  display: flex;
+  flex-direction: column;
+  gap: min(0.3rem, 1cqh);
+}
+
+/* "Nothing on in the next 3 days" while a standby calendar stands by. */
+.clock-agenda {
+  font-size: min(1.05rem, 4.2cqw);
+  color: var(--tile-sub);
+}
+
 /* A tile that scrolls shows its scrollbar only under the mouse, so the wall
    carries no scrollbars nobody is using. */
 .bookmarks:not(:hover),

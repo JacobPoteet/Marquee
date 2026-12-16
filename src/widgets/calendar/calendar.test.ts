@@ -5,6 +5,9 @@ import type { WidgetOf } from "../schemas.ts";
 import { eventsIn } from "./ics.ts";
 import { calendarProvider, starting } from "./provider.ts";
 import type { CalendarData, CalendarEvent } from "./schema.ts";
+import { upcoming } from "./times.ts";
+import { calendarLine } from "./View.tsx";
+import type { Widget, WidgetState } from "../../shared/schema.ts";
 
 const MIN = 60_000;
 
@@ -136,6 +139,39 @@ describe("levels", () => {
     expect(idle([event("2026-12-17T14:30:00Z", "2026-12-17T15:30:00Z")])).toBe(true);
     expect(idle([event("2026-12-16T20:00:00Z", "2026-12-16T21:00:00Z")])).toBe(false);
     expect(idle([event("2026-12-16T14:00:00Z", "2026-12-16T15:00:00Z")])).toBe(false);
+  });
+});
+
+describe("standby", () => {
+  // Local times, so the test reads the same in any time zone.
+  const now = new Date(2026, 11, 16, 9, 0).getTime();
+  const local = (day: number, hour: number) => new Date(2026, 11, day, hour).toISOString();
+  const lunch = event(local(16, 12), local(16, 13));
+  const yesterday = event(local(15, 12), local(15, 13));
+  const saturday = event("2026-12-19", "2026-12-20", true);
+  const level = (show: "standby" | "always", events: CalendarEvent[]) =>
+    calendarProvider.activity!.level({ show, days: 3, soon: 15 } as WidgetOf<"calendar">, { events, failed: [] }, now);
+
+  it("counts what is still to come in the calendar's days, the day it ends on excluded", () => {
+    expect(upcoming([yesterday, lunch, saturday], 3, now)).toEqual([lunch]);
+    expect(upcoming([yesterday, lunch, saturday], 4, now)).toEqual([lunch, saturday]);
+    expect(upcoming([lunch], 1, new Date(2026, 11, 16, 13, 30).getTime())).toEqual([]);
+  });
+
+  it("brings a standby calendar onto the wall while anything is coming up, and leaves one always on the wall quiet", () => {
+    expect(level("standby", [lunch])).toBe("active");
+    expect(level("standby", [yesterday, saturday])).toBe("quiet");
+    expect(level("always", [lunch])).toBe("quiet");
+  });
+
+  it("puts Nothing on under the clock's date while the standby calendar has nothing coming up", () => {
+    const widgets = [{ type: "clock" }, { type: "calendar", show: "standby", days: 3 }] as Widget[];
+    const state = (events: CalendarEvent[]): Record<string, WidgetState> => ({ "0.1": { status: "ok", data: { events, failed: [] } } as WidgetState });
+    expect(calendarLine(widgets, state([yesterday, saturday]), 0, now)).toBe("Nothing on in the next 3 days");
+    expect(calendarLine(widgets, state([lunch]), 0, now)).toBeNull();
+    expect(calendarLine(widgets, {}, 0, now)).toBeNull();
+    const always = [{ type: "clock" }, { type: "calendar", show: "always", days: 3 }] as Widget[];
+    expect(calendarLine(always, state([]), 0, now)).toBeNull();
   });
 });
 

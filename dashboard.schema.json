@@ -1643,7 +1643,7 @@
                       "type": "boolean"
                     },
                     "show": {
-                      "default": "always",
+                      "default": "standby",
                       "type": "string",
                       "enum": [
                         "always",

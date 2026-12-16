@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { placement } from "../placement.ts";
+import { placement, showModes } from "../placement.ts";
 
 // One ICS feed. Google's "Secret address in iCal format" lets anyone with it
 // read the calendar, so keep it in .env and write `url: "${CAL_HOME}"`. The
@@ -15,6 +15,10 @@ export const calendarSchema = z.object({
   ...placement("tall"),
   title: z.string().default("Calendar"),
   calendars: z.array(feed).min(1),
+  // On standby by default: the tile is on the wall while anything is coming
+  // up in its days, and otherwise the clock says "Nothing on" under its date.
+  // `show: always` keeps the tile up.
+  show: z.enum(showModes).default("standby"),
   // Today and the days after it, this many in all.
   days: z.number().int().min(1).max(14).default(3),
   // Minutes between checks of the feeds.
