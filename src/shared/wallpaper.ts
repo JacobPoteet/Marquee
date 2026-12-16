@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { DashboardConfig, Wallpaper } from "./schema.ts";
-import { frameAt, isNight, sunPhase, type Place } from "./sun.ts";
+import { frameAt, isNight, sunDay, sunPhase, type Place } from "./sun.ts";
+
+const DAY_MS = 86_400_000;
 
 // A dynamic wallpaper as the screen sees it: its frames, each at a phase of
 // the sun's day (sun.ts), and which frame is its light one and its dark one.
@@ -69,4 +71,45 @@ export function placeOf(config: DashboardConfig): Place | null {
 // sun: a fixed theme, or no place to find the sun by.
 export function followedPhase(theme: DashboardConfig["theme"], place: Place | null, now: number): number | null {
   return theme === "auto" && place ? sunPhase(now, place) : null;
+}
+
+// A dynamic wallpaper's day, for the schedule in the wallpaper sheet: when
+// each frame comes up today and how long it stays, and how often the
+// wallpaper changes by day and by night. Without a place, or in a polar day
+// or night, the clock's own day stands in and there is no sunrise.
+export type Slot = { frame: Frame; start: number; end: number; day: boolean };
+export type Stretch = { frames: number; shortest: number; longest: number };
+export type Schedule = { rise: number | null; set: number | null; slots: Slot[]; day: Stretch | null; night: Stretch | null };
+
+export function scheduleOf(dynamic: Dynamic, place: Place | null, now: number): Schedule {
+  const sun = place ? sunDay(now, place) : null;
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const at = sun?.at ?? ((phase: number) => midnight + phase * DAY_MS);
+  const length = at(1) - at(0);
+  // Frames that share a phase show as one: frameAt keeps the first.
+  const sorted = [...dynamic.frames].sort((a, b) => a.phase - b.phase).filter((frame, i, all) => i === 0 || frame.phase !== all[i - 1]!.phase);
+  const slots = sorted.map((frame, i) => {
+    const next = sorted[i + 1];
+    const start = at(frame.phase);
+    return { frame, start, end: next ? at(next.phase) : at(sorted[0]!.phase) + length, day: sun !== null && !isNight(frame.phase) };
+  });
+  const stretch = (day: boolean): Stretch | null => {
+    const held = slots.filter((slot) => slot.day === day).map((slot) => slot.end - slot.start);
+    return held.length === 0 ? null : { frames: held.length, shortest: Math.min(...held), longest: Math.max(...held) };
+  };
+  return { rise: sun?.rise ?? null, set: sun?.set ?? null, slots, day: sun ? stretch(true) : null, night: stretch(false) };
+}
+
+// The slot on screen at `now` and the time the next one takes over, with
+// the schedule repeated a day either side so a time past solar midnight
+// still finds its frame.
+export function slotAt(schedule: Schedule, now: number): { slot: Slot; until: number } | null {
+  const { slots } = schedule;
+  if (slots.length === 0) return null;
+  const length = slots[slots.length - 1]!.end - slots[0]!.start;
+  for (const shift of [0, -length, length]) {
+    const slot = slots.find((one) => now >= one.start + shift && now < one.end + shift);
+    if (slot) return { slot, until: slot.end + shift };
+  }
+  return null;
 }

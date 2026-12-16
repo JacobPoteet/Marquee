@@ -44,6 +44,23 @@ export function sunPhase(now: number, place: Place): number {
   return (0.75 + (0.5 * (now - last)) / (rise - last)) % 1;
 }
 
+// The sun day that holds `now`, as the clock times of its phases: the
+// inverse of sunPhase. `at(0)` is the solar midnight before today's sunrise
+// and `at(1)` the one after today's sunset. Null in a polar day or night.
+export function sunDay(now: number, place: Place): { rise: number; set: number; at: (phase: number) => number } | null {
+  const today = sunTimes(now, place);
+  if (!today) return null;
+  const { rise, set } = today;
+  const lastSet = sunTimes(now - DAY_MS, place)?.set ?? set - DAY_MS;
+  const nextRise = sunTimes(now + DAY_MS, place)?.rise ?? rise + DAY_MS;
+  const at = (phase: number) => {
+    if (phase < 0.25) return lastSet + ((phase + 0.25) / 0.5) * (rise - lastSet);
+    if (phase < 0.75) return rise + ((phase - 0.25) / 0.5) * (set - rise);
+    return set + ((phase - 0.75) / 0.5) * (nextRise - set);
+  };
+  return { rise, set, at };
+}
+
 export function clockPhase(now: number): number {
   const date = new Date(now);
   return (date.getHours() * 3600 + date.getMinutes() * 60 + date.getSeconds()) / 86_400;
