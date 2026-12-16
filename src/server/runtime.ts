@@ -1,8 +1,8 @@
 import { widgetId, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
-import { busySize } from "../widgets/placement.ts";
+import { busySize, isTicker } from "../widgets/placement.ts";
 import type { Widget } from "../widgets/schemas.ts";
-import { Director, type DirectorOptions, type Grant } from "./director.ts";
+import { Director, type DirectorOptions, type Grant, type Want } from "./director.ts";
 
 // Runs every widget that has a provider. Each widget on the wall gets its own
 // timer, so one slow or dead API holds up nothing else. The runtime keeps the
@@ -44,6 +44,8 @@ export class WidgetRuntime {
   #listeners = new Set<Listener>();
   #tick: NodeJS.Timeout | null = null;
   #director: Director;
+  // For each standby widget, the ids of the tiles it may take, in order.
+  #candidates = new Map<string, string[]>();
 
   constructor(providers: Providers, now: () => number = Date.now) {
     this.#providers = providers;
@@ -59,10 +61,13 @@ export class WidgetRuntime {
       ? { gap: director.gap * 1000, idle: director.spotlight ? director.idle * 60_000 : 0, hold: director.hold * 60_000 }
       : DIRECTOR_DEFAULTS;
     const wanted = new Map<string, Widget>();
+    this.#candidates.clear();
     config?.pages.forEach((page, p) => {
       page.widgets.forEach((widget, w) => {
+        if (widget.show === "off") return;
         const provider = this.#providers[widget.type] as Provider | undefined;
         if (provider && (provider.enabled?.(widget) ?? true)) wanted.set(widgetId(p, w), widget);
+        if (widget.show === "standby") this.#candidates.set(widgetId(p, w), candidates(page.widgets, w).map((i) => widgetId(p, i)));
       });
     });
 
@@ -121,9 +126,16 @@ export class WidgetRuntime {
   // provider says so, and the tile can grow or changes in place to show it.
   #canShow(instance: Instance): boolean {
     const spotlight = instance.provider.spotlight;
-    if (!spotlight || instance.state.status !== "ok") return false;
+    if (!spotlight || instance.state.status !== "ok" || instance.widget.show === "standby") return false;
     if (!spotlight.inPlace && busySize(instance.widget) === null) return false;
     return spotlight.has(instance.widget, instance.state.data, instance.memory, this.#now());
+  }
+
+  // Nothing on the tile worth looking at, from fresh data only: a tile that
+  // is failing says something is wrong, and is never taken.
+  #isIdle(instance: Instance): boolean {
+    const idle = instance.provider.idle;
+    return idle !== undefined && instance.state.status === "ok" && idle(instance.widget, instance.state.data, this.#now());
   }
 
   // The state a screen gets for a grant: its level, whether it is a
@@ -133,8 +145,10 @@ export class WidgetRuntime {
     delete next.level;
     delete next.grow;
     delete next.spotlight;
+    delete next.takes;
     if (grant.level !== "quiet") next.level = grant.level;
     if (grant.spotlight) next.spotlight = true;
+    if (grant.takes) next.takes = grant.takes;
     const grow = grant.level !== "quiet" && state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, state.data) : undefined;
     if (grow) next.grow = grow;
     return next;
@@ -143,7 +157,15 @@ export class WidgetRuntime {
   // Asks the director what each tile gets now, and pushes every change.
   #direct(): void {
     const now = this.#now();
-    const wants = new Map([...this.#instances].map(([id, instance]) => [id, { level: instance.wanted, spotlight: this.#canShow(instance) }]));
+    const wants = new Map(
+      [...this.#instances].map(([id, instance]): [string, Want] => {
+        const want: Want = { level: instance.wanted, spotlight: this.#canShow(instance) };
+        if (this.#isIdle(instance)) want.idle = true;
+        const standby = this.#candidates.get(id);
+        if (standby) want.standby = standby;
+        return [id, want];
+      }),
+    );
     for (const [id, grant] of this.#director.step(wants, now)) {
       const instance = this.#instances.get(id)!;
       const began = grant.spotlight && !instance.state.spotlight;
@@ -251,7 +273,11 @@ export class WidgetRuntime {
     if (this.#instances.get(id) !== instance) return;
     this.#want(instance, next);
     // The tile keeps its grant until the director changes it.
-    next = this.#granted(instance, next, { level: instance.state.level ?? "quiet", spotlight: instance.state.spotlight === true });
+    next = this.#granted(instance, next, {
+      level: instance.state.level ?? "quiet",
+      spotlight: instance.state.spotlight === true,
+      ...(instance.state.takes && { takes: instance.state.takes }),
+    });
     const changed = !sameView(instance.state, next);
     instance.state = next;
     if (changed) this.#emit(id, next);
@@ -269,7 +295,26 @@ export class WidgetRuntime {
 // Two states look the same on screen when status, data and error match. A
 // fresh timestamp alone is not worth a push.
 function sameView(a: WidgetState, b: WidgetState): boolean {
-  return a.status === b.status && a.error === b.error && a.level === b.level && a.grow === b.grow && a.spotlight === b.spotlight && JSON.stringify(a.data) === JSON.stringify(b.data);
+  return (
+    a.status === b.status &&
+    a.error === b.error &&
+    a.level === b.level &&
+    a.grow === b.grow &&
+    a.spotlight === b.spotlight &&
+    a.takes === b.takes &&
+    JSON.stringify(a.data) === JSON.stringify(b.data)
+  );
+}
+
+// The tiles a standby widget may take, by index on its page: those its
+// `replaces` names by type or title, in that order, or else every tile from
+// the last listed up. Only tiles always on the wall in the grid count.
+export function candidates(widgets: readonly Widget[], standby: number): number[] {
+  const others = widgets.flatMap((widget, i) => (i !== standby && widget.show === "always" && !isTicker(widget) ? [i] : []));
+  const names = widgets[standby]?.replaces;
+  if (!names || names.length === 0) return others.reverse();
+  const picked = names.flatMap((name) => others.filter((i) => widgets[i]!.type === name || widgets[i]!.title === name));
+  return [...new Set(picked)];
 }
 
 export function describe(error: unknown, signal: AbortSignal): string {

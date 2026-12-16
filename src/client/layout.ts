@@ -6,13 +6,30 @@ import { shrinkSteps, span, type TileSize } from "../widgets/placement.ts";
 // A busy widget grows to its busy size; to make room, quiet neighbours shrink,
 // the last listed first (the cameras last of all), and tiles move as little as they can from home.
 // Nothing is packed from scratch, so you never lose track of where a tile lives.
+//
+// A standby item has no home. While busy it takes the place of the idle tile
+// the server named in `takes`, at that tile's size, so nothing else moves;
+// with no tile to take, it comes in like a tile that grows, at its busy size,
+// and quiet neighbours shrink to make room. A standby tile that finds no room
+// stays off the wall.
 
 export const COLS = 6;
 export const ROWS = 4;
 
 export type Place = { size: TileSize; col: number; row: number };
 export type Layout = Record<string, Place>;
-export type Item = { id: string; size: TileSize; busy: TileSize | null; level: Level; shrink: boolean; shapes?: readonly TileSize[]; shrinkLast?: boolean };
+export type Item = {
+  id: string;
+  size: TileSize;
+  busy: TileSize | null;
+  level: Level;
+  shrink: boolean;
+  shapes?: readonly TileSize[];
+  shrinkLast?: boolean;
+  standby?: boolean;
+  // For a busy standby item: the id of the tile whose place it takes.
+  takes?: string;
+};
 
 type Spot = { col: number; row: number; mask: number };
 
@@ -51,7 +68,8 @@ const rank = (level: Level) => (level === "alert" ? 2 : level === "active" ? 1 :
 // the tiles don't pack that way, the closest arrangement to it. A page that
 // asks for more room than the grid has shrinks its quiet tiles, the last
 // listed first, until it fits. Null when even that fails.
-export function homeLayout(items: readonly Item[]): Layout | null {
+export function homeLayout(all: readonly Item[]): Layout | null {
+  const items = all.filter((item) => !item.standby);
   const packed = pack(items);
   if (packed) return packed;
   const corner: Layout = Object.fromEntries(items.map((item) => [item.id, { size: item.size, col: 0, row: 0 }]));
@@ -81,60 +99,82 @@ function donorOrder(items: readonly Item[]): number[] {
 }
 
 // Cells the tiles ask for at their configured sizes. The grid has COLS * ROWS.
-export const cellsAsked = (items: readonly { size: TileSize }[]) => items.reduce((sum, item) => sum + span[item.size].w * span[item.size].h, 0);
+export const cellsAsked = (items: readonly { size: TileSize; standby?: boolean }[]) =>
+  items.reduce((sum, item) => (item.standby ? sum : sum + span[item.size].w * span[item.size].h), 0);
 
 export function fit(all: readonly Item[], previous?: Layout): Layout | null {
   const home = homeLayout(all);
   if (!home) return null;
+
+  // Each busy standby item that has a tile to take swaps into its place.
+  const swaps = new Map<string, Item>();
+  for (const item of all) {
+    if (item.standby && item.level !== "quiet" && item.takes && home[item.takes] && !swaps.has(item.takes)) swaps.set(item.takes, item);
+  }
+  const start: Layout = {};
   // From here on a tile's quiet size is its size at home, which an overfull
-  // page may have made smaller than the config asks.
-  const items = all.map((item) => ({ ...item, size: home[item.id]!.size }));
+  // page may have made smaller than the config asks. A standby item in a
+  // taken place keeps that place's size: it neither grows nor shrinks.
+  const items: Item[] = all.flatMap((item): Item[] => {
+    if (item.standby) return [];
+    const place = home[item.id]!;
+    const swap = swaps.get(item.id);
+    start[swap?.id ?? item.id] = place;
+    return [swap ? { ...swap, size: place.size, busy: null, shrink: false } : { ...item, size: place.size }];
+  });
+  const swapped = new Set([...swaps.values()].map((item) => item.id));
+  const arriving = all.filter((item) => item.standby && item.level !== "quiet" && !swapped.has(item.id));
+  const arrives = new Set(arriving.map((item) => item.id));
+  const pool = [...items, ...arriving];
+  const listed = new Map(all.map((item, index) => [item.id, index]));
 
   // Alert before active, then listed order. When room runs out, the last of
-  // these stays quiet first.
-  const grown = items
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => item.busy && item.level !== "quiet")
-    .sort((a, b) => rank(b.item.level) - rank(a.item.level) || a.index - b.index)
-    .map(({ item }) => item.id);
+  // these stays quiet first, and an arriving standby tile stays off the wall.
+  const grown = pool
+    .filter((item) => item.level !== "quiet" && (item.busy || arrives.has(item.id)))
+    .sort((a, b) => rank(b.level) - rank(a.level) || listed.get(a.id)! - listed.get(b.id)!)
+    .map((item) => item.id);
 
   for (let keep = grown.length; keep > 0; keep--) {
     const growing = new Set(grown.slice(0, keep));
-    const options = items.map((item) => (growing.has(item.id) ? [item.busy!] : [item.size]));
-    const first = solve(items, options, home, previous);
+    const present = pool.filter((item) => !arrives.has(item.id) || growing.has(item.id));
+    // A standby tile is on the wall only while busy, so it arrives at its busy size.
+    const options = present.map((item) => (growing.has(item.id) ? [item.busy ?? item.size] : [item.size]));
+    const first = solve(present, options, start, previous);
     if (first) return first;
 
-    const donors = donorOrder(items)
-      .map((index) => ({ item: items[index]!, index }))
+    const donors = donorOrder(present)
+      .map((index) => ({ item: present[index]!, index }))
       .filter(({ item }) => !growing.has(item.id) && item.level === "quiet" && item.shrink);
     for (const { item, index } of donors) {
       for (const step of shrinkSteps(item.size, item.shapes)) {
         options[index] = step;
-        const found = solve(items, options, home, previous);
+        const found = solve(present, options, start, previous);
         if (found) return found;
       }
     }
   }
-  return home;
+  return start;
 }
 
 // A search stops after this many steps and keeps the best it found.
 const BUDGET = 200_000;
 
 // Places every item at one of its sizes, at the lowest cost: how far each tile
-// moves from home, then how far from where it is now.
+// moves from home, then how far from where it is now. An arriving standby
+// tile has no home, so it costs nothing wherever it lands the first time.
 function solve(items: readonly Item[], options: TileSize[][], home: Layout, previous: Layout | undefined): Layout | null {
   const candidates = items.map((item, i) => {
-    const from = home[item.id]!;
+    const from = home[item.id];
     const now = previous?.[item.id] ?? from;
     // A tile that grows stays anchored where it was; its neighbours move.
-    const weight = cells(options[i]!) > cells([from.size]) ? 30 : 10;
+    const weight = from && cells(options[i]!) > cells([from.size]) ? 30 : 10;
     return options[i]!
       .flatMap((size) =>
         spots[size].map((spot) => ({
           size,
           spot,
-          cost: weight * distance(spot, from) + distance(spot, now),
+          cost: (from ? weight * distance(spot, from) : 0) + (now ? distance(spot, now) : 0),
         })),
       )
       .sort((a, b) => a.cost - b.cost || a.spot.row - b.spot.row || a.spot.col - b.spot.col);

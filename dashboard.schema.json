@@ -155,6 +155,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "format": {
                       "default": "12h",
                       "type": "string",
@@ -255,6 +271,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "groups": {
                       "type": "array",
                       "items": {
@@ -346,6 +378,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "every": {
                       "default": 30,
                       "type": "number",
@@ -420,6 +468,22 @@
                     "shrink": {
                       "default": true,
                       "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "every": {
                       "default": 60,
@@ -525,6 +589,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "every": {
                       "default": 5,
                       "type": "number",
@@ -601,6 +681,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -663,6 +759,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "url": {
                       "type": "string",
                       "format": "uri"
@@ -718,6 +830,22 @@
                     "shrink": {
                       "default": true,
                       "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "url": {
                       "type": "string",
@@ -788,6 +916,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "latitude": {
                       "type": "number",
                       "minimum": -90,
@@ -855,6 +999,22 @@
                     "shrink": {
                       "default": true,
                       "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "symbols": {
                       "minItems": 1,
@@ -952,6 +1112,22 @@
                     "shrink": {
                       "default": true,
                       "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "feeds": {
                       "minItems": 1,
@@ -1080,6 +1256,22 @@
                       "default": true,
                       "type": "boolean"
                     },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
                     "engine": {
                       "default": "google",
                       "anyOf": [
@@ -1148,6 +1340,22 @@
                     "shrink": {
                       "default": true,
                       "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "url": {
                       "type": "string",
@@ -1231,6 +1439,22 @@
                     "shrink": {
                       "default": true,
                       "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     },
                     "url": {
                       "type": "string",

@@ -49,6 +49,9 @@ export const stocksProvider: Provider<Stocks> = {
     },
     inPlace: true,
   },
+  // Every market a symbol trades on is shut, pre-market and after hours
+  // included: a standby widget may have the tile. Crypto never shuts.
+  idle: (_widget, data) => (data as StocksData).quotes.every((q) => !("price" in q) || q.session === "closed"),
   // Busy while a story shows. It ages out between fetches.
   activity: { level: (_widget, data, now) => ((data as StocksData).story && now < (data as StocksData).story!.until ? "active" : "quiet") },
 };

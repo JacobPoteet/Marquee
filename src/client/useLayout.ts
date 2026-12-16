@@ -27,7 +27,9 @@ export type Placement = { size: TileSize; col?: number; row?: number; ring: bool
 // `overfull` is set when the page asks for more cells than the grid has even
 // with every quiet tile at its smallest; the tiles then flow as CSS packs them.
 // `places` lines up with the page's widgets; a ticker has no place.
-export type WallLayout = { places: Array<Placement | undefined>; overfull: { asked: number; cells: number } | null };
+// `hidden` holds the indexes of widgets with no tile now: switched off, on
+// standby with nothing to show, or giving up their place to a standby one.
+export type WallLayout = { places: Array<Placement | undefined>; hidden: ReadonlySet<number>; overfull: { asked: number; cells: number } | null };
 
 export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number, gapMs = REARRANGE_MS): WallLayout {
   const phone = useMedia(PHONE);
@@ -38,11 +40,13 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
   // so it gets no ring.
   const shown = widgets.map((_, i) => (states[widgetId(page, i)]?.spotlight ? widgetId(page, i) : "")).join(",");
   const grows = widgets.map((_, i) => states[widgetId(page, i)]?.grow ?? "").join(",");
+  const takes = widgets.map((_, i) => states[widgetId(page, i)]?.takes ?? "").join(",");
   const items = useMemo(() => {
     const each = levels.split(",") as Item["level"][];
     const wants = grows.split(",") as Array<TileSize | "">;
+    const taking = takes.split(",");
     return widgets.flatMap((widget, i): Item[] =>
-      isTicker(widget)
+      isTicker(widget) || widget.show === "off"
         ? []
         : [
             {
@@ -53,15 +57,17 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
               shrink: widget.shrink,
               ...(shapes[widget.type] && { shapes: shapes[widget.type] }),
               ...(shrinkLast.has(widget.type) && { shrinkLast: true }),
+              ...(widget.show === "standby" && { standby: true }),
+              ...(widget.show === "standby" && taking[i] && { takes: taking[i] }),
             },
           ],
     );
-  }, [widgets, page, levels, grows]);
+  }, [widgets, page, levels, grows, takes]);
   // The wall's shape without levels: when it changes, the config did, and
   // the new layout applies at once.
   // A provider's `grow` changes with the data, so the shape reads the
   // configured busy size, and a grown tile still rings and waits its turn.
-  const shape = widgets.map((w, i) => `${widgetId(page, i)}:${w.size}:${isTicker(w) ? "ticker" : busySize(w)}:${w.shrink}`).join(" ");
+  const shape = widgets.map((w, i) => `${widgetId(page, i)}:${w.size}:${isTicker(w) ? "ticker" : busySize(w)}:${w.shrink}:${w.show}`).join(" ");
 
   const [applied, setApplied] = useState<{ shape: string; layout: Layout | null } | null>(null);
   const [rings, setRings] = useState<ReadonlySet<string>>(new Set());
@@ -73,15 +79,17 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     const target = fit(items, current ?? undefined);
     if (applied?.shape === shape && sameLayout(current, target)) return;
 
-    // Only a tile that grew past its configured size rings; one that only
-    // won back room it gave up does not.
+    // Only a tile that grew past its configured size rings, or a standby
+    // tile that came onto the wall; one that only won back room it gave up
+    // does not.
     const busy = (id: string) => {
       const item = items.find((i) => i.id === id);
       const place = target?.[id];
-      return item !== undefined && place !== undefined && area(place.size) > area(item.size);
+      return item !== undefined && place !== undefined && (item.standby === true || area(place.size) > area(item.size));
     };
     const spotlit = new Set(shown.split(","));
-    const grew = current && target ? grewIn(current, target).filter(busy).filter((id) => !spotlit.has(id)) : [];
+    const arrived = current && target ? Object.keys(target).filter((id) => !(id in current) && items.find((i) => i.id === id)?.standby) : [];
+    const grew = current && target ? [...grewIn(current, target).filter(busy), ...arrived].filter((id) => !spotlit.has(id)) : [];
 
     const apply = () => {
       last.current = Date.now();
@@ -126,15 +134,38 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     const found = new Map(items.map((item) => [item.id, place(item)]));
     return widgets.map((_, i) => found.get(widgetId(page, i)));
   };
+  // Without a grid to fit (a phone, or an overfull page), a busy standby
+  // tile shows in its place in the list and the tile it took steps aside.
+  const listHidden = () => {
+    const out = new Set<number>();
+    const taken = new Set(items.flatMap((item) => (item.standby && item.level !== "quiet" && item.takes ? [item.takes] : [])));
+    widgets.forEach((widget, i) => {
+      const id = widgetId(page, i);
+      const item = items.find((it) => it.id === id);
+      if (widget.show === "off" || taken.has(id) || (item?.standby && item.level === "quiet")) out.add(i);
+      if (isTicker(widget) && widget.show === "standby" && (states[id]?.level ?? "quiet") === "quiet") out.add(i);
+    });
+    return out;
+  };
   if (phone) {
-    return { places: byId((item) => ({ size: item.busy && item.level !== "quiet" ? item.busy : item.size, ring: false })), overfull: null };
+    return { places: byId((item) => ({ size: item.busy && item.level !== "quiet" ? item.busy : item.size, ring: false })), hidden: listHidden(), overfull: null };
   }
   const layout = applied?.shape === shape ? applied.layout : homeLayout(items);
+  if (!layout) {
+    const overfull = items.length === 0 ? null : { asked: cellsAsked(items), cells: COLS * ROWS };
+    return { places: byId((item) => ({ size: item.size, ring: false })), hidden: listHidden(), overfull };
+  }
   const places = byId((item) => {
-    const place = layout?.[item.id];
+    const place = layout[item.id];
     return place ? { size: place.size, col: place.col, row: place.row, ring: rings.has(item.id) } : { size: item.size, ring: false };
   });
-  return { places, overfull: layout || items.length === 0 ? null : { asked: cellsAsked(items), cells: COLS * ROWS } };
+  // On the grid, a widget has a tile exactly when the layout placed it.
+  const hidden = new Set<number>();
+  widgets.forEach((widget, i) => {
+    const id = widgetId(page, i);
+    if (isTicker(widget) ? widget.show === "off" || (widget.show === "standby" && (states[id]?.level ?? "quiet") === "quiet") : !(id in layout)) hidden.add(i);
+  });
+  return { places, hidden, overfull: null };
 }
 
 function useMedia(query: string): boolean {
