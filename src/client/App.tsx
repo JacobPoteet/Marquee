@@ -71,10 +71,8 @@ export function App() {
           )}
         </div>
       )}
-      {pageWidgets && floating === null && (
-        <p className="wall-hint near">
-          Type to search{edit.enabled && pageWidgets.some((widget) => widget.type === "bookmarks") ? ", B to add a bookmark" : ""}
-        </p>
+      {pageWidgets && floating === null && edit.enabled && pageWidgets.some((widget) => widget.type === "bookmarks") && (
+        <p className="wall-hint near">B to add a bookmark</p>
       )}
       {floating !== null && pageWidgets && (
         <div className="search-floating">

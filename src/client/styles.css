@@ -612,7 +612,7 @@ number-flow-react::part(number) {
   pointer-events: auto;
 }
 
-/* "Type to search": in the wall's bottom margin, beside Next background. */
+/* "B to add a bookmark": in the wall's bottom margin, beside Next background. */
 .wall-hint {
   position: fixed;
   z-index: 5;
