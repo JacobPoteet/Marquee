@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import type { WidgetState } from "./provider.ts";
 import type { Widget, WidgetOf, WidgetType } from "./schemas.ts";
+import type { WidgetStates } from "../shared/schema.ts";
 import type { EditApi } from "../client/useEdit.ts";
 import { Arr } from "./arr/View.tsx";
 import { Bookmarks } from "./bookmarks/View.tsx";
@@ -31,6 +32,9 @@ export type ViewProps<T extends WidgetType> = {
   // Every widget on the same page, for a view that works across them, such
   // as search finding bookmarks.
   widgets: readonly Widget[];
+  // Every widget's state on the page, for a view that shows another's, such
+  // as the clock saying the calendar has nothing on.
+  states: WidgetStates;
   edit: EditApi;
 };
 

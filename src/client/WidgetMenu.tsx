@@ -335,7 +335,7 @@ function WidgetSettings({ widget, index, widgets, states, hidden, form, edit, on
           </div>
         </form>
       </Sheet>
-      {editing && Editor && <Editor widget={widget} state={states[widgetId(0, index)]} title={name} page={0} index={index} widgets={widgets} edit={edit} onClose={() => setEditing(false)} />}
+      {editing && Editor && <Editor widget={widget} state={states[widgetId(0, index)]} title={name} page={0} index={index} widgets={widgets} states={states} edit={edit} onClose={() => setEditing(false)} />}
     </>
   );
 }

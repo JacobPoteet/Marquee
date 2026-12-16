@@ -1,7 +1,7 @@
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { eventsIn } from "./ics.ts";
-import { endMs, startMs } from "./times.ts";
+import { endMs, startMs, upcoming } from "./times.ts";
 import type { CalendarData, CalendarEvent } from "./schema.ts";
 
 type Calendar = WidgetOf<"calendar">;
@@ -33,9 +33,15 @@ export const calendarProvider: Provider<Calendar> = {
     events.sort((a, b) => startMs(a) - startMs(b) || Number(b.allDay) - Number(a.allDay));
     return { events, failed } satisfies CalendarData;
   },
-  // Busy from `soon` minutes before an event to a few minutes after it starts.
+  // Busy from `soon` minutes before an event to a few minutes after it
+  // starts. A standby calendar is busy, and so on the wall, while anything is
+  // coming up in its days.
   activity: {
-    level: (widget, data, now) => ((data as CalendarData).events.some((event) => starting(widget, event, now)) ? "active" : "quiet"),
+    level: (widget, data, now) => {
+      const events = (data as CalendarData).events;
+      if (events.some((event) => starting(widget, event, now))) return "active";
+      return widget.show === "standby" && upcoming(events, widget.days, now).length > 0 ? "active" : "quiet";
+    },
   },
   // Nothing on now and nothing timed in the next twelve hours: a standby
   // widget may have the tile.

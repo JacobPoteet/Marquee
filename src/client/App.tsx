@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType } from "react";
-import { widgetId, type Widget, type WidgetState } from "../shared/schema.ts";
+import { widgetId, type Widget, type WidgetState, type WidgetStates } from "../shared/schema.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
@@ -71,6 +71,7 @@ export function App() {
                   state={widgets[widgetId(0, index)]}
                   edit={edit}
                   page={config.pages[0]!.widgets}
+                  states={widgets}
                 />
               ),
             )}
@@ -78,7 +79,7 @@ export function App() {
           {tickers.length > 0 && (
             <footer className="tickers">
               {tickers.map(({ widget, index }) => (
-                <Tile key={index} widget={widget} place={undefined} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} band />
+                <Tile key={index} widget={widget} place={undefined} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} states={widgets} band />
               ))}
             </footer>
           )}
@@ -138,12 +139,12 @@ function useDark(theme: Theme, phase: number | null): boolean {
   return phase !== null ? isNight(phase) : system;
 }
 
-type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[]; band?: boolean };
+type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[]; states: WidgetStates; band?: boolean };
 
 // The frame every widget shares: the glass tile, its italic name, and the
 // loading, stale and error states, so a widget's view only draws its data.
 // A `band` tile is a ticker: one line across the bottom of the screen.
-function Tile({ widget: configured, place, index, state, edit, page, band = false }: TileProps) {
+function Tile({ widget: configured, place, index, state, edit, page, states, band = false }: TileProps) {
   // The view draws at the size the wall gave the tile, which follows activity.
   const widget = place && place.size !== configured.size ? ({ ...configured, size: place.size } as Widget) : configured;
   const view = views[widget.type];
@@ -151,7 +152,7 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
   const Overlay = view.overlay as ComponentType<ViewProps<Widget["type"]>> | undefined;
-  const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page };
+  const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page, states };
   // A view that owns its state draws through loading and failure itself.
   const status = view.ownsState ? undefined : state?.status;
   const failed = status === "error";

@@ -372,7 +372,10 @@ function calendarFeed(on: Switches, now: number): CalendarData {
     event("dentist", "Dentist", at(1, 15, 30), at(1, 16, 30), "Home", "Elm St"),
     event("standup", "Standup", at(2, 9), at(2, 9, 15), "Work"),
   ];
-  if (on.meeting !== null) events.unshift(event("call", "Call with the contractor", iso(on.meeting + 10 * MIN), iso(on.meeting + 40 * MIN), "Work"));
+  // The calendar stands by with nothing on, so the clock says so under its
+  // date, until the meeting switch fills the next few days.
+  if (on.meeting === null) return { events: [], failed: [] };
+  events.unshift(event("call", "Call with the contractor", iso(on.meeting + 10 * MIN), iso(on.meeting + 40 * MIN), "Work"));
   return { events: events.filter((e) => e.allDay || Date.parse(e.end) > now), failed: [] };
 }
 
