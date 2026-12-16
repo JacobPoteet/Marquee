@@ -4,6 +4,8 @@
 # config/dashboard.yaml.
 title: Marquee demo
 tiles: ivory
+# light, dark, or auto to follow the sun at the clock's place.
+theme: light
 # Ten times faster than the defaults (gap 20, hold 2), so you see the
 # director work in seconds. idle can go no lower than a minute.
 director:

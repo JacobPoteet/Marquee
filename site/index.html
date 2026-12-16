@@ -21,6 +21,7 @@
           <a href="#demo">The wall</a>
           <a href="#fitter" class="opt">Making room</a>
           <a href="#director" class="opt">Pacing</a>
+          <a href="#sun" class="opt">Day and night</a>
           <a href="#setup">Set it up</a>
           <a href="https://github.com/JacobPoteet/Marquee">GitHub</a>
         </nav>
@@ -64,6 +65,14 @@
               <li><button type="button" data-event="leak" aria-pressed="false"><span>The leak sensor gets wet</span><i>alert</i></button></li>
               <li><button type="button" data-event="hot" aria-pressed="false"><span>Proxmox runs above 90%</span><i>alert</i></button></li>
             </ul>
+            <div class="theme-row">
+              <h2 class="panel-title">Theme</h2>
+              <div class="segmented" role="group" aria-label="Theme">
+                <button type="button" data-theme="light" aria-pressed="true">Light</button>
+                <button type="button" data-theme="dark" aria-pressed="false">Dark</button>
+                <button type="button" data-theme="auto" aria-pressed="false">Auto</button>
+              </div>
+            </div>
             <h2 class="panel-title">Director's log</h2>
             <ol id="log" class="log" aria-live="polite"></ol>
           </aside>
@@ -109,7 +118,8 @@
           </p>
           <p>
             Marquee's fitter searches for the arrangement that moves tiles the least. A move costs its distance from home, and a growing tile
-            pays three times as much to move, so it stays put and its neighbours shift. Quiet tiles listed last shrink first.
+            pays three times as much to move, so it stays put and its neighbours shift. Quiet tiles listed last shrink first, and the cameras
+            shrink after everything else, since they are the picture you look at the wall for.
             Both grids below use the same tile sizes. Only the placement differs.
           </p>
         </div>
@@ -164,6 +174,36 @@
         </div>
       </section>
 
+      <section id="sun" class="section wrap">
+        <div class="section-head">
+          <p class="kicker">Day and night</p>
+          <h2>A wall that dims at sunset</h2>
+          <p>
+            A lit wall glares across a dark room. Set <code>theme: auto</code> and Marquee works out today's sunrise and sunset for your
+            clock's town, then turns the tiles to warm slate at dusk and back to ivory in the morning. The painted valley gets a moon and
+            stars. Pick Dark or Auto beside the demo to see it.
+          </p>
+        </div>
+        <div class="rules">
+          <dl>
+            <div><dt>Light, Dark</dt><dd>hold one look all day, and a dynamic wallpaper holds its light or dark frame</dd></div>
+            <div><dt>Auto</dt><dd>follows the sun at the wall's <code>location</code>, or the screen's own appearance when you give it no place</dd></div>
+            <div><dt>Wallpapers</dt><dd>Mac dynamic wallpapers, each frame pinned to a point in the sun's day</dd></div>
+          </dl>
+          <div class="rules-side">
+            <p>
+              A frame shot at dusk shows at today's sunset, in December and in June, because Marquee places each frame by the sun rather
+              than the clock. <code>npm run wallpaper</code> imports a <code>.heic</code> from a dynamicwallpaper.club page or a file, and
+              two plain image links make a simple one: light from sunrise, dark from sunset.
+            </p>
+            <p>
+              The corner button on the wall opens the wallpaper sheet. Each wallpaper shows as a strip of its frames, and clicking one
+              lays out its day: when the sun rises and sets, how often a new frame comes up, and which one is on screen now.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section class="section wrap">
         <div class="section-head">
           <p class="kicker">Architecture</p>
@@ -198,7 +238,7 @@
         <ul class="facts">
           <li><b>One poll, many screens.</b> Two screens on a rate-limited API cost the same calls as one.</li>
           <li><b>Levels on the server, layout on the screen.</b> Every screen agrees on what is busy, and each fits it to its own shape. A phone stacks the tiles instead.</li>
-          <li><b>Edits keep your comments.</b> Add a bookmark from the wall and Marquee rewrites only that YAML node, after an edit code you set.</li>
+          <li><b>Edits keep your comments.</b> Add a bookmark, a ticker or a wallpaper from the wall and Marquee rewrites only that YAML node, after an edit code you set.</li>
         </ul>
       </section>
 
@@ -209,7 +249,7 @@
         </div>
         <ul class="widgets">
           <li><b>Clock</b>with the weather and a forecast chart</li>
-          <li><b>Weather</b>a small living sky, from Open-Meteo with no key</li>
+          <li><b>Weather</b>the sky in moving ink lines, from Open-Meteo with no key</li>
           <li><b>Bookmarks</b>with each site's icon, editable from the wall</li>
           <li><b>Search</b>start typing anywhere on the wall</li>
           <li><b>Homelab</b>up or down for each service, with how long</li>
@@ -220,7 +260,7 @@
           <li><b>Proxmox</b>CPU, memory, storage and guests</li>
           <li><b>Home</b>Homebridge locks, doors, sensors and lights by room</li>
           <li><b>Cameras</b>UniFi Protect snapshots and doorbell rings</li>
-          <li><b>Markets</b>quotes with the day's sparkline, a crawl or a ticker</li>
+          <li><b>Markets</b>quotes with the day's sparkline, and symbols you add from the wall</li>
           <li><b>News</b>any RSS or Atom feeds, as rows, a crawl or a ticker</li>
         </ul>
       </section>
@@ -243,6 +283,7 @@ cp .env.example .env          <span class="c"># your secrets</span>
 npm start                     <span class="c"># http://localhost:3000</span></code></pre>
           <pre class="code"><code><span class="c"># yaml-language-server: $schema=../dashboard.schema.json</span>
 title: Office wall
+theme: auto           <span class="c"># dark from sunset to sunrise</span>
 pages:
   - name: Home
     widgets:

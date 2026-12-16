@@ -4,7 +4,7 @@ import "@fontsource-variable/instrument-sans/wght.css";
 import { parse } from "yaml";
 import { fit, homeLayout, pack, type Item, type Layout } from "../src/client/layout.ts";
 import { configSchema } from "../src/shared/schema.ts";
-import { busySize, shapes, span, type TileSize } from "../src/widgets/placement.ts";
+import { busySize, shapes, shrinkLast, span, type TileSize } from "../src/widgets/placement.ts";
 import type { EventName } from "./demo/data.ts";
 import type { FromDemo, ToDemo } from "./demo/bridge.ts";
 import type { LogEntry } from "./demo/server.ts";
@@ -59,6 +59,7 @@ window.addEventListener("message", (event: MessageEvent<FromDemo>) => {
     message.log.forEach(addLine);
     showSwitches(message.switches);
     if (!editor.dataset.touched) editor.value = message.yaml;
+    showTheme();
   } else if (message.marquee === "log") {
     addLine(message.entry);
   } else if (message.marquee === "switches") {
@@ -80,6 +81,24 @@ document.querySelector("#yaml-reset")!.addEventListener("click", () => {
   delete editor.dataset.touched;
   send({ marquee: "yaml", text: demoYaml });
 });
+// The theme switch writes `theme:` into the YAML, as you would on a real wall.
+const themes = document.querySelectorAll<HTMLButtonElement>("[data-theme]");
+function showTheme(): void {
+  const current = /^theme:\s*(\w+)/m.exec(editor.value)?.[1] ?? "light";
+  for (const button of themes) button.setAttribute("aria-pressed", String(button.dataset.theme === current));
+}
+for (const button of themes) {
+  button.addEventListener("click", () => {
+    const line = `theme: ${button.dataset.theme}`;
+    editor.value = /^theme:.*$/m.test(editor.value) ? editor.value.replace(/^theme:.*$/m, line) : `${line}\n${editor.value}`;
+    editor.dataset.touched = "true";
+    showTheme();
+    send({ marquee: "yaml", text: editor.value });
+  });
+}
+editor.addEventListener("input", showTheme);
+document.querySelector("#yaml-reset")!.addEventListener("click", showTheme);
+
 document.querySelector("#yaml-break")!.addEventListener("click", () => {
   editor.value = editor.value.replace(/size: large/, "size: huge");
   editor.dataset.touched = "true";
@@ -113,6 +132,7 @@ const items = (): Item[] =>
     busy: t.busy,
     level: busy.has(t.id) ? (alerts.has(t.type) ? "alert" : "active") : "quiet",
     shrink: t.shrink,
+    shrinkLast: shrinkLast.has(t.type),
     ...(shapes[t.type] && { shapes: shapes[t.type] }),
   }));
 
