@@ -5,6 +5,7 @@ import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
 import type { PiholeData } from "../../src/widgets/pihole/schema.ts";
 import type { ProxmoxData } from "../../src/widgets/proxmox/schema.ts";
 import type { QbittorrentData } from "../../src/widgets/qbittorrent/schema.ts";
+import type { Game, Side, SportsData } from "../../src/widgets/sports/schema.ts";
 import type { Mover, Quote, StocksData } from "../../src/widgets/stocks/schema.ts";
 import type { Stream, TautulliData } from "../../src/widgets/tautulli/schema.ts";
 import type { Widget } from "../../src/widgets/schemas.ts";
@@ -23,6 +24,7 @@ export const events = {
   imported: "Sonarr imports an episode",
   leak: "The leak sensor gets wet",
   hot: "Proxmox runs above 90%",
+  game: "The Harbor Hawks kick off",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -60,6 +62,8 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
       return pihole(now);
     case "proxmox":
       return proxmox(on, now);
+    case "sports":
+      return sports(on, now, memory);
     default:
       return {};
   }
@@ -289,3 +293,61 @@ function proxmox(on: Switches, now: number): ProxmoxData {
     guests: { running: 11, stopped: 2 },
   };
 }
+
+// The tracked team's game, on while the switch is. Each quarter takes 90
+// seconds, ten times a real one, and the score climbs as it goes. Once the
+// switch goes off the game is final, and it stays on the wall `after`
+// minutes before the tile steps aside again.
+function sports(on: Switches, now: number, memory: Map<string, unknown>): SportsData {
+  const side = (abbr: string, name: string, tracked: boolean, score: string | null, record: string, winner = false): Side => ({ abbr, name, score, logo: null, record, winner, tracked });
+  const day = 24 * HOUR;
+  const last: Game = {
+    id: "last",
+    league: "nfl",
+    start: iso(started - 6 * day),
+    state: "post",
+    detail: "Final",
+    away: side("RDG", "Ridgebacks", false, "13", "9-5"),
+    home: side("HBR", "Hawks", true, "20", "10-4", true),
+    broadcast: null,
+    endedAt: started - 6 * day + 3 * HOUR,
+  };
+  const next: Game = {
+    id: "next",
+    league: "nfl",
+    start: iso(started + 3 * day),
+    state: "pre",
+    detail: "",
+    away: side("HBR", "Hawks", true, null, "10-4"),
+    home: side("FRN", "Foundry", false, null, "7-7"),
+    broadcast: "CBS",
+  };
+  if (on.game !== null) {
+    memory.set("kickoff", on.game);
+    memory.delete("final");
+  } else if (memory.has("kickoff") && !memory.has("final")) {
+    memory.set("final", now);
+  }
+  const kickoff = memory.get("kickoff") as number | undefined;
+  if (kickoff === undefined) return { games: [next, last] };
+  const ended = memory.get("final") as number | undefined;
+  const played = Math.min(((ended ?? now) - kickoff) / 1000, 359);
+  const quarter = Math.min(4, Math.floor(played / 90) + 1);
+  const left = 90 - (played % 90);
+  const clock = `${Math.floor((left / 90) * 15)}:${String(Math.floor(((left / 90) * 900) % 60)).padStart(2, "0")}`;
+  const hawks = [0, 7, 7, 10, 17, 17, 24][Math.min(6, Math.floor(played / 50))]!;
+  const lake = [0, 3, 10, 10, 13, 20, 20][Math.min(6, Math.floor(played / 55))]!;
+  const today: Game = {
+    id: "today",
+    league: "nfl",
+    start: iso(kickoff),
+    state: ended === undefined ? "in" : "post",
+    detail: ended === undefined ? `${clock} - ${["1st", "2nd", "3rd", "4th"][quarter - 1]}` : "Final",
+    away: side("LKS", "Loons", false, String(lake), "8-6", ended !== undefined && lake > hawks),
+    home: side("HBR", "Hawks", true, String(hawks), "10-4", ended !== undefined && hawks > lake),
+    broadcast: "FOX",
+    ...(ended !== undefined && { endedAt: ended }),
+  };
+  return { games: [today, next] };
+}
+

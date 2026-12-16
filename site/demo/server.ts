@@ -161,6 +161,7 @@ const label: Partial<Record<Widget["type"], string>> = {
   proxmox: "Proxmox",
   search: "Search",
   weather: "Weather",
+  sports: "Scores",
 };
 
 const undone: Record<EventName, string> = {
@@ -172,6 +173,7 @@ const undone: Record<EventName, string> = {
   imported: "The import gets old",
   leak: "The leak sensor dries out",
   hot: "Proxmox cools down",
+  game: "The final whistle",
 };
 
 export const server = new DemoServer();

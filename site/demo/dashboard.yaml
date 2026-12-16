@@ -81,3 +81,10 @@ pages:
         latitude: 39.1
         longitude: -94.6
         units: fahrenheit
+      # On standby: on the wall only for the Hawks' game, in place of Plex
+      # or the downloads when nothing is playing or downloading.
+      - type: sports
+        size: wide
+        teams: [nfl/HBR]
+        replaces: [tautulli, qbittorrent]
+        after: 3

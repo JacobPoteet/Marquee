@@ -115,14 +115,21 @@ const names: Record<string, string> = {
 };
 // Widgets whose trouble is an alert rather than activity.
 const alerts = new Set(["homelab", "proxmox", "homebridge"]);
-const tiles = widgets.map((widget, i) => ({
-  id: String(i),
-  name: widget.title ?? names[widget.type] ?? widget.type,
-  type: widget.type,
-  size: widget.size as TileSize,
-  busy: busySize(widget),
-  shrink: widget.shrink,
-}));
+// Standby widgets have no home on the wall, so the comparison leaves them out.
+const tiles = widgets.flatMap((widget, i) =>
+  widget.show !== "always"
+    ? []
+    : [
+        {
+          id: String(i),
+          name: widget.title ?? names[widget.type] ?? widget.type,
+          type: widget.type,
+          size: widget.size as TileSize,
+          busy: busySize(widget),
+          shrink: widget.shrink,
+        },
+      ],
+);
 
 const busy = new Set<string>(tiles.filter((t) => t.type === "tautulli" || t.type === "qbittorrent").map((t) => t.id));
 const items = (): Item[] =>
