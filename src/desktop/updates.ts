@@ -35,6 +35,7 @@ export class Updates {
     const write = (level: string) => (message: unknown) => log.write(`${new Date().toISOString()} ${level} ${String(message)}\n`);
     autoUpdater.logger = { info: write("info"), warn: write("warn"), error: write("error"), debug: () => {} };
     autoUpdater.autoDownload = true;
+    autoUpdater.disableWebInstaller = true;
     autoUpdater.autoInstallOnAppQuit = true;
 
     autoUpdater.on("checking-for-update", () => this.#set({ kind: "checking" }));
@@ -54,10 +55,15 @@ export class Updates {
     }
     // A test feed in place of GitHub: a folder of `npm run dist` output served
     // over HTTP. Only for trying the update flow before a release.
+    // It downloads but never installs by itself: use the tray item.
     const feed = process.env.MARQUEE_UPDATE_URL;
-    if (feed) autoUpdater.setFeedURL({ provider: "generic", url: feed });
+    if (feed) {
+      autoUpdater.setFeedURL({ provider: "generic", url: feed });
+      autoUpdater.autoInstallOnAppQuit = false;
+    }
     setTimeout(() => this.check(), FIRST_CHECK_MS);
     setInterval(() => this.check(), CHECK_EVERY_MS);
+    if (feed) return;
     // Install while nobody is looking: idle for a while, or the screen locked.
     setInterval(() => {
       if (this.state.kind === "ready" && powerMonitor.getSystemIdleTime() >= IDLE_SECONDS) this.install();

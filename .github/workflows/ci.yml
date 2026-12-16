@@ -26,4 +26,5 @@ jobs:
       - run: npm run check
       - run: npm run lint
       - run: npm run build
+      - run: npm run bundle
       - run: npm run site:build
