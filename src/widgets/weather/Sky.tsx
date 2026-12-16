@@ -2,14 +2,14 @@ import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import type { Icon } from "./conditions.ts";
 
 // The weather now as a small line drawing in the tile's ink, the same hand
-// as the forecast icons (Icon.tsx) grown to a scene: the sun in clay, a
-// cloud or two drifting, rain as dashes, snow as turning asterisks, the bolt
-// flickering in front. A cloud hides what is behind it through a mask cut a
-// little wider than its outline, so lines stop short of it rather than
-// crossing it. Everything moves in CSS (.sky in styles.css) on transform and
-// opacity only, and every part rests where the still drawing puts it, so
-// with reduced motion the scene stands as composed. The scene is 120 by 90
-// units.
+// as the forecast icons (Icon.tsx) grown to a scene: the sun, a cloud or
+// two drifting, rain as dashes, snow as turning asterisks, and the bolt
+// flickering in front in clay, the one colour, kept for trouble. A cloud
+// hides what is behind it through a mask cut a little wider than its
+// outline, so lines stop short of it rather than crossing it. Everything
+// moves in CSS (.sky in styles.css) on transform and opacity only, and every
+// part rests where the still drawing puts it, so with reduced motion the
+// scene stands as composed. The scene is 120 by 90 units.
 
 export type Intensity = "light" | "moderate" | "heavy";
 

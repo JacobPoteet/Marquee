@@ -2845,18 +2845,18 @@ number-flow-react::part(number) {
 }
 
 /* The living sky (Sky.tsx): the weather now as a line drawing in the tile's
-   ink, with the sun in clay. Motion is transform and opacity only, and every
+   ink. Only the storm's bolt is clay, the colour the wall keeps for trouble,
+   so a clear day stays quiet. Motion is transform and opacity only, and every
    part rests where the still drawing puts it. */
 
 .sky {
-  --sky-sun: var(--color-clay-light);
+  --sky-bolt: var(--color-clay-light);
   display: block;
   overflow: hidden;
   color: var(--tile-ink);
 }
 
-.sky-sun { stroke: var(--sky-sun); }
-.sky-bolt { stroke: var(--sky-sun); opacity: 0; }
+.sky-bolt { stroke: var(--sky-bolt); opacity: 0; }
 /* Drizzle is dots: a bolder cap reads at the clock's size. */
 .sky-rain-drizzle .sky-drop { stroke-width: 3.6; }
 .sky-flake-body { stroke-width: 2.2; }
