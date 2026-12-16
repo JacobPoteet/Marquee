@@ -10,6 +10,16 @@ describe("EditGate", () => {
     expect(gate.allows("00")).toBe(false);
   });
 
+  it("lets every browser edit, with no code, when open", () => {
+    const gate = EditGate.open();
+    expect(gate.enabled).toBe(true);
+    expect(gate.isOpen).toBe(true);
+    expect(gate.weak).toBe(false);
+    expect(gate.allows(undefined)).toBe(true);
+    expect(gate.unlock("").ok).toBe(true);
+    expect(new EditGate("a long enough code").isOpen).toBe(false);
+  });
+
   it("hands out a token for the right code and accepts it back", () => {
     const gate = new EditGate("pine");
     const result = gate.unlock("pine");

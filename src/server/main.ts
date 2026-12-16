@@ -32,8 +32,9 @@ if (clientRoot && !existsSync(clientRoot)) {
   console.warn("dist/client is missing. Run `npm run build` first, or `npm run dev`.");
 }
 
-const gate = new EditGate(process.env.MARQUEE_EDIT_CODE);
-console.log(gate.enabled ? "Editing from the wall is on (MARQUEE_EDIT_CODE is set)" : "Editing from the wall is off; set MARQUEE_EDIT_CODE in .env to turn it on");
+const gate = process.env.MARQUEE_EDIT_OPEN === "1" ? EditGate.open() : new EditGate(process.env.MARQUEE_EDIT_CODE);
+if (gate.isOpen) console.warn("MARQUEE_EDIT_OPEN is set: anyone who can reach this server can edit the wall, with no code. Remove it from .env once the wall is built.");
+else console.log(gate.enabled ? "Editing from the wall is on (MARQUEE_EDIT_CODE is set)" : "Editing from the wall is off; set MARQUEE_EDIT_CODE in .env to turn it on");
 if (gate.weak) console.warn(`MARQUEE_EDIT_CODE is shorter than ${MIN_CODE_LENGTH} characters, so it is easy to guess. Use a longer one.`);
 
 // Widgets with a provider fetch on their own timers, restarting when their config changes.

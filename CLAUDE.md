@@ -40,7 +40,7 @@ npm run site    # the project page and its demo wall on :5174
 | A bad config never blanks the screen. `ConfigStore` keeps the last good config and reports errors beside it | The screen hangs on a wall where nobody watches the terminal |
 | Import local files with their `.ts` extension, and use erasable TypeScript only: no `enum`, `namespace` or parameter properties | Node runs `src/server` through its own type stripping, with no build step |
 | Edits from the wall go through `ConfigStore.edit`, which validates the new text before it writes, and change only the YAML nodes they touch | The file is Jacob's: his comments and order must survive, and a bad write would blank the wall |
-| Every change made from the browser needs `gate.allows` on the `marquee_edit` cookie | The wall has no login; the edit code is the only lock |
+| Every change made from the browser needs `gate.allows` on the `marquee_edit` cookie | The wall has no login; the edit code is the only lock. `MARQUEE_EDIT_OPEN=1` swaps it for an open gate while the wall is being built; never set it on a wall others can reach |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
 | A provider returns only the fields its tile shows, and lists its credential keys in `secret`. `${NAME}` values are stripped from the client config whatever their key | `ConfigStore.state` goes to every browser; only `ConfigStore.config` holds secrets |
 | Import `providers.ts` only from the server and `views.ts` only from the client. The demo in `site/` is the one exception, built apart from the app | The browser bundle must never pull in server code |

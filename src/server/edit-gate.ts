@@ -24,6 +24,8 @@ export type UnlockResult = { ok: true; token: string } | { ok: false; reason: "o
 type Client = { misses: number; locks: number; lockedUntil: number; seen: number };
 
 export class EditGate {
+  // Development only: no code, and every browser may edit.
+  #open = false;
   #token: Buffer | null;
   #code: Buffer | null;
   #length: number;
@@ -38,22 +40,36 @@ export class EditGate {
     this.#now = now;
   }
 
+  // A gate with no lock, for building the app on a machine you trust. Set
+  // with MARQUEE_EDIT_OPEN in .env; take it out and the code applies again.
+  static open(): EditGate {
+    const gate = new EditGate(undefined);
+    gate.#open = true;
+    return gate;
+  }
+
   get enabled(): boolean {
-    return this.#token !== null;
+    return this.#open || this.#token !== null;
+  }
+
+  get isOpen(): boolean {
+    return this.#open;
   }
 
   // True when editing is on with a code shorter than MIN_CODE_LENGTH.
   get weak(): boolean {
-    return this.enabled && this.#length < MIN_CODE_LENGTH;
+    return this.#token !== null && this.#length < MIN_CODE_LENGTH;
   }
 
   allows(token: string | undefined): boolean {
+    if (this.#open) return true;
     if (!this.#token || !token) return false;
     const given = Buffer.from(token, "hex");
     return given.length === this.#token.length && timingSafeEqual(given, this.#token);
   }
 
   unlock(code: string, from = "unknown"): UnlockResult {
+    if (this.#open) return { ok: true, token: "" };
     if (!this.#code || !this.#token) return { ok: false, reason: "off" };
     const now = this.#now();
     const client = this.#client(from, now);

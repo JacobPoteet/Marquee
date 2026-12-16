@@ -139,7 +139,8 @@ Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file t
 | `PORT` | `3000` | Port the server listens on |
 | `HOST` | `0.0.0.0` | Address the server binds |
 | `MARQUEE_CONFIG` | `config/dashboard.yaml` | Path to the dashboard file. Falls back to the example when yours is missing |
-| `MARQUEE_EDIT_CODE` | unset | Turns on editing bookmarks from the wall. Unset keeps the wall read-only |
+| `MARQUEE_EDIT_CODE` | unset | Turns on editing bookmarks and markets from the wall. Unset keeps the wall read-only |
+| `MARQUEE_EDIT_OPEN` | unset | `1` lets every browser edit with no code, for building the wall on a machine you trust. Overrides the code; remove it when the wall is built |
 
 ## Develop
 
