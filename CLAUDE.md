@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard configured in one YAML file. A Node server (Hono) loads the config, fetches widget data and pushes both to every open screen over server-sent events; a React client renders them. It runs on Jacob's homelab and on any monitor that can open a browser.
+A self-hosted wall dashboard configured in one YAML file. A Node server (Hono) loads the config, fetches widget data and pushes both to every open screen over server-sent events; a React client renders them. Jacob runs it as a Windows app (Electron) on his PC; it also runs as a plain server for any screen with a browser.
 
 Follows the workflow standard in the user CLAUDE.md: squash merges, `/release` to cut a release,  bugs fixed when found. Deviations are listed at the end.
 
@@ -16,6 +16,10 @@ npm run lint    # oxlint
 npm run schema  # rewrite dashboard.schema.json from the zod schema
 npm run site    # the project page and its demo wall on :5174
 npm run wallpaper -- <link>  # import a Mac dynamic wallpaper (.heic) into config/wallpapers
+npm run bundle  # dist/server/main.mjs and dist/desktop/main.mjs, one file each with deps inside
+npm run desktop # build, bundle, then run the Windows app from the checkout
+npm run dist    # the Windows installer in dist/release
+npm run icon    # redraw desktop/*.png and the favicon from tools/icon.ts
 ```
 
 `tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. Browser preview: `.claude/launch.json`, server `marquee`, or `site` for the project page. GitView tasks: `gitview.toml`.
@@ -30,6 +34,8 @@ npm run wallpaper -- <link>  # import a Mac dynamic wallpaper (.heic) into confi
 | `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `favicons.ts` a bookmark site's own icon, `wallpapers.ts` edits from the wallpaper sheet, `fields.ts` the widget menu's settings forms and edits, with every secret left out, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
 | `src/shared/sun.ts`, `wallpaper.ts` | The sun's phase from sunrise and sunset, and how a dynamic wallpaper picks its frame for it |
 | `src/client/` | Vite root: `App.tsx` with the shared tile frame, `layout.ts` the fitter that grows busy tiles, `useLayout.ts` its pacing and ring, `Backdrop.tsx`, `styles.css` with the theme tokens |
+| `src/server/home.ts` | `root` (the install: package.json, dist/client, config.example) versus `home` (your files, `MARQUEE_HOME`), and the desktop app's first-run seed |
+| `src/desktop/` | The Electron app: `main.ts` window and tray, `engine.ts` runs the server in a utility process and restarts it, `updates.ts` electron-updater, `display.ts` monitor choice and where links open. `electron-builder.yml` packages it; `desktop/` holds its icons |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 | `site/` | The GitHub Pages project page, and a demo wall that runs the real client, runtime and director in the browser on sample data. `site/README.md` explains it; `pages.yml` publishes it on every push to `main` |
 
@@ -45,22 +51,24 @@ npm run wallpaper -- <link>  # import a Mac dynamic wallpaper (.heic) into confi
 | Every change made from the browser needs `gate.allows` on the `marquee_edit` cookie | The wall has no login; the edit code is the only lock. `MARQUEE_EDIT_OPEN=1` swaps it for an open gate while the wall is being built; never set it on a wall others can reach |
 | Every new field in the schema gets a default or is optional | An old `dashboard.yaml` must keep loading after an upgrade |
 | A provider returns only the fields its tile shows, and lists its credential keys in `secret`. `${NAME}` values are stripped from the client config whatever their key | `ConfigStore.state` goes to every browser; only `ConfigStore.config` holds secrets |
+| The desktop app never imports server code: it forks `dist/server/main.mjs`. Read paths from `root` or `home`, never the working folder | The same server runs from a checkout, the installer and a future container |
+| Run a test desktop app with `MARQUEE_HOME` set to a scratch folder, and never install the built installer from a session | Jacob's real config lives in `%APPDATA%\Marquee`, and the installer registers a login item |
 | Import `providers.ts` only from the server and `views.ts` only from the client. The demo in `site/` is the one exception, built apart from the app | The browser bundle must never pull in server code |
 | A widget that needs a secret ships commented out in `config.example/dashboard.yaml`, with a test that uncomments it through `exampleWithWidget` | Marquee falls back to the example when `config/dashboard.yaml` is missing, and an unset `${NAME}` would break it |
 | Run `npm run schema` after changing any field, and commit `dashboard.schema.json`. A test fails while it is stale, and validates the example against it | Editors read it for autocomplete; a stale copy would flag valid config |
 | Update `config.example/dashboard.yaml` when you add a widget type, and give it sample data in `site/demo/data.ts` | It doubles as the documentation for the YAML and a test parses it; the project page's demo shows every type it has data for |
-| Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, motion (springs), @number-flow/react (rolling numbers) and ical.js (calendar feeds, server only), and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
+| Ask before adding a runtime dependency | Runtime deps today: hono, @hono/node-server, react, react-dom, yaml, zod, motion (springs), @number-flow/react (rolling numbers), ical.js (calendar feeds, server only) and electron-updater (desktop app only), and the Instrument Serif and Instrument Sans fonts (bundled so a screen with no internet keeps them). Tailwind is a dev dependency |
 | Follow the UI/UX plan: Instrument Serif for numbers and tile names, Instrument Sans for the rest, warm greys with olive for healthy or rising and clay for trouble or falling | The look was planned and approved before it was built; the wiki's spec links the plan |
 | The fitter keeps tiles near their home layout and never packs from scratch. Levels are computed on the server, the layout on each screen | A tile that jumps across the wall loses you; every screen must agree on what is busy |
 | Size text inside a tile with container query units (`cqh`, `cqw`), and everything else in rem | The root font scales with the screen, and a tile's contents scale with the tile |
 
 ## Verify a change
 
-`npm test`, `npm run check`, `npm run lint` (GitView's `verify` task runs all three), then `npm run dev` and open http://localhost:5173. Save a change to `config/dashboard.yaml` and watch the screen update without a refresh; break it (a `size: huge`) and check the error banner appears over the last good layout. For a server change, also run `npm start` and load http://localhost:3000.
+`npm test`, `npm run check`, `npm run lint` (GitView's `verify` task runs all three), then `npm run dev` and open http://localhost:5173. Save a change to `config/dashboard.yaml` and watch the screen update without a refresh; break it (a `size: huge`) and check the error banner appears over the last good layout. For a server change, also run `npm start` and load http://localhost:3000. For a desktop change, run `npm run desktop` with `MARQUEE_HOME` set to a scratch folder; `--remote-debugging-port=9333` after it lets a script drive the page.
 
 ## Cutting a release
 
-Run `/release`. The version lives in `package.json` and the tag must match it. No release workflow exists yet; it arrives with the Proxmox install script in v1.0.
+Run `/release`. The version lives in `package.json` and the tag must match it. Pushing the tag runs `release.yml`, which fails a mismatch, builds the installer on Windows and publishes `Marquee-Setup-<version>.exe`, its `.blockmap` and `latest.yml` on the tag's release. Check all three are there: installed apps read `latest.yml` and update within about half an hour.
 
 ## Documentation
 

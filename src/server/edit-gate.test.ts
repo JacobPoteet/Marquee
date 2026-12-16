@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EditGate } from "./edit-gate.ts";
+import { EditGate, isLoopback } from "./edit-gate.ts";
 import { extractPreview } from "./preview.ts";
 
 describe("EditGate", () => {
@@ -18,6 +18,37 @@ describe("EditGate", () => {
     expect(gate.allows(undefined)).toBe(true);
     expect(gate.unlock("").ok).toBe(true);
     expect(new EditGate("a long enough code").isOpen).toBe(false);
+  });
+
+  it("trusts this machine with no code only when told to", () => {
+    const local = new EditGate(undefined, Date.now, { local: true });
+    expect(local.enabled).toBe(true);
+    expect(local.trustsLocal).toBe(true);
+    expect(local.allows(undefined, "127.0.0.1")).toBe(true);
+    expect(local.allows(undefined, "::ffff:127.0.0.1")).toBe(true);
+    expect(local.allows(undefined, "::1")).toBe(true);
+    expect(local.allows(undefined, "192.168.1.20")).toBe(false);
+    expect(local.allows(undefined)).toBe(false);
+    expect(local.unlock("anything", "192.168.1.20")).toEqual({ ok: false, reason: "off" });
+    expect(new EditGate(undefined).allows(undefined, "127.0.0.1")).toBe(false);
+  });
+
+  it("still takes the code from other devices when it trusts this machine", () => {
+    const gate = new EditGate("a long enough code", Date.now, { local: true });
+    const result = gate.unlock("a long enough code", "192.168.1.20");
+    if (!result.ok) throw new Error("unlock failed");
+    expect(gate.allows(result.token, "192.168.1.20")).toBe(true);
+    expect(gate.allows(undefined, "192.168.1.20")).toBe(false);
+  });
+
+  it("knows a loopback address", () => {
+    expect(isLoopback("127.0.0.1")).toBe(true);
+    expect(isLoopback("127.4.5.6")).toBe(true);
+    expect(isLoopback("::1")).toBe(true);
+    expect(isLoopback("::ffff:127.0.0.1")).toBe(true);
+    expect(isLoopback("::ffff:10.0.0.1")).toBe(false);
+    expect(isLoopback("1270.0.0.1")).toBe(false);
+    expect(isLoopback("unknown")).toBe(false);
   });
 
   it("hands out a token for the right code and accepts it back", () => {

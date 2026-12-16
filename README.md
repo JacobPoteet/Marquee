@@ -6,7 +6,25 @@ The [project page](https://jacobpoteet.github.io/Marquee/) runs a live demo wall
 
 Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milestones) list what comes next.
 
-## Run it
+## Run it on Windows
+
+Download `Marquee-Setup-<version>.exe` from the [latest release](https://github.com/JacobPoteet/Marquee/releases/latest) and run it. It installs for your user only, with no admin prompt, and opens the wall full screen on your spare monitor. Windows warns once that the publisher is unknown, because the installer is not code-signed: choose **More info**, then **Run anyway**.
+
+Marquee then lives in the tray. Right-click its icon to move the wall to another monitor, leave full screen (or press F11), keep the screen awake, stop it starting with Windows, or open your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
+
+Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them alone:
+
+| File | Holds |
+|---|---|
+| `config\dashboard.yaml` | Your dashboard. The first run copies the example here |
+| `.env` | Your secrets, as in the server setup below |
+| `app\logs\engine.log` | What the server printed since the app started |
+
+To move an existing setup across, quit Marquee from the tray, copy your `config` folder and `.env` into `%APPDATA%\Marquee`, and start it again.
+
+The app listens on this PC only, so the wall edits with no code. Set `HOST=0.0.0.0` in `.env` to open the wall from other screens on your network; they need `MARQUEE_EDIT_CODE` to edit. Links on tiles open in your default browser.
+
+## Run it as a server
 
 You need Node 22.18 or newer. Marquee runs its TypeScript on Node's built-in type stripping, so the server needs no build step.
 
@@ -21,7 +39,7 @@ npm start                     # builds the client, then serves http://localhost:
 
 On Windows, `tools/init-config.ps1` does both copies.
 
-Leave the terminal open while the dashboard runs. A Proxmox LXC install script and a Docker image arrive with v1.0.
+Leave the terminal open while the dashboard runs. `npm run bundle` also writes the whole server into `dist/server/main.mjs`, which runs with `node` and no `node_modules`. A Docker image is planned.
 
 ## Configure it
 
@@ -157,6 +175,8 @@ Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file t
 | `MARQUEE_CONFIG` | `config/dashboard.yaml` | Path to the dashboard file. Falls back to the example when yours is missing |
 | `MARQUEE_EDIT_CODE` | unset | Turns on editing from the wall: bookmarks, markets, teams, the wallpaper and the widget menu. Unset keeps the wall read-only |
 | `MARQUEE_EDIT_OPEN` | unset | `1` lets every browser edit with no code, for building the wall on a machine you trust. Overrides the code; remove it when the wall is built |
+| `MARQUEE_EDIT_LOCAL` | `1` in the Windows app, `0` elsewhere | `1` lets a browser on the same machine edit with no code. Leave it off on a server behind a reverse proxy, where every request arrives from the same machine |
+| `MARQUEE_HOME` | the folder you start in | Where `config/` and `.env` live. The Windows app uses `%APPDATA%\Marquee` |
 
 ## Develop
 
@@ -166,7 +186,11 @@ npm test        # vitest
 npm run check   # tsc
 npm run lint    # oxlint
 npm run schema  # rewrite dashboard.schema.json after changing a widget's fields
+npm run desktop # build, then run the Windows app from this checkout
+npm run dist    # build the Windows installer into dist/release
 ```
+
+Set `MARQUEE_HOME` to a scratch folder when you run `npm run desktop`, so a test run keeps away from your real `%APPDATA%\Marquee`.
 
 ## License
 

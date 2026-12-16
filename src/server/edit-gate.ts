@@ -23,16 +23,25 @@ export type UnlockResult = { ok: true; token: string } | { ok: false; reason: "o
 // someone guessing locks only themselves out, never the wall's owner.
 type Client = { misses: number; locks: number; lockedUntil: number; seen: number };
 
+export type GateOptions = {
+  // Trust a browser on this machine without the code. The desktop app turns
+  // it on: its own window is the only browser on the loopback address. Never
+  // on a server behind a reverse proxy, where every request comes from loopback.
+  local?: boolean;
+};
+
 export class EditGate {
   // Development only: no code, and every browser may edit.
   #open = false;
+  #local: boolean;
   #token: Buffer | null;
   #code: Buffer | null;
   #length: number;
   #clients = new Map<string, Client>();
   #now: () => number;
 
-  constructor(code: string | undefined, now: () => number = Date.now) {
+  constructor(code: string | undefined, now: () => number = Date.now, options: GateOptions = {}) {
+    this.#local = options.local ?? false;
     const trimmed = code?.trim();
     this.#code = trimmed ? digest(`code\0${trimmed}`) : null;
     this.#token = trimmed ? digest(`marquee-edit\0${trimmed}`) : null;
@@ -49,7 +58,12 @@ export class EditGate {
   }
 
   get enabled(): boolean {
-    return this.#open || this.#token !== null;
+    return this.#open || this.#local || this.#token !== null;
+  }
+
+  // True when browsers on this machine may edit with no code.
+  get trustsLocal(): boolean {
+    return this.#local;
   }
 
   get isOpen(): boolean {
@@ -61,8 +75,10 @@ export class EditGate {
     return this.#token !== null && this.#length < MIN_CODE_LENGTH;
   }
 
-  allows(token: string | undefined): boolean {
+  // `from` is the browser's address as the server sees it.
+  allows(token: string | undefined, from?: string): boolean {
     if (this.#open) return true;
+    if (this.#local && from !== undefined && isLoopback(from)) return true;
     if (!this.#token || !token) return false;
     const given = Buffer.from(token, "hex");
     return given.length === this.#token.length && timingSafeEqual(given, this.#token);
@@ -103,6 +119,12 @@ export class EditGate {
     }
     return client;
   }
+}
+
+// 127.0.0.0/8 and ::1, also as IPv4-mapped IPv6 (::ffff:127.0.0.1).
+export function isLoopback(address: string): boolean {
+  const v4 = address.startsWith("::ffff:") ? address.slice(7) : address;
+  return v4 === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v4);
 }
 
 function digest(value: string): Buffer {

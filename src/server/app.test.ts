@@ -17,18 +17,27 @@ const yaml = `pages:
               - { name: GitHub, url: "https://github.com" }
 `;
 
-async function setup() {
+async function setup(gate = new EditGate(undefined)) {
   const dir = mkdtempSync(join(tmpdir(), "marquee-app-"));
   const path = join(dir, "dashboard.yaml");
   writeFileSync(path, yaml);
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Marquee</title>");
   const store = new ConfigStore(path, {});
   await store.reload();
-  const app = createApp({ store, gate: new EditGate(undefined), runtime: new WidgetRuntime({}), version: "test", clientRoot: dir });
+  const app = createApp({ store, gate, runtime: new WidgetRuntime({}), version: "test", clientRoot: dir });
   return { app, store, path };
 }
 
 describe("routes", () => {
+  it("lets the desktop app's own window edit, and no other device, with no code", async () => {
+    const { app } = await setup(new EditGate(undefined, Date.now, { local: true }));
+    const from = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+    const here = await app.request("/api/edit", {}, from("127.0.0.1"));
+    expect(await here.json()).toEqual({ enabled: true, unlocked: true });
+    const there = await app.request("/api/edit", {}, from("192.168.1.20"));
+    expect(await there.json()).toEqual({ enabled: true, unlocked: false });
+  });
+
   it("answers 404 for an API path it does not know, and the page for any other", async () => {
     const { app } = await setup();
     const api = await app.request("/api/nope");

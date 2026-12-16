@@ -1,0 +1,47 @@
+# The Windows installer, built by `npm run dist` and by the release workflow.
+# Everything the app runs is bundled into dist/ (vite.desktop.config.ts), so
+# the installer carries no node_modules.
+appId: io.github.jacobpoteet.marquee
+productName: Marquee
+copyright: Copyright © Jacob Poteet
+
+directories:
+  output: dist/release
+  buildResources: desktop
+
+files:
+  - package.json
+  - dist/server/**
+  - dist/desktop/**
+  - dist/shared/**
+  - dist/client/**
+  - desktop/*.png
+  - config.example/**
+  - .env.example
+  - "!node_modules/**"
+
+# Plain files rather than an asar archive: the engine runs as a utility
+# process and serves dist/client straight from disk.
+asar: false
+
+win:
+  target: nsis
+  icon: desktop/icon.png
+
+# One click, for this user only (no admin prompt), and the app starts when it
+# finishes. Updates reuse the same installer silently. Your files in
+# %APPDATA%\Marquee stay through an uninstall.
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  artifactName: Marquee-Setup-${version}.${ext}
+
+# Where the installed app looks for updates. The release workflow uploads the
+# installer, its blockmap and latest.yml to the tag's GitHub release.
+publish:
+  provider: github
+  owner: JacobPoteet
+  repo: Marquee
+  releaseType: release
