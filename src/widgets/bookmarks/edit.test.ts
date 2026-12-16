@@ -57,6 +57,11 @@ describe("applyBookmarkEdit", () => {
     expect(text).toContain('- { name: IPTorrents, abbr: IPT, url: "https://iptorrents.com" }');
   });
 
+  it("keeps a display host through an add", () => {
+    const text = run({ op: "add", group: "Social", link: { name: "Monarch", host: "monarch.com", url: "https://app.monarch.com/accounts?chartType=performance&timeframe=month" } });
+    expect(text).toContain('host: monarch.com');
+  });
+
   it("creates a group that does not exist yet", () => {
     const text = run({ op: "add", group: "Developer", link: { name: "GitHub", url: "https://github.com" } });
     expect(links(text).at(-1)).toEqual(["Developer", ["GitHub"]]);

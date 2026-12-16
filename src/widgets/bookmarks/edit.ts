@@ -9,6 +9,7 @@ const linkInput = z.object({
   name: z.string().trim().min(1).max(80),
   url: z.url({ protocol: /^https?$/ }),
   abbr: z.string().max(4).optional(),
+  host: z.string().optional(),
   icon: z.url({ protocol: /^https?$/ }).optional(),
 });
 
@@ -117,8 +118,8 @@ function groupLinks(doc: Document, groups: YAMLSeq, name: string): YAMLSeq {
 // A new link written in the same style as its neighbours: one-line
 // `{ name: ..., url: ... }` when they are, block style otherwise.
 function linkNode(doc: Document, links: YAMLSeq, link: z.infer<typeof linkInput>): YAMLMap {
-  // Key order as a person would write it: name, abbr, url, icon.
-  const ordered = { name: link.name, ...(link.abbr ? { abbr: link.abbr } : {}), url: link.url, ...(link.icon ? { icon: link.icon } : {}) };
+  // Key order as a person would write it: name, abbr, url, host, icon.
+  const ordered = { name: link.name, ...(link.abbr ? { abbr: link.abbr } : {}), url: link.url, ...(link.host ? { host: link.host } : {}), ...(link.icon ? { icon: link.icon } : {}) };
   const node = doc.createNode(ordered) as YAMLMap;
   const neighbour = links.items.find(isMap);
   node.flow = neighbour ? Boolean(neighbour.flow) : true;

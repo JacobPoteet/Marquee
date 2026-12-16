@@ -80,7 +80,7 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
     if (!place) return;
     void run({ op: "remove", url: link.url }, `Removed ${link.name}`, () => {
       setMessage(null);
-      void run({ op: "add", group: place.group, index: place.index, link: { name: link.name, url: link.url, ...(link.abbr ? { abbr: link.abbr } : {}), ...(link.icon ? { icon: link.icon } : {}) } });
+      void run({ op: "add", group: place.group, index: place.index, link: { name: link.name, url: link.url, ...(link.abbr ? { abbr: link.abbr } : {}), ...(link.host ? { host: link.host } : {}), ...(link.icon ? { icon: link.icon } : {}) } });
     });
   };
 
@@ -227,7 +227,7 @@ function Bookmark({ link, onContextMenu }: { link: Link; onContextMenu?: () => v
       <Mark link={link} />
       <span className="bookmark-text">
         <ScrollText className="bookmark-name">{link.name}</ScrollText>
-        <ScrollText className="bookmark-host">{hostOf(link.url)}</ScrollText>
+        <ScrollText className="bookmark-host">{link.host ?? hostOf(link.url)}</ScrollText>
       </span>
     </motion.a>
   );

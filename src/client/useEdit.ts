@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 // for entering it.
 
 export type BookmarkOp =
-  | { op: "add"; group: string; link: { name: string; url: string; abbr?: string; icon?: string }; index?: number }
+  | { op: "add"; group: string; link: { name: string; url: string; abbr?: string; host?: string; icon?: string }; index?: number }
   | { op: "remove"; url: string }
   | { op: "rename"; url: string; name: string }
   | { op: "move"; url: string; group: string; index: number };
