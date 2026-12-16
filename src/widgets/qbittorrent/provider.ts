@@ -22,6 +22,8 @@ export const qbittorrentProvider: Provider<Qbittorrent> = {
     // One download fits a wide tile with its whole name; more want large.
     grow: (_widget, data) => ((data as QbittorrentData).active.length === 1 ? "wide" : undefined),
   },
+  // Nothing downloading: a standby widget may have the tile.
+  idle: (_widget, data) => (data as QbittorrentData).active.length === 0,
   async fetch(widget, signal, memory): Promise<QbittorrentData> {
     const results = await Promise.all(widget.clients.map((client) => readClient(client, signal, memory)));
     const clients = results.map((r) => r.status);

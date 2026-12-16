@@ -40,6 +40,8 @@ export const tautulliProvider: Provider<Tautulli> = {
     // One stream fills a wide tile; two or more want the large one.
     grow: (_widget, data) => ((data as TautulliData).streams.length === 1 ? "wide" : undefined),
   },
+  // Nobody watching: a standby widget may have the tile.
+  idle: (_widget, data) => (data as TautulliData).streams.length === 0,
 
   async fetch(widget, signal, memory): Promise<TautulliData> {
     const [activity, library] = await Promise.all([
