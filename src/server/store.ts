@@ -38,6 +38,11 @@ export class ConfigStore {
     return this.#config;
   }
 
+  // dashboard.yaml itself.
+  get path(): string {
+    return this.#path;
+  }
+
   // The folder dashboard.yaml sits in. Paths inside the config resolve from here.
   get dir(): string {
     return dirname(this.#path);

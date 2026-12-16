@@ -14,8 +14,8 @@ import { Search } from "./search/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
-import { Sports, SportsAside, SportsEditor } from "./sports/View.tsx";
-import { Stocks, StocksAside, StocksEditor } from "./stocks/View.tsx";
+import { Sports, SportsAside, SportsEditor, SportsTeams } from "./sports/View.tsx";
+import { Stocks, StocksAside, StocksEditor, StocksSymbols } from "./stocks/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
 import { Weather } from "./weather/View.tsx";
 
@@ -34,6 +34,9 @@ export type ViewProps<T extends WidgetType> = {
   edit: EditApi;
 };
 
+// A widget's own editor, opened from the widget menu as a sheet.
+export type EditorProps<T extends WidgetType> = ViewProps<T> & { onClose: () => void };
+
 export type View<T extends WidgetType> = {
   component: ComponentType<ViewProps<T>>;
   // A view that draws its own heading, such as bookmarks, whose name doubles
@@ -50,12 +53,19 @@ export type View<T extends WidgetType> = {
   // show while its weather loads or fails. The frame adds no loading, stale
   // or error state to it.
   ownsState?: boolean;
+  // The widget's own editor, for its list of tracked things, which the
+  // widget menu opens under this label even while the tile is off the wall.
+  // `key` names the field it edits.
+  editor?: { label: string; key: string; component: ComponentType<EditorProps<T>> };
+  // An editor that works only on the tile itself, such as bookmarks: the
+  // menu asks the tile to open it with an EDIT_TILE event (EditSheet.tsx).
+  editsOnTile?: { label: string; key: string };
 };
 
 // Client side: the view for every widget type.
 export const views: { [T in WidgetType]: View<T> } = {
   clock: { component: Clock, ownsState: true },
-  bookmarks: { component: Bookmarks, ownsTitle: true, title: "Bookmarks" },
+  bookmarks: { component: Bookmarks, ownsTitle: true, title: "Bookmarks", editsOnTile: { label: "Edit bookmarks", key: "groups" } },
   homelab: { component: Homelab, aside: HomelabSummary, title: "Homelab" },
   arr: { component: Arr, title: "Library" },
   qbittorrent: { component: Qbittorrent, title: "Downloads" },
@@ -63,11 +73,11 @@ export const views: { [T in WidgetType]: View<T> } = {
   pihole: { component: Pihole, title: "Pi-hole" },
   proxmox: { component: Proxmox, aside: ProxmoxSummary, title: "Proxmox" },
   weather: { component: Weather },
-  stocks: { component: Stocks, aside: StocksAside, overlay: StocksEditor, title: "Markets" },
+  stocks: { component: Stocks, aside: StocksAside, overlay: StocksEditor, title: "Markets", editor: { label: "Edit tickers", key: "symbols", component: StocksSymbols } },
   news: { component: News, title: "News" },
   search: { component: Search },
   homebridge: { component: Homebridge, aside: HomebridgeSummary, title: "Home" },
   protect: { component: Protect, aside: ProtectSummary, title: "Cameras" },
-  sports: { component: Sports, aside: SportsAside, overlay: SportsEditor, title: "Scores" },
+  sports: { component: Sports, aside: SportsAside, overlay: SportsEditor, title: "Scores", editor: { label: "Edit teams", key: "teams", component: SportsTeams } },
   calendar: { component: Calendar, aside: CalendarSummary, title: "Calendar" },
 };

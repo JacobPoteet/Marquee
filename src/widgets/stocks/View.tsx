@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type ReactNode } from "react";
-import type { ViewProps } from "../views.ts";
+import type { EditorProps, ViewProps } from "../views.ts";
 import { useCrawl } from "../useCrawl.ts";
 import type { Mover, Quote, StocksData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
@@ -50,9 +50,14 @@ export function StocksAside({ widget, state, index, edit }: ViewProps<"stocks">)
 }
 
 // The ticker editor, drawn whatever the tile's state.
-export function StocksEditor({ widget, state, page, index, edit }: ViewProps<"stocks">) {
-  const open = useSyncExternalStore(subscribe, () => editors.has(index));
+export function StocksEditor(props: ViewProps<"stocks">) {
+  const open = useSyncExternalStore(subscribe, () => editors.has(props.index));
   if (!open) return null;
+  return <StocksSymbols {...props} onClose={() => setEditor(props.index, false)} />;
+}
+
+// The ticker list, also opened from the widget menu for a tile not on the wall.
+export function StocksSymbols({ widget, state, page, index, edit, onClose }: EditorProps<"stocks">) {
   const data = state?.data as StocksData | undefined;
   const names = new Map(data?.quotes.map((row) => [row.symbol, failed(row) ? undefined : row.name]));
   return (
@@ -64,7 +69,7 @@ export function StocksEditor({ widget, state, page, index, edit }: ViewProps<"st
       upper
       tracked={widget.symbols.map(({ symbol, label }) => ({ symbol, ...(label ? { label } : {}), ...(names.get(symbol) ? { name: names.get(symbol) } : {}) }))}
       send={(op) => edit.sendStock(page, index, op)}
-      onClose={() => setEditor(index, false)}
+      onClose={onClose}
     />
   );
 }

@@ -1,6 +1,6 @@
 import type { EditApi } from "../../src/client/useEdit.ts";
 
-export type { BookmarkOp, EditApi, Preview, StockOp, TeamOp, WallpaperOp } from "../../src/client/useEdit.ts";
+export type { BookmarkOp, EditApi, Preview, StockOp, TeamOp, WallpaperOp, WidgetFields, WidgetOp } from "../../src/client/useEdit.ts";
 
 // Stands in for src/client/useEdit.ts in the demo build. The demo wall is
 // read-only, as a real one is until you set MARQUEE_EDIT_CODE.
@@ -12,6 +12,8 @@ const readOnly: EditApi = {
   sendStock: async () => "The demo wall is read-only",
   sendTeam: async () => "The demo wall is read-only",
   sendWallpaper: async () => "The demo wall is read-only",
+  sendWidget: async () => "The demo wall is read-only",
+  fields: async () => null,
   preview: async () => null,
 };
 

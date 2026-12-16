@@ -12,6 +12,7 @@ import { useAwake } from "./useAwake.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
+import { WidgetMenuButton } from "./WidgetMenu.tsx";
 
 export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
@@ -56,6 +57,7 @@ export function App() {
   return (
     <>
       <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} place={place} edit={edit} />
+      {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} edit={edit} />}
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">

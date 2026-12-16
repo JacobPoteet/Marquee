@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ListOp } from "../widgets/EditList.tsx";
+import type { WidgetFields, WidgetOp } from "../shared/fields.ts";
+
+export type { WidgetFields, WidgetOp } from "../shared/fields.ts";
 
 // Whether this browser may change the wall, and the calls that change it.
 // The server keeps the edit code; the browser only holds the cookie it got
@@ -21,7 +24,7 @@ export type WallpaperOp =
   | { op: "add"; name: string; light: string; dark?: string }
   | { op: "remove"; name: string };
 
-export type Preview ={ name: string; icon: string };
+export type Preview = { name: string; icon: string };
 
 export type EditApi = {
   enabled: boolean;
@@ -31,6 +34,10 @@ export type EditApi = {
   sendStock: (page: number, widget: number, op: StockOp) => Promise<string | null>;
   sendTeam: (page: number, widget: number, op: TeamOp) => Promise<string | null>;
   sendWallpaper: (op: WallpaperOp) => Promise<string | null>;
+  // The widget menu: a change to one widget on the first page, and every
+  // widget's settings form, or null when the server would not say.
+  sendWidget: (widget: number, op: WidgetOp) => Promise<string | null>;
+  fields: () => Promise<WidgetFields[] | null>;
   preview: (url: string) => Promise<Preview | null>;
 };
 
@@ -68,13 +75,20 @@ export function useEdit(changed: () => void): EditApi {
   const sendStock = useCallback((page: number, widget: number, op: StockOp) => change("/api/stocks", { page, widget, op }), [change]);
   const sendTeam = useCallback((page: number, widget: number, op: TeamOp) => change("/api/sports", { page, widget, op }), [change]);
   const sendWallpaper = useCallback((op: WallpaperOp) => change("/api/wallpapers", op), [change]);
+  const sendWidget = useCallback((widget: number, op: WidgetOp) => change("/api/widgets", { page: 0, widget, op }), [change]);
+
+  const fields = useCallback(async () => {
+    const response = await fetch("/api/widgets/fields").catch(() => null);
+    if (response?.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
+    return response?.ok ? ((await response.json()) as WidgetFields[]) : null;
+  }, []);
 
   const preview = useCallback(async (url: string) => {
     const response = await post("/api/bookmarks/preview", { url });
     return response.ok ? ((await response.json()) as Preview) : null;
   }, []);
 
-  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, preview };
+  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

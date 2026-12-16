@@ -94,7 +94,9 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     const apply = () => {
       last.current = Date.now();
       const commit = () => setApplied({ shape, layout: target });
-      if (current && target && document.startViewTransition) {
+      // A view transition draws the tiles above everything, an open sheet
+      // included, so while one is open the wall moves without the slide.
+      if (current && target && document.startViewTransition && !document.querySelector("dialog[open]")) {
         document.startViewTransition(() => flushSync(commit));
       } else {
         commit();

@@ -4,11 +4,13 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { listPhotos, readManifest, readPhoto } from "./backgrounds.ts";
 import { applyWallpaperEdit, wallpaperEdit } from "./wallpapers.ts";
+import { applyWidgetEdit, pageFields, widgetEdit } from "./fields.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
 import { applyTeamEdit, teamEdit } from "../widgets/sports/edit.ts";
@@ -238,6 +240,20 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       }
     }
     const result = await store.edit((text) => applyTeamEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  // The widget menu: each widget's settings form, and its changes.
+  app.get("/api/widgets/fields", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    return c.json(pageFields(await readFile(store.path, "utf8")));
+  });
+
+  app.post("/api/widgets", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = widgetEdit.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    const result = await store.edit((text) => applyWidgetEdit(text, body.data));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 

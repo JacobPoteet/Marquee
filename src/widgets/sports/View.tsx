@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { widgetId } from "../../shared/schema.ts";
-import type { ViewProps } from "../views.ts";
+import type { EditorProps, ViewProps } from "../views.ts";
 import { useUnlock } from "../EditSheet.tsx";
 import { EditList } from "../EditList.tsx";
 import { useNow } from "../news/View.tsx";
@@ -47,9 +47,14 @@ export function SportsAside({ state, index, edit }: ViewProps<"sports">) {
   );
 }
 
-export function SportsEditor({ widget, page, index, edit }: ViewProps<"sports">) {
-  const open = useSyncExternalStore(subscribe, () => editors.has(index));
+export function SportsEditor(props: ViewProps<"sports">) {
+  const open = useSyncExternalStore(subscribe, () => editors.has(props.index));
   if (!open) return null;
+  return <SportsTeams {...props} onClose={() => setEditor(props.index, false)} />;
+}
+
+// The team list, also opened from the widget menu for a tile not on the wall.
+export function SportsTeams({ widget, page, index, edit, onClose }: EditorProps<"sports">) {
   return (
     <EditList
       title="Tracked teams"
@@ -58,7 +63,7 @@ export function SportsEditor({ widget, page, index, edit }: ViewProps<"sports">)
       noun="team"
       tracked={widget.teams.map((team) => ({ symbol: `${leagueOf(team.league)?.key ?? team.league}/${team.team.toUpperCase()}`, ...(team.label ? { label: team.label } : {}) }))}
       send={(op) => edit.sendTeam(page, index, op)}
-      onClose={() => setEditor(index, false)}
+      onClose={onClose}
     />
   );
 }
