@@ -242,8 +242,9 @@ pages:
       # address is under Settings, your calendar, Integrate calendar, "Secret
       # address in iCal format". Anyone with it can read the calendar, so it
       # goes in .env; the server never sends it to a screen. `name` labels a
-      # feed's events when there are several. An event `soon` minutes away
-      # grows the tile. Uncomment once CAL_HOME is in .env.
+      # feed's events when there are several. The tile stands by until
+      # something is coming up in its days; until then the clock says
+      # "Nothing on" under its date. Uncomment once CAL_HOME is in .env.
       # - type: calendar
       #   size: tall
       #   days: 3
