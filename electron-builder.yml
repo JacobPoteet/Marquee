@@ -24,6 +24,12 @@ files:
 # process and serves dist/client straight from disk.
 asar: false
 
+# Chromium's own text (right-click menus, dialogs) in English only. The other
+# 54 languages cost 48 MB on disk and 8 MB of the installer, and the wall is
+# English anyway.
+electronLanguages:
+  - en-US
+
 win:
   target: nsis
   icon: desktop/icon.png
