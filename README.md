@@ -142,6 +142,10 @@ Marquee talks to the console's Integration API with an API key. Make the key on 
 
 Set `MARQUEE_EDIT_CODE` in `.env` and restart. The bookmarks tile then shows **+ Add**, and `B` anywhere opens it: paste a link and Marquee fills in the site's name and icon. Click the tile's name, or right-click a bookmark, to rename, drag or remove bookmarks. Each browser asks for the code once, and every change is written into `dashboard.yaml` with your comments kept. Changing the code signs every browser out. Without a code the wall is read-only.
 
+### The widget menu
+
+With an edit code set, the grid button in the bottom-left corner, beside the wallpaper button, lists every widget on the page. Switch each one between Always, Standby and Off, and drag a row, or press the arrow keys on its handle, to change the order the wall packs tiles in. Settings opens a form built from the widget's own fields: its size, its name, how often it checks, and for a standby widget the tiles it may take the place of, in the order you pick them. Markets and Scores open their ticker and team lists from there too, even while the tile is off the wall. The form never shows a secret: an API key or password stays out of it, a field written as `${NAME}` shows as set in `.env`, and the server refuses a change to either. Lists of addresses, such as a calendar's feeds or the homelab's services, stay in `dashboard.yaml`.
+
 Pick a code of 8 characters or more; Marquee warns at startup about a shorter one. Each device gets 5 tries, then waits a minute, and twice as long after each further 5 misses, up to an hour. A device that guesses wrong locks only itself out. Behind a reverse proxy every device shares the proxy's address, so they share one lock.
 
 Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file that names a variable `.env` lacks, and shows the error on screen while it keeps the last good layout up.
@@ -151,7 +155,7 @@ Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file t
 | `PORT` | `3000` | Port the server listens on |
 | `HOST` | `0.0.0.0` | Address the server binds |
 | `MARQUEE_CONFIG` | `config/dashboard.yaml` | Path to the dashboard file. Falls back to the example when yours is missing |
-| `MARQUEE_EDIT_CODE` | unset | Turns on editing bookmarks, markets and teams from the wall. Unset keeps the wall read-only |
+| `MARQUEE_EDIT_CODE` | unset | Turns on editing from the wall: bookmarks, markets, teams, the wallpaper and the widget menu. Unset keeps the wall read-only |
 | `MARQUEE_EDIT_OPEN` | unset | `1` lets every browser edit with no code, for building the wall on a machine you trust. Overrides the code; remove it when the wall is built |
 
 ## Develop
