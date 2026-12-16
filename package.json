@@ -9,7 +9,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "concurrently -k -n server,client -c blue,magenta \"node --watch src/server/main.ts --dev\" \"vite\"",
+    "dev": "node tools/dev.ts",
     "build": "vite build",
     "start": "vite build && node src/server/main.ts",
     "serve": "node src/server/main.ts",

@@ -145,7 +145,7 @@ Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file t
 ## Develop
 
 ```bash
-npm run dev     # server on :3000 and Vite on :5173, both reloading on save
+npm run dev     # server on :3000 (or the next free port) and Vite on :5173, both reloading on save
 npm test        # vitest
 npm run check   # tsc
 npm run lint    # oxlint

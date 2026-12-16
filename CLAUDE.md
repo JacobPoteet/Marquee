@@ -7,7 +7,7 @@ Follows the workflow standard in the user CLAUDE.md: squash merges, `/release` t
 ## Commands
 
 ```bash
-npm run dev     # node --watch server on :3000 + Vite on :5173 (proxies /api)
+npm run dev     # node --watch server on :3000, or the next free port, + Vite on :5173 (proxies /api)
 npm start       # vite build, then the server serves dist/client on :3000
 npm run serve   # the server alone, over an existing dist/client
 npm test        # vitest, src/**/*.test.ts

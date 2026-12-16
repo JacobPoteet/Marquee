@@ -14,7 +14,9 @@ const dev = process.argv.includes("--dev");
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const port = Number(process.env.PORT ?? 3000);
+// In dev, PORT is the page's port (Vite's) and the API takes the one
+// tools/dev.ts found free, so the two never collide.
+const port = Number((dev ? process.env.MARQUEE_API_PORT : process.env.PORT) ?? 3000);
 const host = process.env.HOST ?? "0.0.0.0";
 
 const configPath = resolve(process.env.MARQUEE_CONFIG ?? pickConfig());
