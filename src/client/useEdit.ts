@@ -15,6 +15,12 @@ export type StockOp =
   | { op: "remove"; symbol: string }
   | { op: "move"; symbol: string; index: number };
 
+export type WallpaperOp =
+  | { op: "theme"; theme: "light" | "dark" | "auto" }
+  | { op: "choose"; name: string }
+  | { op: "add"; name: string; light: string; dark?: string }
+  | { op: "remove"; name: string };
+
 export type Preview ={ name: string; icon: string };
 
 export type EditApi = {
@@ -23,6 +29,7 @@ export type EditApi = {
   unlock: (code: string, remember: boolean) => Promise<string | null>;
   send: (page: number, widget: number, op: BookmarkOp) => Promise<string | null>;
   sendStock: (page: number, widget: number, op: StockOp) => Promise<string | null>;
+  sendWallpaper: (op: WallpaperOp) => Promise<string | null>;
   preview: (url: string) => Promise<Preview | null>;
 };
 
@@ -46,8 +53,8 @@ export function useEdit(changed: () => void): EditApi {
     return errorOf(response);
   }, []);
 
-  const change = useCallback(async (url: string, page: number, widget: number, op: BookmarkOp | StockOp) => {
-    const response = await post(url, { page, widget, op });
+  const change = useCallback(async (url: string, body: unknown) => {
+    const response = await post(url, body);
     if (response.ok) {
       changed();
       return null;
@@ -56,15 +63,16 @@ export function useEdit(changed: () => void): EditApi {
     return errorOf(response);
   }, [changed]);
 
-  const send = useCallback((page: number, widget: number, op: BookmarkOp) => change("/api/bookmarks", page, widget, op), [change]);
-  const sendStock = useCallback((page: number, widget: number, op: StockOp) => change("/api/stocks", page, widget, op), [change]);
+  const send = useCallback((page: number, widget: number, op: BookmarkOp) => change("/api/bookmarks", { page, widget, op }), [change]);
+  const sendStock = useCallback((page: number, widget: number, op: StockOp) => change("/api/stocks", { page, widget, op }), [change]);
+  const sendWallpaper = useCallback((op: WallpaperOp) => change("/api/wallpapers", op), [change]);
 
   const preview = useCallback(async (url: string) => {
     const response = await post("/api/bookmarks/preview", { url });
     return response.ok ? ((await response.json()) as Preview) : null;
   }, []);
 
-  return { ...status, unlock, send, sendStock, preview };
+  return { ...status, unlock, send, sendStock, sendWallpaper, preview };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

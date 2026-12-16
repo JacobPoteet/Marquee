@@ -20,8 +20,35 @@ title: Marquee
 # Frosted tiles: ivory (default) suits most photos, slate suits dark ones.
 tiles: ivory
 
-# With nothing set, the wall shows a painted mountain valley.
+# light, dark, or auto to follow the sun: dark from sunset to sunrise, with
+# each dynamic wallpaper walking through its frames as the light changes.
+# Dark tints every tile, sheet and banner. Auto finds the sun from `location`,
+# or the first clock or weather tile's place; with neither, it follows the
+# screen's system appearance.
+theme: light
+# location:
+#   latitude: 40.44
+#   longitude: -79.99
+
+# With nothing set, the wall shows a painted mountain valley, with a night
+# version in the dark theme. The button in the bottom-left corner opens the
+# wallpaper sheet, which picks one, adds one and switches the theme.
 background:
+  # Dynamic wallpapers, like a Mac's: frames through the sun's day. Two links
+  # make a simple one that changes at sunrise and sunset; with no dark link
+  # the light one dims at night. A Mac .heic comes in with
+  #   npm run wallpaper -- https://dynamicwallpaper.club/wallpaper/<id>
+  # which saves its frames under wallpapers/ beside this file and adds it
+  # here with a `folder`. `wallpaper` names the one on screen: a dynamic
+  # wallpaper, or valley, folder or image.
+  # wallpapers:
+  #   - name: Dunes
+  #     light: https://images.example.com/dunes-day.jpg
+  #     dark: https://images.example.com/dunes-night.jpg
+  #   - name: Fuji
+  #     folder: wallpapers/fuji
+  # wallpaper: Dunes
+  #
   # A folder of photos, relative to this file. Marquee shows one at a time,
   # fading to the next every `every` minutes. Drop new photos in at any time.
   # Moving the mouse shows a button in the bottom-left corner to skip ahead.

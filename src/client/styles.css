@@ -125,6 +125,16 @@ a {
   animation: backdrop-in 4s ease both;
 }
 
+/* A dynamic wallpaper frame's small copy, blurred, while the frame loads. */
+.backdrop > .backdrop-thumb {
+  filter: blur(24px);
+  transform: scale(1.06);
+}
+
+.backdrop > .backdrop-thumb.is-dimmed {
+  filter: blur(24px) brightness(0.5) saturate(0.8);
+}
+
 @keyframes backdrop-in {
   from { opacity: 0; }
 }
@@ -3779,3 +3789,252 @@ number-flow-react::part(number) {
   backdrop-filter: blur(24px);
   box-shadow: 0 24px 64px rgb(20 20 19 / 0.3);
 }
+
+/*
+  Dark mode (experiment, `?theme=dark`): the wall at night. Deep warm slate
+  tiles that hold their own over any photo, ivory softened a step so a lit
+  wall in a dark room does not glare, the valley under stars, and the sheets
+  and banners in the same slate so opening one does not flash the room.
+  Olive and clay lift to their light steps to keep 4.5:1 on the dark glass.
+*/
+:root[data-theme="dark"] {
+  --night-ink: #ebe7dd;
+  --night-sub: #a6a399;
+  --night-glass: rgb(24 23 21 / 0.84);
+  --night-sheet: #1d1c1a;
+  --night-field: #2a2926;
+  --night-line: rgb(235 231 221 / 0.16);
+
+  --tile-bg: var(--night-glass);
+  --tile-edge: rgb(235 231 221 / 0.07);
+  --tile-ink: var(--night-ink);
+  --tile-sub: var(--night-sub);
+  --tile-well: rgb(235 231 221 / 0.06);
+  --tile-well-hover: rgb(235 231 221 / 0.13);
+  --tile-mark: var(--night-ink);
+  --tile-mark-ink: #141413;
+  --tile-lit: rgb(227 218 204 / 0.16);
+  --up: #a9bf8a;
+  --down: #e8957a;
+  --sky-bolt: #e8957a;
+
+  background: #0f0f0e;
+  color-scheme: dark;
+}
+
+/* A photo with no dark version steps down with the room. */
+.backdrop > img.is-dimmed,
+.wp-thumb > img.is-dimmed {
+  filter: brightness(0.5) saturate(0.8);
+}
+
+/* The painted valley at night: a blue-grey sky, a moon where the sun was,
+   ridges in cool dark greens, and a slow twinkle of stars. */
+.valley-stars { display: none; }
+.valley-night .valley-stars { display: inline; fill: #ebe7dd; }
+.backdrop .valley-night .valley-stars circle { animation: star-twinkle 6s ease-in-out infinite alternate; }
+.valley-night .valley-sky-0 { stop-color: #0e1119; }
+.valley-night .valley-sky-1 { stop-color: #1b2130; }
+.valley-night .valley-sky-2 { stop-color: #2d3040; }
+.valley-night .valley-fog { stop-color: #8a90a3; }
+.valley-night .mist { opacity: 0.35; }
+.valley-night .valley-sun { fill: #e9e3d2; opacity: 0.85; r: 62px; filter: drop-shadow(0 0 28px rgb(233 227 210 / 0.35)); }
+.valley-night .valley-ridge-1 { fill: #353a45; }
+.valley-night .valley-ridge-2 { fill: #283029; }
+.valley-night .valley-ridge-3 { fill: #1d251d; }
+.valley-night .valley-ridge-4 { fill: #151b15; }
+.valley-night .valley-ridge-5 { fill: #0e120d; }
+
+@keyframes star-twinkle {
+  from { opacity: 0.9; }
+  to { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop .valley-night .valley-stars circle { animation: none; opacity: 0.7; }
+}
+
+/* Banners, sheets, fields and the search list in night slate. */
+:root[data-theme="dark"] .notice,
+:root[data-theme="dark"] .sheet,
+:root[data-theme="dark"] .search-choices {
+  background: var(--night-sheet);
+  color: var(--night-ink);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.55), inset 0 0 0 1px var(--night-line);
+}
+:root[data-theme="dark"] .sheet::backdrop { background: rgb(0 0 0 / 0.5); }
+:root[data-theme="dark"] .notice-error { border-color: #e8957a; }
+:root[data-theme="dark"] .notice-error strong,
+:root[data-theme="dark"] .sheet-error { color: #e8957a; }
+:root[data-theme="dark"] .sheet-text,
+:root[data-theme="dark"] .ticker-name,
+:root[data-theme="dark"] .search-choice-hint,
+:root[data-theme="dark"] .search-choice.is-web .search-choice-label { color: var(--night-sub); }
+:root[data-theme="dark"] .search-choice.is-active { background: rgb(235 231 221 / 0.08); }
+:root[data-theme="dark"] .sheet :focus-visible,
+:root[data-theme="dark"] .notice :focus-visible { outline-color: var(--night-ink); }
+
+:root[data-theme="dark"] .field,
+:root[data-theme="dark"] .preview,
+:root[data-theme="dark"] .ticker-row {
+  background: var(--night-field);
+  color: var(--night-ink);
+  border-color: var(--night-line);
+}
+:root[data-theme="dark"] .field:focus,
+:root[data-theme="dark"] .ticker-row.is-over,
+:root[data-theme="dark"] .preview-name:focus { border-color: var(--night-ink); }
+:root[data-theme="dark"] .preview-name { border-bottom-color: var(--night-line); }
+:root[data-theme="dark"] .check input { accent-color: var(--night-ink); }
+
+:root[data-theme="dark"] .pill {
+  background: rgb(235 231 221 / 0.1);
+  color: var(--night-ink);
+}
+:root[data-theme="dark"] .pill-dark {
+  background: var(--night-ink);
+  color: #141413;
+}
+:root[data-theme="dark"] .pill-dashed {
+  background: transparent;
+  border-color: var(--night-line);
+}
+
+:root[data-theme="dark"] .backdrop-next {
+  background: rgb(29 28 26 / 0.85);
+  color: var(--night-ink);
+}
+:root[data-theme="dark"] .backdrop-next:hover { background: var(--night-field); }
+
+/* The wallpaper sheet (Wallpapers.tsx). */
+
+.sheet:has(.wp-body) {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.wp-themes {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.wp-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.9rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.wp-choice {
+  position: relative;
+}
+
+.wp-pick {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.wp-pick:disabled {
+  cursor: default;
+}
+
+.wp-pick:focus-visible .wp-thumb {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The light half beside the dark half, one picture cut down the middle. */
+.wp-thumb {
+  display: flex;
+  aspect-ratio: 16 / 10;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  background: var(--color-grey-300);
+  box-shadow: 0 0 0 1px rgb(20 20 19 / 0.1);
+}
+
+.wp-thumb > img,
+.wp-thumb > svg {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wp-choice.is-active .wp-thumb {
+  box-shadow: 0 0 0 3px currentColor;
+}
+
+/* The frame on screen in a dynamic wallpaper's strip. */
+.wp-thumb > img.is-shown {
+  flex: 2.2;
+  box-shadow: inset 0 0 0 2px var(--color-ivory);
+}
+
+.wp-detail {
+  font-weight: 400;
+  color: var(--color-grey-600);
+}
+
+.wp-hint code {
+  font-size: 0.85em;
+  padding: 0.05rem 0.3rem;
+  border-radius: 0.3rem;
+  background: rgb(20 20 19 / 0.06);
+}
+
+.wp-blank {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 0.85rem;
+  color: var(--color-grey-600);
+}
+
+.wp-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wp-remove {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(250 249 245 / 0.9);
+  color: var(--color-clay);
+}
+
+.wp-next,
+.wp-add {
+  align-self: flex-start;
+}
+
+.wp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+:root[data-theme="dark"] .wp-thumb { background: var(--night-field); box-shadow: 0 0 0 1px var(--night-line); }
+:root[data-theme="dark"] .wp-choice.is-active .wp-thumb { box-shadow: 0 0 0 3px var(--night-ink); }
+:root[data-theme="dark"] .wp-blank,
+:root[data-theme="dark"] .wp-detail { color: var(--night-sub); }
+:root[data-theme="dark"] .wp-hint code { background: rgb(235 231 221 / 0.08); }
+:root[data-theme="dark"] .wp-remove { background: var(--night-sheet); color: #e8957a; }

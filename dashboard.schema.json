@@ -16,9 +16,70 @@
         "slate"
       ]
     },
+    "theme": {
+      "default": "light",
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "auto"
+      ]
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude"
+      ],
+      "additionalProperties": false
+    },
     "background": {
       "type": "object",
       "properties": {
+        "wallpapers": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "light": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dark": {
+                "type": "string",
+                "minLength": 1
+              },
+              "folder": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "wallpaper": {
+          "type": "string"
+        },
         "image": {
           "type": "string"
         },

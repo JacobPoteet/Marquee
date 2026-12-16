@@ -7,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
-import { listPhotos, readPhoto } from "./backgrounds.ts";
+import { listPhotos, readManifest, readPhoto } from "./backgrounds.ts";
+import { applyWallpaperEdit, wallpaperEdit } from "./wallpapers.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
 import { yahooQuote } from "../widgets/stocks/yahoo.ts";
@@ -55,6 +56,37 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     const photo = folder ? await readPhoto(folder, c.req.param("name")) : null;
     if (!photo) return c.notFound();
     return c.body(photo.body, 200, { "content-type": photo.type, "cache-control": "public, max-age=3600" });
+  });
+
+  // A dynamic wallpaper made by `npm run wallpaper`: its frames and their
+  // phases from wallpaper.json, then each frame by file name.
+  const wallpaperFolder = (name: string) => {
+    const folder = store.config?.background?.wallpapers.find((wallpaper) => wallpaper.name === name)?.folder;
+    return folder ? resolve(store.dir, folder) : null;
+  };
+
+  app.get("/api/wallpapers/:name", async (c) => {
+    const name = c.req.param("name");
+    const folder = wallpaperFolder(name);
+    const manifest = folder ? await readManifest(folder) : null;
+    if (!manifest) return c.notFound();
+    const base = `/api/wallpapers/${encodeURIComponent(name)}`;
+    return c.json({
+      frames: manifest.frames.map((frame) => ({
+        src: `${base}/${encodeURIComponent(frame.file)}`,
+        ...(frame.thumb ? { thumb: `${base}/${encodeURIComponent(frame.thumb)}` } : {}),
+        phase: frame.phase,
+      })),
+      light: manifest.light,
+      dark: manifest.dark,
+    });
+  });
+
+  app.get("/api/wallpapers/:name/:file", async (c) => {
+    const folder = wallpaperFolder(c.req.param("name"));
+    const photo = folder ? await readPhoto(folder, c.req.param("file")) : null;
+    if (!photo) return c.notFound();
+    return c.body(photo.body, 200, { "content-type": photo.type, "cache-control": "public, max-age=86400" });
   });
 
   // A file a widget's tile shows, such as a Plex poster, fetched by the
@@ -187,6 +219,14 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       }
     }
     const result = await store.edit((text) => applyStockEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  app.post("/api/wallpapers", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = wallpaperEdit.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    const result = await store.edit((text) => applyWallpaperEdit(text, body.data));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 

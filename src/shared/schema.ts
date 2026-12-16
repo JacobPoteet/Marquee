@@ -15,12 +15,46 @@ const page = z.object({
   widgets: z.array(widgetSchema),
 });
 
+// A dynamic wallpaper: frames set through the sun's day, like a Mac's. Give
+// two links, `light` and `dark`, for a simple one that changes at sunrise and
+// sunset, or a `folder` that `npm run wallpaper` made from a .heic, relative
+// to dashboard.yaml. A wallpaper with no dark frame dims its light one.
+export const wallpaperSchema = z
+  .object({
+    name: z.string().min(1),
+    light: z.string().min(1).optional(),
+    dark: z.string().min(1).optional(),
+    folder: z.string().min(1).optional(),
+  })
+  .refine((wallpaper) => wallpaper.light !== undefined || wallpaper.folder !== undefined, "A wallpaper needs a light link or a folder");
+
+export type Wallpaper = z.infer<typeof wallpaperSchema>;
+
 export const configSchema = z.object({
   title: z.string().default("Marquee"),
   // Ivory glass suits most daylight photos; slate suits dark ones.
   tiles: z.enum(["ivory", "slate"]).default("ivory"),
+  // Light or dark for the whole wall: tiles, sheets and the wallpaper's light
+  // or dark frame. `auto` follows the sun: dark from sunset to sunrise, and a
+  // dynamic wallpaper through each of its frames. With no location to find
+  // the sun by, `auto` follows the screen's system appearance.
+  theme: z.enum(["light", "dark", "auto"]).default("light"),
+  // Where the wall is, for the sun. Unset, the first clock or weather tile's
+  // place stands in.
+  location: z
+    .object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+    })
+    .optional(),
   background: z
     .object({
+      // Dynamic wallpapers to choose from.
+      wallpapers: z.array(wallpaperSchema).default([]),
+      // The one on screen: a dynamic wallpaper's name, `valley` for the painted
+      // valley, or `folder` for the photo folder. Unset, a folder wins, then
+      // `image`, then the valley.
+      wallpaper: z.string().optional(),
       // One photo by URL.
       image: z.string().optional(),
       // A folder of photos on the server, relative to dashboard.yaml. Marquee

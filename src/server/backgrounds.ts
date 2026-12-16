@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
+import { manifestSchema, type Manifest } from "../shared/wallpaper.ts";
 
 // Background photos come from a folder on the server. The client asks for the
 // list, then loads each photo by name through /api/backgrounds/:name.
@@ -32,4 +33,19 @@ export async function readPhoto(folder: string, name: string): Promise<{ body: U
   const type = types[extname(name).toLowerCase()];
   if (!type) return null;
   return { body: new Uint8Array(await readFile(join(folder, name))), type };
+}
+
+// A dynamic wallpaper's wallpaper.json, or null when it is missing or wrong.
+// Every frame it names must be a photo in the folder.
+export async function readManifest(folder: string): Promise<Manifest | null> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await readFile(join(folder, "wallpaper.json"), "utf8"));
+  } catch {
+    return null;
+  }
+  const manifest = manifestSchema.safeParse(parsed);
+  if (!manifest.success) return null;
+  const photos = await listPhotos(folder);
+  return manifest.data.frames.every((frame) => photos.includes(frame.file) && (!frame.thumb || photos.includes(frame.thumb))) ? manifest.data : null;
 }
