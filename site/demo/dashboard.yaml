@@ -88,3 +88,11 @@ pages:
         teams: [nfl/HBR]
         replaces: [tautulli, qbittorrent]
         after: 3
+      # On standby too: on the wall when a meeting is near, in place of an
+      # idle tile.
+      - type: calendar
+        size: tall
+        show: standby
+        calendars:
+          - { name: Home, url: "https://calendar.example/home.ics" }
+          - { name: Work, url: "https://calendar.example/work.ics" }
