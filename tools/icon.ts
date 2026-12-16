@@ -1,7 +1,8 @@
-// `node tools/icon.ts`: draws the desktop app's icons into desktop/ from the
-// same shapes as the project page's favicon (site/index.html), so the tray,
-// the taskbar and the installer match it. The PNGs are committed; run this
-// again only to change the shapes.
+// `npm run icon`: Marquee's mark, from one set of shapes. It writes the
+// desktop app's icons into desktop/ and the wall's favicon into
+// src/client/public/, so the tray, the taskbar, the installer and the browser
+// tab match. The project page (site/index.html) inlines the same SVG. The
+// files are committed; run this again only to change the shapes.
 
 import { writeFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
@@ -17,6 +18,9 @@ const shapes: Rect[] = [
   { x: 5, y: 21, w: 22, h: 4, r: 1.5, color: "#b0aea5" },
 ];
 
+writeFileSync("src/client/public/favicon.svg", svg());
+console.log("src/client/public/favicon.svg");
+
 for (const [file, size] of [
   ["desktop/icon.png", 512],
   ["desktop/tray.png", 16],
@@ -24,6 +28,11 @@ for (const [file, size] of [
 ] as const) {
   writeFileSync(file, png(size, draw(size)));
   console.log(`${file} ${size}px`);
+}
+
+function svg(): string {
+  const rects = shapes.map(({ x, y, w, h, r, color }) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${rects.join("")}</svg>\n`;
 }
 
 // RGBA pixels, 4x4 samples a pixel so the corners are smooth.
