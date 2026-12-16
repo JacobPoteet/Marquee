@@ -1,15 +1,22 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
+import type { Dynamic } from "../shared/wallpaper.ts";
 import { Valley, type Background, type Theme } from "./Backdrop.tsx";
 import type { EditApi, WallpaperOp } from "./useEdit.ts";
 
 // The wallpaper sheet: light, dark or auto for the whole wall, the wallpapers
-// to pick from, each drawn as its light half beside its dark half, and a form
-// to add a pair from two links. Every change lands in dashboard.yaml.
+// to pick from, each dynamic one drawn as a strip of its frames through the
+// sun's day, and a form to add one from two links. A .heic comes in through
+// `npm run wallpaper`. Every change lands in dashboard.yaml.
 
 type Props = {
   background: Background | undefined;
   theme: Theme;
+  // Whether the wall follows the sun: `auto` with a place to find it by.
+  following: boolean;
+  dynamics: Record<string, Dynamic>;
+  // The frame on screen, marked in its wallpaper's strip.
+  shown: string | null;
   // The key of the wallpaper on screen (Backdrop.tsx sourceOf).
   chosen: string;
   // Photos in the folder, and the one on screen when the folder is chosen.
@@ -26,7 +33,7 @@ const THEMES: { theme: Theme; label: string }[] = [
   { theme: "auto", label: "Auto" },
 ];
 
-export function WallpaperSheet({ background, theme, chosen, photos, current, onNext, edit, onClose }: Props) {
+export function WallpaperSheet({ background, theme, following, dynamics, shown, chosen, photos, current, onNext, edit, onClose }: Props) {
   const { gated, dialog } = useUnlock(edit);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +49,7 @@ export function WallpaperSheet({ background, theme, chosen, photos, current, onN
       });
     });
 
-  const pairs = background?.wallpapers ?? [];
+  const wallpapers = background?.wallpapers ?? [];
 
   return (
     <Sheet label="Wallpaper" onClose={onClose}>
@@ -64,6 +71,13 @@ export function WallpaperSheet({ background, theme, chosen, photos, current, onN
             </button>
           ))}
         </div>
+        <p className="sheet-text">
+          {theme === "auto"
+            ? following
+              ? "Auto follows the sun here: dark from sunset to sunrise, and a dynamic wallpaper walks through its frames as the light changes."
+              : "Auto follows this screen's system appearance. Add a clock or weather tile with a place, or a location, to follow the sun instead."
+            : `Dynamic wallpapers hold their ${theme} frame. Auto lets them follow the sun.`}
+        </p>
 
         <ul className="wp-grid">
           <Choice name="Painted valley" active={chosen === "valley"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "valley" })}>
@@ -80,19 +94,29 @@ export function WallpaperSheet({ background, theme, chosen, photos, current, onN
               <img src={background.image} alt="" loading="lazy" />
             </Choice>
           )}
-          {pairs.map((pair) => (
-            <Choice
-              key={pair.name}
-              name={pair.name}
-              active={chosen === pair.name}
-              disabled={busy || !edit.enabled}
-              onChoose={() => run({ op: "choose", name: pair.name })}
-              onRemove={() => run({ op: "remove", name: pair.name })}
-            >
-              <img src={pair.light} alt="" loading="lazy" />
-              {pair.dark ? <img src={pair.dark} alt="" loading="lazy" /> : <img src={pair.light} alt="" loading="lazy" className="is-dimmed" />}
-            </Choice>
-          ))}
+          {wallpapers.map((wallpaper) => {
+            const dynamic = dynamics[wallpaper.name];
+            const frames = dynamic ? [...dynamic.frames].sort((a, b) => a.phase - b.phase) : [];
+            return (
+              <Choice
+                key={wallpaper.name}
+                name={wallpaper.name}
+                detail={frames.length > 2 ? `${frames.length} frames` : undefined}
+                active={chosen === wallpaper.name}
+                disabled={busy || !edit.enabled}
+                onChoose={() => run({ op: "choose", name: wallpaper.name })}
+                onRemove={wallpaper.folder ? undefined : () => run({ op: "remove", name: wallpaper.name })}
+              >
+                {frames.length === 0 ? (
+                  <span className="wp-blank">Loading</span>
+                ) : frames.length === 1 ? (
+                  [<img key="l" src={frames[0]!.thumb ?? frames[0]!.src} alt="" loading="lazy" />, <img key="d" src={frames[0]!.thumb ?? frames[0]!.src} alt="" loading="lazy" className="is-dimmed" />]
+                ) : (
+                  frames.map((frame) => <img key={frame.src} src={frame.thumb ?? frame.src} alt="" loading="lazy" className={frame.src === shown ? "is-shown" : undefined} />)
+                )}
+              </Choice>
+            );
+          })}
         </ul>
 
         {chosen === "folder" && photos > 1 && (
@@ -106,11 +130,14 @@ export function WallpaperSheet({ background, theme, chosen, photos, current, onN
         ) : (
           edit.enabled && (
             <button type="button" className="pill pill-dashed wp-add" onClick={() => gated(() => setAdding(true))}>
-              Add a wallpaper
+              Add from two links
             </button>
           )
         )}
 
+        <p className="sheet-text wp-hint">
+          A Mac dynamic wallpaper (.heic) comes in with <code>npm run wallpaper -- &lt;link&gt;</code> on the server, from a dynamicwallpaper.club page or a .heic file.
+        </p>
         {error && <p className="sheet-error">{error}</p>}
         <div className="sheet-actions">
           <button type="button" className="pill pill-dark" onClick={onClose}>
@@ -123,14 +150,18 @@ export function WallpaperSheet({ background, theme, chosen, photos, current, onN
   );
 }
 
-// One wallpaper: its light half beside its dark half, a name, and × for one
-// of yours. The one on screen wears a ring.
-function Choice({ name, active, disabled, onChoose, onRemove, children }: { name: string; active: boolean; disabled: boolean; onChoose: () => void; onRemove?: () => void; children: ReactNode }) {
+// One wallpaper: its frames side by side, a name, and × for one added from
+// links. The one on screen wears a ring. A wallpaper from a .heic is removed
+// from dashboard.yaml by hand, with its folder.
+function Choice({ name, detail, active, disabled, onChoose, onRemove, children }: { name: string; detail?: string; active: boolean; disabled: boolean; onChoose: () => void; onRemove?: () => void; children: ReactNode }) {
   return (
     <li className={`wp-choice${active ? " is-active" : ""}`}>
       <button type="button" className="wp-pick" aria-pressed={active} disabled={disabled} onClick={() => !active && onChoose()}>
         <span className="wp-thumb">{children}</span>
-        <span className="wp-name">{name}</span>
+        <span className="wp-name">
+          {name}
+          {detail && <span className="wp-detail"> · {detail}</span>}
+        </span>
       </button>
       {onRemove && (
         <button type="button" className="bookmark-remove wp-remove" disabled={disabled} onClick={onRemove} aria-label={`Remove ${name}`}>

@@ -4,7 +4,9 @@ import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
 import { isTicker, span } from "../widgets/placement.ts";
-import { Backdrop } from "./Backdrop.tsx";
+import { Backdrop, type Theme } from "./Backdrop.tsx";
+import { isNight } from "../shared/sun.ts";
+import { followedPhase, placeOf } from "../shared/wallpaper.ts";
 import { useAwake } from "./useAwake.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
@@ -42,15 +44,17 @@ export function App() {
     document.documentElement.dataset.tiles = config.tiles;
   }, [config]);
 
-  const theme = config?.theme ?? "light";
-  const dark = useDark(theme);
+  const theme = useTheme(config?.theme ?? "light");
+  const place = config ? placeOf(config) : null;
+  const phase = useSunPhase(theme, place?.latitude, place?.longitude);
+  const dark = useDark(theme, phase);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
 
   return (
     <>
-      <Backdrop background={config?.background} theme={theme} dark={dark} edit={edit} />
+      <Backdrop background={config?.background} theme={theme} dark={dark} phase={phase} edit={edit} />
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">
@@ -101,12 +105,33 @@ export function App() {
 
 const NONE: readonly Widget[] = [];
 
-// Whether the wall is dark: the config's theme, or the screen's system
-// appearance for `auto`. `?theme=dark` (or light, auto) in the address
-// overrides the config on this screen alone.
-function useDark(configured: "light" | "dark" | "auto"): boolean {
+// The config's theme, unless `?theme=dark` (or light, auto) in the address
+// overrides it on this screen alone.
+function useTheme(configured: Theme): Theme {
   const asked = new URLSearchParams(location.search).get("theme");
-  const theme = asked === "light" || asked === "dark" || asked === "auto" ? asked : configured;
+  return asked === "light" || asked === "dark" || asked === "auto" ? asked : configured;
+}
+
+// Where the sun is in its day, checked each minute, while the wall follows
+// it: `auto` with a place. `?at=18:30` pretends the clock reads that time
+// today, to see a dynamic wallpaper through the day without waiting.
+function useSunPhase(theme: Theme, latitude: number | undefined, longitude: number | undefined): number | null {
+  const now = useNow(60_000);
+  if (latitude === undefined || longitude === undefined) return null;
+  return followedPhase(theme, { latitude, longitude }, pretend(now));
+}
+
+function pretend(now: number): number {
+  const at = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get("at") ?? "");
+  if (!at) return now;
+  const date = new Date(now);
+  date.setHours(Number(at[1]), Number(at[2]), 0, 0);
+  return date.getTime();
+}
+
+// Whether the wall is dark: a fixed theme, the sun for `auto` when the wall
+// knows its place, or else the screen's system appearance.
+function useDark(theme: Theme, phase: number | null): boolean {
   const [system, setSystem] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
     const query = matchMedia("(prefers-color-scheme: dark)");
@@ -114,7 +139,8 @@ function useDark(configured: "light" | "dark" | "auto"): boolean {
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
   }, []);
-  return theme === "dark" || (theme === "auto" && system);
+  if (theme !== "auto") return theme === "dark";
+  return phase !== null ? isNight(phase) : system;
 }
 
 type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[]; band?: boolean };

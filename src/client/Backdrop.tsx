@@ -1,24 +1,35 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { DashboardConfig } from "../shared/schema.ts";
+import { chooseFrame, linkFrames, type Dynamic } from "../shared/wallpaper.ts";
 import type { EditApi } from "./useEdit.ts";
 import { WallpaperSheet } from "./Wallpapers.tsx";
 
 export type Background = NonNullable<DashboardConfig["background"]>;
 export type Theme = DashboardConfig["theme"];
 
-// The full-screen picture behind the tiles: a light and dark wallpaper pair,
-// a folder of photos that rotates one `every` minutes, one photo, or the
-// painted valley, so the wall never sits on a flat colour. Each new picture
-// fades in over the last, so a switch to the dark theme fades too. A button in
-// the bottom-left margin opens the wallpaper sheet.
-export function Backdrop({ background, theme, dark, edit }: { background: Background | undefined; theme: Theme; dark: boolean; edit: EditApi }) {
-  const source = sourceOf(background, dark);
+type Props = {
+  background: Background | undefined;
+  theme: Theme;
+  dark: boolean;
+  // The sun's phase when the wall follows it (`auto` with a place), else null.
+  phase: number | null;
+  edit: EditApi;
+};
+
+// The full-screen picture behind the tiles: a dynamic wallpaper, a folder of
+// photos that rotates one `every` minutes, one photo, or the painted valley,
+// so the wall never sits on a flat colour. Each new picture fades in over the
+// last, so a dynamic wallpaper's next frame, or a switch to dark, fades too.
+// A button in the bottom-left margin opens the wallpaper sheet.
+export function Backdrop({ background, theme, dark, phase, edit }: Props) {
+  const dynamics = useDynamics(background);
+  const source = sourceOf(background, dark, phase, dynamics);
   const { current, previous, count, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000);
   const [open, setOpen] = useState(false);
   const shade = background?.dim ?? 0;
   const blur = background?.blur ?? 0;
   // A photo with no dark version steps down with the room instead.
-  const dimmed = dark && !source.hasDark ? "is-dimmed" : "";
+  const dimmed = source.dimmed ? "is-dimmed" : "";
 
   // Only the photo on screen and the one fading out are in the page, so a
   // folder of hundreds of photos costs two decoded images, not hundreds.
@@ -35,6 +46,9 @@ export function Backdrop({ background, theme, dark, edit }: { background: Backgr
         <WallpaperSheet
           background={background}
           theme={theme}
+          following={phase !== null}
+          dynamics={dynamics}
+          shown={source.image ?? null}
           chosen={source.key}
           photos={count}
           current={source.folder ? current : null}
@@ -60,20 +74,63 @@ function WallpaperButton({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-export type Source = { key: string; folder?: string; image?: string; hasDark: boolean };
+// Every dynamic wallpaper's frames, by name: two links make their own, and a
+// folder's come from the server once per change to the list.
+export function useDynamics(background: Background | undefined): Record<string, Dynamic> {
+  const wallpapers = background?.wallpapers;
+  const key = JSON.stringify(wallpapers ?? []);
+  const [fetched, setFetched] = useState<Record<string, Dynamic>>({});
+  useEffect(() => {
+    let live = true;
+    const folders = (wallpapers ?? []).filter((wallpaper) => wallpaper.folder);
+    void Promise.all(
+      folders.map(async (wallpaper) => {
+        try {
+          const response = await fetch(`/api/wallpapers/${encodeURIComponent(wallpaper.name)}`);
+          return response.ok ? ([wallpaper.name, (await response.json()) as Dynamic] as const) : null;
+        } catch {
+          return null;
+        }
+      }),
+    ).then((entries) => {
+      if (live) setFetched(Object.fromEntries(entries.filter((entry) => entry !== null)));
+    });
+    return () => {
+      live = false;
+    };
+    // `key` stands for the list's contents; a new array with the same
+    // wallpapers is no reason to fetch again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const all: Record<string, Dynamic> = { ...fetched };
+  for (const wallpaper of wallpapers ?? []) {
+    const own = linkFrames(wallpaper);
+    if (own) all[wallpaper.name] = own;
+  }
+  return all;
+}
 
-// What the backdrop shows. `wallpaper` names a pair, `valley`, `folder` or
-// `image`; with none named, or a name that is gone, a folder wins, then
-// `image`, then the valley, as before pairs existed.
-export function sourceOf(background: Background | undefined, dark: boolean): Source {
+export type Source = { key: string; folder?: string; image?: string; dimmed: boolean };
+
+// What the backdrop shows. `wallpaper` names a dynamic wallpaper, `valley`,
+// `folder` or `image`; with none named, or a name that is gone, a folder
+// wins, then `image`, then the valley, as before wallpapers existed. A
+// dynamic wallpaper shows its frame for the sun now, or its light or dark
+// frame when the wall does not follow the sun.
+export function sourceOf(background: Background | undefined, dark: boolean, phase: number | null, dynamics: Record<string, Dynamic>): Source {
   const pick = background?.wallpaper;
-  const pair = background?.wallpapers.find((wallpaper) => wallpaper.name === pick);
-  if (pair) return { key: pair.name, image: dark ? (pair.dark ?? pair.light) : pair.light, hasDark: pair.dark !== undefined };
-  if (pick === "valley") return { key: "valley", hasDark: true };
-  if (pick === "image" && background?.image) return { key: "image", image: background.image, hasDark: false };
-  if (background?.folder) return { key: "folder", folder: background.folder, hasDark: false };
-  if (background?.image) return { key: "image", image: background.image, hasDark: false };
-  return { key: "valley", hasDark: true };
+  const chosen = background?.wallpapers.find((wallpaper) => wallpaper.name === pick);
+  if (chosen) {
+    const dynamic = dynamics[chosen.name];
+    // A folder's frames are still on their way: hold the valley meanwhile.
+    const shown = dynamic ? chooseFrame(dynamic, dark, phase) : null;
+    return shown ? { key: chosen.name, image: shown.frame.src, dimmed: shown.dimmed } : { key: chosen.name, dimmed: false };
+  }
+  if (pick === "valley") return { key: "valley", dimmed: false };
+  if (pick === "image" && background?.image) return { key: "image", image: background.image, dimmed: dark };
+  if (background?.folder) return { key: "folder", folder: background.folder, dimmed: dark };
+  if (background?.image) return { key: "image", image: background.image, dimmed: dark };
+  return { key: "valley", dimmed: false };
 }
 
 // How long a new photo takes to fade in over the last; keep in step with

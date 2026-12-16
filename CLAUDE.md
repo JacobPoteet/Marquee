@@ -15,6 +15,7 @@ npm run check   # tsc --noEmit
 npm run lint    # oxlint
 npm run schema  # rewrite dashboard.schema.json from the zod schema
 npm run site    # the project page and its demo wall on :5174
+npm run wallpaper -- <link>  # import a Mac dynamic wallpaper (.heic) into config/wallpapers
 ```
 
 `tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. Browser preview: `.claude/launch.json`, server `marquee`, or `site` for the project page. GitView tasks: `gitview.toml`.
@@ -26,7 +27,8 @@ npm run site    # the project page and its demo wall on :5174
 | `src/shared/schema.ts` | The zod schema for `dashboard.yaml` and the types both sides use. `json-schema.ts` turns it into `dashboard.schema.json` for editors |
 | `src/widgets/<type>/` | One folder per widget type: `schema.ts`, `View.tsx`, and `provider.ts` when it fetches data. `schemas.ts`, `providers.ts` and `views.ts` list them; a test fails when a folder or a view is missing |
 | `src/widgets/provider.ts` | The provider contract (`fetch`, `secret` paths, `asset` for files behind a credential, `listen` for a connection kept open beside the checks that can `wake` one early, `enabled` for a widget that fetches only when configured to, `next` for a schedule that follows the data, `activity` for a level that grows the tile) and the `WidgetState` a tile receives (loading, ok, stale, error, and its level) |
-| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `favicons.ts` a bookmark site's own icon, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
+| `src/server/` | `main.ts` entry, `app.ts` routes, `config.ts` parse, validate and strip secrets, `store.ts` hot reload, `runtime.ts` one timer per widget, `backgrounds.ts` the photo folder, `icons.ts` the dashboard-icons cache, `favicons.ts` a bookmark site's own icon, `wallpapers.ts` edits from the wallpaper sheet, `edit-gate.ts` the edit code, `preview.ts` a pasted link's name and icon |
+| `src/shared/sun.ts`, `wallpaper.ts` | The sun's phase from sunrise and sunset, and how a dynamic wallpaper picks its frame for it |
 | `src/client/` | Vite root: `App.tsx` with the shared tile frame, `layout.ts` the fitter that grows busy tiles, `useLayout.ts` its pacing and ring, `Backdrop.tsx`, `styles.css` with the theme tokens |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 | `site/` | The GitHub Pages project page, and a demo wall that runs the real client, runtime and director in the browser on sample data. `site/README.md` explains it; `pages.yml` publishes it on every push to `main` |

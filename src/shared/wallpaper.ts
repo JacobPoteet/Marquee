@@ -1,0 +1,72 @@
+import { z } from "zod";
+import type { DashboardConfig, Wallpaper } from "./schema.ts";
+import { frameAt, isNight, sunPhase, type Place } from "./sun.ts";
+
+// A dynamic wallpaper as the screen sees it: its frames, each at a phase of
+// the sun's day (sun.ts), and which frame is its light one and its dark one.
+
+export type Frame = { src: string; thumb?: string; phase: number };
+export type Dynamic = { frames: Frame[]; light: number; dark: number | null };
+
+// The wallpaper.json `npm run wallpaper` writes beside the frames it took
+// out of a .heic. `file` is a name in the same folder.
+export const manifestSchema = z.object({
+  frames: z.array(z.object({ file: z.string().min(1), thumb: z.string().min(1).optional(), phase: z.number().min(0).max(1) })).min(1),
+  light: z.number().int().min(0),
+  dark: z.number().int().min(0).nullable(),
+  // Where it came from, for the sheet.
+  source: z.string().optional(),
+});
+
+export type Manifest = z.infer<typeof manifestSchema>;
+
+// Two links make a dynamic wallpaper of two frames: light from sunrise, dark
+// from sunset.
+export function linkFrames(wallpaper: Wallpaper): Dynamic | null {
+  if (!wallpaper.light) return null;
+  if (!wallpaper.dark) return { frames: [{ src: wallpaper.light, phase: 0.25 }], light: 0, dark: null };
+  return {
+    frames: [
+      { src: wallpaper.light, phase: 0.25 },
+      { src: wallpaper.dark, phase: 0.75 },
+    ],
+    light: 0,
+    dark: 1,
+  };
+}
+
+// What to show now: the frame and whether it is a light frame standing in
+// for a missing dark one, which the screen dims. A fixed theme pins the
+// light or dark frame; `auto` with the sun known walks every frame.
+export function chooseFrame(dynamic: Dynamic, dark: boolean, phase: number | null): { frame: Frame; dimmed: boolean } | null {
+  if (phase !== null) {
+    const at = frameAt(
+      dynamic.frames.map((frame) => frame.phase),
+      phase,
+    );
+    const frame = dynamic.frames[at];
+    // A one-frame wallpaper has nothing for the night but its light frame.
+    if (frame) return { frame, dimmed: dynamic.frames.length === 1 && isNight(phase) };
+  }
+  const index = dark ? (dynamic.dark ?? dynamic.light) : dynamic.light;
+  const frame = dynamic.frames[index];
+  return frame ? { frame, dimmed: dark && dynamic.dark === null } : null;
+}
+
+// Where the wall is: `location`, or the first clock or weather tile's place.
+export function placeOf(config: DashboardConfig): Place | null {
+  if (config.location) return config.location;
+  for (const page of config.pages) {
+    for (const widget of page.widgets) {
+      if (widget.type === "weather") return { latitude: widget.latitude, longitude: widget.longitude };
+      if (widget.type === "clock" && widget.weather) return { latitude: widget.weather.latitude, longitude: widget.weather.longitude };
+    }
+  }
+  return null;
+}
+
+// The sun's phase for the `auto` theme, or null when it does not follow the
+// sun: a fixed theme, or no place to find the sun by.
+export function followedPhase(theme: DashboardConfig["theme"], place: Place | null, now: number): number | null {
+  return theme === "auto" && place ? sunPhase(now, place) : null;
+}

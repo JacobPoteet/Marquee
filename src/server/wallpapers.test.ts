@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { configSchema } from "../shared/schema.ts";
-import { applyWallpaperEdit, wallpaperEdit, type WallpaperEdit } from "./wallpapers.ts";
+import { addFolderWallpaper, applyWallpaperEdit, wallpaperEdit, type WallpaperEdit } from "./wallpapers.ts";
 
 const file = `# My wall
 title: Home
@@ -76,5 +76,18 @@ describe("applyWallpaperEdit", () => {
   it("takes only web addresses", () => {
     expect(wallpaperEdit.safeParse({ ...dunes, light: "file:///etc/passwd" }).success).toBe(false);
     expect(wallpaperEdit.safeParse({ ...dunes, dark: "javascript:alert(1)" }).success).toBe(false);
+  });
+
+  it("adds a folder wallpaper from the importer, keeping a commented-out background's comments", () => {
+    const empty = "background:\n  # folder: photos\npages:\n  - name: Home\n    widgets: []\n";
+    const result = addFolderWallpaper(empty, "Fuji", "wallpapers/fuji");
+    if (!result.ok) throw new Error(result.error);
+    expect(result.text).toContain("# folder: photos");
+    expect(read(result.text).background?.wallpapers).toEqual([{ name: "Fuji", folder: "wallpapers/fuji" }]);
+    expect(read(result.text).background?.wallpaper).toBe("Fuji");
+  });
+
+  it("refuses a folder from the browser", () => {
+    expect(wallpaperEdit.safeParse({ op: "add", name: "Sneaky", light: "https://e.com/a.jpg", folder: "../../" }).data).not.toHaveProperty("folder");
   });
 });
