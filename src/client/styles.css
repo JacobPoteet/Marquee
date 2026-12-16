@@ -1036,7 +1036,7 @@ number-flow-react::part(number) {
   gap: 0.75rem;
 }
 
-/* Editing the tracked tickers (stocks/EditTickers.tsx) */
+/* Editing a tracked list: tickers, teams (widgets/EditList.tsx) */
 
 .ticker-list {
   list-style: none;
@@ -3797,6 +3797,252 @@ number-flow-react::part(number) {
   and banners in the same slate so opening one does not flash the room.
   Olive and clay lift to their light steps to keep 4.5:1 on the dark glass.
 */
+/* Sports: a scoreboard block per game. Each team on a line with its logo,
+   name and score; the clock or start time on the right across both lines.
+   A tracked team reads in ink and bold, the other side in grey. */
+.spt-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.spt-live-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--tile-ink);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spt-live-dot { animation: none; }
+}
+
+.spt {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.spt-games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: min(0.7rem, 3cqh);
+}
+
+.spt-games > li + li {
+  border-top: 1px solid var(--tile-edge);
+  padding-top: min(0.7rem, 3cqh);
+}
+
+.spt-game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 1rem;
+  row-gap: min(0.35rem, 2cqh);
+  align-items: center;
+}
+
+.spt-team {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--tile-sub);
+}
+
+.spt-team.is-tracked {
+  color: var(--tile-ink);
+}
+
+.spt-logo {
+  width: min(2.6rem, 18cqh);
+  height: min(2.6rem, 18cqh);
+  object-fit: contain;
+}
+
+.spt-logo-abbr {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tile-well);
+  font-size: min(0.8rem, 6cqh);
+  font-weight: 700;
+  color: var(--tile-sub);
+}
+
+.spt-name {
+  font-size: min(1.45rem, 11cqh);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spt-team.is-tracked .spt-name {
+  font-weight: 650;
+}
+
+.spt-record {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.spt-result {
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.spt-result-W { color: var(--up); }
+.spt-result-L { color: var(--down); }
+
+.spt-score {
+  min-width: 1.6ch;
+  font-family: var(--font-serif);
+  font-size: min(3rem, 21cqh);
+  line-height: 1;
+  text-align: right;
+  color: var(--tile-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.spt-team.is-lost .spt-score {
+  color: var(--tile-sub);
+}
+
+.spt-status {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  text-align: right;
+}
+
+.spt-detail {
+  font-size: min(1.15rem, 9cqh);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.spt-pre .spt-detail {
+  font-family: var(--font-serif);
+  font-size: min(1.6rem, 11cqh);
+  font-weight: 400;
+}
+
+.spt-tv {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+/* A one-column tile has no room beside the teams, so the clock or start
+   time goes under them. A small tile also drops the logos and the channel. */
+.spt-small .spt-logo,
+.spt-small .spt-tv,
+.spt-small .spt-record,
+.spt-tall .spt-record {
+  display: none;
+}
+
+.spt-small .spt-team {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.spt-small .spt-game,
+.spt-tall .spt-game {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.spt-small .spt-status,
+.spt-tall .spt-status {
+  grid-column: 1;
+  grid-row: auto;
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 0.5rem;
+  text-align: left;
+}
+
+.spt-tall .spt-pre .spt-detail,
+.spt-small .spt-pre .spt-detail {
+  font-family: var(--font-sans);
+  font-size: min(1.05rem, 8cqh);
+  font-weight: 600;
+}
+
+/* The first game on a large tile, big: logos and scores fill the top half. */
+.spt-big .spt-logo {
+  width: min(3.4rem, 11cqh);
+  height: min(3.4rem, 11cqh);
+}
+
+.spt-big .spt-name {
+  font-size: min(1.7rem, 6.5cqh);
+}
+
+.spt-big .spt-score {
+  font-size: min(4rem, 13cqh);
+}
+
+.spt-large .spt-games > li:not(:first-child) .spt-logo {
+  width: min(1.6rem, 6cqh);
+  height: min(1.6rem, 6cqh);
+}
+
+.spt-large .spt-games > li:not(:first-child) .spt-score {
+  font-size: min(1.8rem, 6cqh);
+}
+
+.spt-large .spt-games > li:not(:first-child) .spt-name {
+  font-size: min(1.1rem, 4.5cqh);
+}
+
+.spt-tall .spt-name { font-size: min(1.15rem, 4.5cqh, 11cqw); }
+.spt-tall .spt-score { font-size: min(1.9rem, 6.5cqh); }
+.spt-tall .spt-logo { width: min(1.7rem, 6cqh); height: min(1.7rem, 6cqh); }
+.spt-tall .spt-team { gap: 0.45rem; }
+
+.spt-more {
+  font-size: 0.9rem;
+  color: var(--tile-sub);
+}
+
+.spt-none {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.spt-none-head {
+  font-family: var(--font-serif);
+  font-size: min(2.6rem, 15cqw, 22cqh);
+  line-height: 1;
+}
+
+.spt-none-sub {
+  font-size: 1.05rem;
+  color: var(--tile-sub);
+}
+
 :root[data-theme="dark"] {
   --night-ink: #ebe7dd;
   --night-sub: #a6a399;

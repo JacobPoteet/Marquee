@@ -7,6 +7,7 @@ import { newsProvider } from "./news/provider.ts";
 import { piholeProvider } from "./pihole/provider.ts";
 import { proxmoxProvider } from "./proxmox/provider.ts";
 import { qbittorrentProvider } from "./qbittorrent/provider.ts";
+import { sportsProvider } from "./sports/provider.ts";
 import { stocksProvider } from "./stocks/provider.ts";
 import { tautulliProvider } from "./tautulli/provider.ts";
 import { clockProvider, weatherProvider } from "./weather/provider.ts";
@@ -26,4 +27,5 @@ export const providers: Providers = {
   clock: clockProvider,
   homebridge: homebridgeProvider,
   protect: protectProvider,
+  sports: sportsProvider,
 };
