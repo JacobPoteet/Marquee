@@ -9,6 +9,8 @@ import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { listPhotos, readPhoto } from "./backgrounds.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
+import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
+import { yahooQuote } from "../widgets/stocks/yahoo.ts";
 import type { EditGate } from "./edit-gate.ts";
 import type { WidgetRuntime } from "./runtime.ts";
 import { FaviconCache } from "./favicons.ts";
@@ -168,6 +170,23 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     const body = bookmarkEdit.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
     const result = await store.edit((text) => applyBookmarkEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  app.post("/api/stocks", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = stockEdit.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    // A typo would show as an error row on the wall, so ask Yahoo before saving.
+    if (body.data.op.op === "add") {
+      const symbol = body.data.op.symbol;
+      try {
+        await yahooQuote(symbol, undefined, AbortSignal.timeout(8000));
+      } catch (error) {
+        return c.json({ error: `${symbol}: ${error instanceof Error ? error.message : "no quote"}` }, 409);
+      }
+    }
+    const result = await store.edit((text) => applyStockEdit(text, body.data));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 

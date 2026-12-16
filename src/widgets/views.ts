@@ -13,7 +13,7 @@ import { Search } from "./search/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
 import { Proxmox, ProxmoxSummary } from "./proxmox/View.tsx";
 import { Qbittorrent } from "./qbittorrent/View.tsx";
-import { Stocks, StocksSession } from "./stocks/View.tsx";
+import { Stocks, StocksAside, StocksEditor } from "./stocks/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
 import { Weather } from "./weather/View.tsx";
 
@@ -41,6 +41,9 @@ export type View<T extends WidgetType> = {
   // A short status the frame shows beside the tile's name once there is data,
   // such as "All 11 up".
   aside?: ComponentType<ViewProps<T>>;
+  // Drawn over the tile whatever its state, such as an editor sheet that has
+  // to stay open while the tile reloads after each change.
+  overlay?: ComponentType<ViewProps<T>>;
   // A view that draws whatever its state, such as the clock, whose time must
   // show while its weather loads or fails. The frame adds no loading, stale
   // or error state to it.
@@ -58,7 +61,7 @@ export const views: { [T in WidgetType]: View<T> } = {
   pihole: { component: Pihole, title: "Pi-hole" },
   proxmox: { component: Proxmox, aside: ProxmoxSummary, title: "Proxmox" },
   weather: { component: Weather },
-  stocks: { component: Stocks, aside: StocksSession, title: "Markets" },
+  stocks: { component: Stocks, aside: StocksAside, overlay: StocksEditor, title: "Markets" },
   news: { component: News, title: "News" },
   search: { component: Search },
   homebridge: { component: Homebridge, aside: HomebridgeSummary, title: "Home" },

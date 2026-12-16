@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { WidgetOf } from "../schemas.ts";
 import type { BookmarkOp, EditApi } from "../../client/useEdit.ts";
@@ -6,6 +6,7 @@ import { ScrollText } from "../ScrollText.tsx";
 import { useFit } from "../useFit.ts";
 import { motion } from "motion/react";
 import { press } from "../press.tsx";
+import { Sheet, useUnlock } from "../EditSheet.tsx";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];
@@ -14,30 +15,20 @@ type Props = { widget: WidgetOf<"bookmarks">; title: string; page: number; index
 
 // A handful of bookmarks reads best as one flat run of chips. Past four, and
 // with more than one group, they sit in a column per group under its name.
-// With an edit code set, bookmarks can be added, renamed, dragged and removed
-// here, and every change lands in dashboard.yaml.
+// With an edit code set, one Edit button turns on editing: bookmarks can be
+// added, renamed, dragged and removed here, and every change lands in
+// dashboard.yaml.
 export function Bookmarks({ widget, title, page, index, edit }: Props) {
   const [editing, setEditing] = useState(false);
-  const [dialog, setDialog] = useState<null | "unlock" | "add">(null);
+  const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; undo?: () => void } | null>(null);
-  const pending = useRef<(() => void) | null>(null);
+  const { gated, dialog: unlockDialog } = useUnlock(edit);
 
   const links = widget.groups.flatMap((group) => group.links);
   const grouped = widget.groups.length > 1 && (links.length > 4 || editing);
   const fit = useFit<HTMLDivElement>();
-
-  // Runs an action once this browser is unlocked, asking for the code first if needed.
-  const gated = useCallback(
-    (action: () => void) => {
-      if (!edit.enabled) return;
-      if (edit.unlocked) return action();
-      pending.current = action;
-      setDialog("unlock");
-    },
-    [edit.enabled, edit.unlocked],
-  );
 
   const run = async (op: BookmarkOp, done?: string, undo?: () => void) => {
     const error = await edit.send(page, index, op);
@@ -61,7 +52,7 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
       const target = event.target;
       if (target instanceof Element && target.closest("input, textarea, [contenteditable], dialog")) return;
       event.preventDefault();
-      gated(() => setDialog("add"));
+      gated(() => setAdding(true));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -114,6 +105,12 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
       <Bookmark key={link.url} link={link} onContextMenu={edit.enabled ? () => gated(() => setEditing(true)) : undefined} />
     );
 
+  // While editing, the last chip is the way in to a new bookmark.
+  const addChip = editing ? (
+    <button type="button" className="bookmark-add" onClick={() => setAdding(true)}>
+      + Add a bookmark
+    </button>
+  ) : null;
 
   return (
     <>
@@ -129,17 +126,13 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
         </h2>
         {edit.enabled && (
           <span className={`tile-actions${editing ? "" : " near"}`}>
-            {!editing && (
-              <button type="button" className="pill" onClick={() => gated(() => setEditing(true))}>
-                Edit
-              </button>
-            )}
-            <button type="button" className="pill" onClick={() => gated(() => setDialog("add"))}>
-              + Add
-            </button>
-            {editing && (
+            {editing ? (
               <button type="button" className="pill pill-dark" onClick={() => setEditing(false)}>
                 Done
+              </button>
+            ) : (
+              <button type="button" className="pill" onClick={() => gated(() => setEditing(true))}>
+                Edit
               </button>
             )}
           </span>
@@ -161,32 +154,24 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
               {group.links.map((link, i) => chip(link, { group: group.name, index: i }))}
             </div>
           ))}
+          {addChip}
         </div>
       ) : (
         <div className="bookmarks" ref={fit}>
           {widget.groups.flatMap((group) => group.links.map((link, i) => chip(link, { group: group.name, index: i })))}
+          {addChip}
         </div>
       )}
 
-      {dialog === "unlock" && (
-        <UnlockDialog
-          unlock={edit.unlock}
-          onClose={(unlocked) => {
-            setDialog(null);
-            const action = pending.current;
-            pending.current = null;
-            if (unlocked && action) action();
-          }}
-        />
-      )}
-      {dialog === "add" && (
+      {unlockDialog}
+      {adding && (
         <AddDialog
           groups={widget.groups.map((group) => group.name)}
           preview={edit.preview}
-          onClose={() => setDialog(null)}
+          onClose={() => setAdding(false)}
           onAdd={async (group, link) => {
             const error = await run({ op: "add", group, link });
-            if (!error) setDialog(null);
+            if (!error) setAdding(false);
             return error;
           }}
         />
@@ -302,63 +287,6 @@ function Mark({ link }: { link: Link }) {
 
 function hostOf(url: string): string {
   return new URL(url).host.replace(/^www\./, "");
-}
-
-function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      className="sheet"
-      aria-label={label}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      {children}
-    </dialog>
-  );
-}
-
-function UnlockDialog({ unlock, onClose }: { unlock: EditApi["unlock"]; onClose: (unlocked: boolean) => void }) {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    setBusy(true);
-    const problem = await unlock(String(form.get("code") ?? ""), form.get("remember") === "on");
-    setBusy(false);
-    if (problem) setError(problem);
-    else onClose(true);
-  };
-  return (
-    <Sheet label="Enter the edit code" onClose={() => onClose(false)}>
-      <form className="sheet-body" onSubmit={submit}>
-        <h2 className="sheet-title">Enter the edit code</h2>
-        <p className="sheet-text">Anyone can view this wall. Changing it takes the code set as MARQUEE_EDIT_CODE in .env.</p>
-        <input className="field" name="code" type="password" autoComplete="off" autoFocus aria-label="Edit code" />
-        <label className="check">
-          <input type="checkbox" name="remember" defaultChecked />
-          Remember this browser
-        </label>
-        {error && <p className="sheet-error">{error}</p>}
-        <div className="sheet-actions">
-          <button type="button" className="pill" onClick={() => onClose(false)}>
-            Cancel
-          </button>
-          <button type="submit" className="pill pill-dark" disabled={busy}>
-            Unlock editing
-          </button>
-        </div>
-      </form>
-    </Sheet>
-  );
 }
 
 type AddProps = {

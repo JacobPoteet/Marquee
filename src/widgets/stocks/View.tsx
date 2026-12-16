@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { useCrawl } from "../useCrawl.ts";
 import type { Mover, Quote, StocksData } from "./schema.ts";
@@ -7,14 +7,61 @@ import { age, useNow } from "../news/View.tsx";
 import { Num } from "../Num.tsx";
 import { motion } from "motion/react";
 import { arrive, pressRow } from "../press.tsx";
+import { useUnlock } from "../EditSheet.tsx";
+import { EditTickers } from "./EditTickers.tsx";
 
 const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
 
-// "After hours" beside the tile's name.
-export function StocksSession({ state }: ViewProps<"stocks">) {
+// Which tiles have their ticker editor open. It lives outside the views
+// because a change reloads the tile, which shows "Loading" for a moment, and
+// that must not close the sheet in the middle of editing.
+const editors = new Set<number>();
+const listeners = new Set<() => void>();
+function setEditor(index: number, open: boolean): void {
+  if (open) editors.add(index);
+  else editors.delete(index);
+  listeners.forEach((listener) => listener());
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+// "After hours" beside the tile's name, and an Edit button for the tracked
+// symbols when an edit code is set. A ticker band has no room for either.
+export function StocksAside({ widget, state, index, edit }: ViewProps<"stocks">) {
+  const { gated, dialog } = useUnlock(edit);
   const data = state?.data as StocksData | undefined;
-  if (!data?.session) return null;
-  return <span className={`stk-session stk-session-${data.session}`}>{SESSION[data.session]}</span>;
+  const canEdit = edit.enabled && widget.view !== "ticker" && widget.view !== "crawl";
+  if (!data?.session && !canEdit) return null;
+  return (
+    <span className="tile-aside">
+      {data?.session && <span className={`stk-session stk-session-${data.session}`}>{SESSION[data.session]}</span>}
+      {canEdit && (
+        <span className="tile-actions near">
+          <button type="button" className="pill" onClick={() => gated(() => setEditor(index, true))}>
+            Edit
+          </button>
+        </span>
+      )}
+      {dialog}
+    </span>
+  );
+}
+
+// The ticker editor, drawn whatever the tile's state.
+export function StocksEditor({ widget, state, page, index, edit }: ViewProps<"stocks">) {
+  const open = useSyncExternalStore(subscribe, () => editors.has(index));
+  if (!open) return null;
+  const data = state?.data as StocksData | undefined;
+  const names = new Map(data?.quotes.map((row) => [row.symbol, failed(row) ? undefined : row.name]));
+  return (
+    <EditTickers
+      tracked={widget.symbols.map(({ symbol, label }) => ({ symbol, ...(label ? { label } : {}), ...(names.get(symbol) ? { name: names.get(symbol) } : {}) }))}
+      send={(op) => edit.sendStock(page, index, op)}
+      onClose={() => setEditor(index, false)}
+    />
+  );
 }
 
 type Row = StocksData["quotes"][number];

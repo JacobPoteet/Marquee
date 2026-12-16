@@ -10,13 +10,19 @@ export type BookmarkOp =
   | { op: "rename"; url: string; name: string }
   | { op: "move"; url: string; group: string; index: number };
 
-export type Preview = { name: string; icon: string };
+export type StockOp =
+  | { op: "add"; symbol: string; index?: number }
+  | { op: "remove"; symbol: string }
+  | { op: "move"; symbol: string; index: number };
+
+export type Preview ={ name: string; icon: string };
 
 export type EditApi = {
   enabled: boolean;
   unlocked: boolean;
   unlock: (code: string, remember: boolean) => Promise<string | null>;
   send: (page: number, widget: number, op: BookmarkOp) => Promise<string | null>;
+  sendStock: (page: number, widget: number, op: StockOp) => Promise<string | null>;
   preview: (url: string) => Promise<Preview | null>;
 };
 
@@ -40,8 +46,8 @@ export function useEdit(changed: () => void): EditApi {
     return errorOf(response);
   }, []);
 
-  const send = useCallback(async (page: number, widget: number, op: BookmarkOp) => {
-    const response = await post("/api/bookmarks", { page, widget, op });
+  const change = useCallback(async (url: string, page: number, widget: number, op: BookmarkOp | StockOp) => {
+    const response = await post(url, { page, widget, op });
     if (response.ok) {
       changed();
       return null;
@@ -50,12 +56,15 @@ export function useEdit(changed: () => void): EditApi {
     return errorOf(response);
   }, [changed]);
 
+  const send = useCallback((page: number, widget: number, op: BookmarkOp) => change("/api/bookmarks", page, widget, op), [change]);
+  const sendStock = useCallback((page: number, widget: number, op: StockOp) => change("/api/stocks", page, widget, op), [change]);
+
   const preview = useCallback(async (url: string) => {
     const response = await post("/api/bookmarks/preview", { url });
     return response.ok ? ((await response.json()) as Preview) : null;
   }, []);
 
-  return { ...status, unlock, send, preview };
+  return { ...status, unlock, send, sendStock, preview };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

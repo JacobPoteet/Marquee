@@ -107,6 +107,7 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
   const title = widget.title ?? view.title;
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
+  const Overlay = view.overlay as ComponentType<ViewProps<Widget["type"]>> | undefined;
   const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page };
   // A view that owns its state draws through loading and failure itself.
   const status = view.ownsState ? undefined : state?.status;
@@ -144,6 +145,7 @@ function Tile({ widget: configured, place, index, state, edit, page, band = fals
       ) : (
         <View {...props} />
       )}
+      {Overlay && <Overlay {...props} />}
     </section>
   );
 }
