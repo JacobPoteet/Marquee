@@ -16,9 +16,47 @@
         "slate"
       ]
     },
+    "theme": {
+      "default": "light",
+      "type": "string",
+      "enum": [
+        "light",
+        "dark",
+        "auto"
+      ]
+    },
     "background": {
       "type": "object",
       "properties": {
+        "wallpapers": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "light": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dark": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "name",
+              "light"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "wallpaper": {
+          "type": "string"
+        },
         "image": {
           "type": "string"
         },

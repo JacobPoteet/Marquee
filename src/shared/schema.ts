@@ -15,12 +15,30 @@ const page = z.object({
   widgets: z.array(widgetSchema),
 });
 
+export const wallpaperSchema = z.object({
+  name: z.string().min(1),
+  light: z.string().min(1),
+  dark: z.string().min(1).optional(),
+});
+
+export type Wallpaper = z.infer<typeof wallpaperSchema>;
+
 export const configSchema = z.object({
   title: z.string().default("Marquee"),
   // Ivory glass suits most daylight photos; slate suits dark ones.
   tiles: z.enum(["ivory", "slate"]).default("ivory"),
+  // Light or dark for the whole wall: tiles, sheets and the wallpaper's own
+  // version. `auto` follows the screen's system appearance.
+  theme: z.enum(["light", "dark", "auto"]).default("light"),
   background: z
     .object({
+      // Wallpapers in light and dark pairs, like a Mac's dynamic desktop. The
+      // dark one shows in the dark theme; a pair with none dims its light one.
+      wallpapers: z.array(wallpaperSchema).default([]),
+      // The one on screen: a wallpaper's name, `valley` for the painted
+      // valley, or `folder` for the photo folder. Unset, a folder wins, then
+      // `image`, then the valley.
+      wallpaper: z.string().optional(),
       // One photo by URL.
       image: z.string().optional(),
       // A folder of photos on the server, relative to dashboard.yaml. Marquee

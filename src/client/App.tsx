@@ -42,9 +42,15 @@ export function App() {
     document.documentElement.dataset.tiles = config.tiles;
   }, [config]);
 
+  const theme = config?.theme ?? "light";
+  const dark = useDark(theme);
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  }, [dark]);
+
   return (
     <>
-      <Backdrop background={config?.background} />
+      <Backdrop background={config?.background} theme={theme} dark={dark} edit={edit} />
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">
@@ -94,6 +100,22 @@ export function App() {
 }
 
 const NONE: readonly Widget[] = [];
+
+// Whether the wall is dark: the config's theme, or the screen's system
+// appearance for `auto`. `?theme=dark` (or light, auto) in the address
+// overrides the config on this screen alone.
+function useDark(configured: "light" | "dark" | "auto"): boolean {
+  const asked = new URLSearchParams(location.search).get("theme");
+  const theme = asked === "light" || asked === "dark" || asked === "auto" ? asked : configured;
+  const [system, setSystem] = useState(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  useEffect(() => {
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    const change = () => setSystem(query.matches);
+    query.addEventListener("change", change);
+    return () => query.removeEventListener("change", change);
+  }, []);
+  return theme === "dark" || (theme === "auto" && system);
+}
 
 type TileProps = { widget: Widget; place: Placement | undefined; index: number; state: WidgetState | undefined; edit: EditApi; page: readonly Widget[]; band?: boolean };
 

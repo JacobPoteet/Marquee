@@ -8,6 +8,7 @@ import { join, resolve } from "node:path";
 import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { listPhotos, readPhoto } from "./backgrounds.ts";
+import { applyWallpaperEdit, wallpaperEdit } from "./wallpapers.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
 import { yahooQuote } from "../widgets/stocks/yahoo.ts";
@@ -187,6 +188,14 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       }
     }
     const result = await store.edit((text) => applyStockEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  app.post("/api/wallpapers", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = wallpaperEdit.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    const result = await store.edit((text) => applyWallpaperEdit(text, body.data));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 
