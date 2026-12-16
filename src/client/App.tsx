@@ -71,9 +71,6 @@ export function App() {
           )}
         </div>
       )}
-      {pageWidgets && floating === null && edit.enabled && pageWidgets.some((widget) => widget.type === "bookmarks") && (
-        <p className="wall-hint near">B to add a bookmark</p>
-      )}
       {floating !== null && pageWidgets && (
         <div className="search-floating">
           <SearchBox widgets={pageWidgets} engine="google" engineLabel={engineName("google")} newTab initial={floating} autoFocus onDone={() => setFloating(null)} />
