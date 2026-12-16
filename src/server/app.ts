@@ -172,7 +172,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // Editing from the wall. Every change needs the cookie that /api/edit/unlock
   // sets once the browser gives the edit code from .env.
   const COOKIE = "marquee_edit";
-  const unlocked = (c: Context) => gate.allows(getCookie(c, COOKIE));
+  const unlocked = (c: Context) => gate.allows(getCookie(c, COOKIE), clientAddress(c));
 
   app.get("/api/edit", (c) => c.json({ enabled: gate.enabled, unlocked: unlocked(c) }));
 
@@ -181,7 +181,10 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     if (!body.success) return c.json({ error: "Send the code as JSON" }, 400);
     const result = gate.unlock(body.data.code, clientAddress(c));
     if (!result.ok) {
-      if (result.reason === "off") return c.json({ error: "Editing is off: set MARQUEE_EDIT_CODE in .env" }, 403);
+      if (result.reason === "off") {
+        const error = gate.trustsLocal ? "Editing from another device needs MARQUEE_EDIT_CODE in .env" : "Editing is off: set MARQUEE_EDIT_CODE in .env";
+        return c.json({ error }, 403);
+      }
       if (result.reason === "locked") return c.json({ error: `Too many wrong codes. Try again in ${result.retryAfter} s` }, 429);
       return c.json({ error: "That code is wrong" }, 401);
     }
