@@ -132,6 +132,27 @@ describe("homeLayout", () => {
 });
 
 describe("fit", () => {
+  it("makes a busy tile's room from the other tiles before the cameras", () => {
+    // Plex grows while it streams. The cameras are listed after Pi-hole, so
+    // they used to be the first to give way.
+    const items: Item[] = [
+      item("clock", "large"),
+      item("markets", "large"),
+      item("bookmarks", "wide"),
+      item("homelab", "wide"),
+      item("plex", "small", "large", "active"),
+      { ...item("downloads", "small"), shapes: ["small", "wide", "large"] },
+      item("library", "tall"),
+      item("pihole", "tall"),
+      { ...item("cameras", "large"), shapes: ["small", "large"], shrinkLast: true },
+    ];
+    const layout = fit(items)!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.plex!.size).toBe("large");
+    expect(layout.cameras!.size).toBe("large");
+    expect(layout.pihole!.size).toBe("small");
+  });
+
   it("grows a busy tile on an overfull page too", () => {
     const items = [...wall({ plex: "active" }), item("paris", "large")];
     const layout = fit(items)!;
