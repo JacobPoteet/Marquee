@@ -4038,3 +4038,126 @@ number-flow-react::part(number) {
 :root[data-theme="dark"] .wp-detail { color: var(--night-sub); }
 :root[data-theme="dark"] .wp-hint code { background: rgb(235 231 221 / 0.08); }
 :root[data-theme="dark"] .wp-remove { background: var(--night-sheet); color: #e8957a; }
+
+/* A dynamic wallpaper's schedule (Schedule.tsx). */
+
+.sheet:has(.wps-body) {
+  width: min(34rem, calc(100vw - 2rem));
+}
+
+.wps-num {
+  font-family: var(--font-serif);
+  font-size: 1.25em;
+  font-variant-numeric: tabular-nums;
+}
+
+.wps-stats {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.wps-stats > div {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  align-items: baseline;
+}
+
+.wps-stats dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-grey-600);
+}
+
+.wps-stats dd {
+  margin: 0;
+}
+
+/* The day, local midnight to midnight: night in grey, daylight in oat, a
+   tick at each change of frame and a line at now. */
+.wps-bar {
+  position: relative;
+  height: 2.6rem;
+  margin-top: 0.3rem;
+  border-radius: 0.6rem;
+  overflow: hidden;
+  background: var(--color-grey-300);
+}
+
+.wps-light {
+  position: absolute;
+  inset-block: 0;
+  background: var(--color-oat);
+}
+
+.wps-tick {
+  position: absolute;
+  inset-block: 30%;
+  width: 1px;
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.wps-tick.is-now-frame {
+  inset-block: 15%;
+  width: 2px;
+  opacity: 0.8;
+}
+
+.wps-now {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--color-olive);
+}
+
+.wps-hours {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.55rem;
+  font-size: 0.75rem;
+  color: var(--color-grey-600);
+}
+
+.wps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.wps-list li {
+  display: grid;
+  grid-template-columns: 4.5rem auto 1fr;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.25rem;
+  border-radius: 0.7rem;
+}
+
+.wps-list li.is-now {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.wps-list img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+
+.wps-until {
+  color: var(--color-grey-600);
+}
+
+:root[data-theme="dark"] .wps-bar { background: rgb(0 0 0 / 0.35); }
+:root[data-theme="dark"] .wps-light { background: rgb(235 231 221 / 0.14); }
+:root[data-theme="dark"] .wps-stats dt,
+:root[data-theme="dark"] .wps-hours,
+:root[data-theme="dark"] .wps-until { color: var(--night-sub); }

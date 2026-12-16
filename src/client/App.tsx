@@ -7,6 +7,7 @@ import { isTicker, span } from "../widgets/placement.ts";
 import { Backdrop, type Theme } from "./Backdrop.tsx";
 import { isNight } from "../shared/sun.ts";
 import { followedPhase, placeOf } from "../shared/wallpaper.ts";
+import { pretend } from "./pretend.ts";
 import { useAwake } from "./useAwake.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
@@ -54,7 +55,7 @@ export function App() {
 
   return (
     <>
-      <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} edit={edit} />
+      <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} place={place} edit={edit} />
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">
@@ -119,14 +120,6 @@ function useSunPhase(theme: Theme, latitude: number | undefined, longitude: numb
   const now = useNow(60_000);
   if (latitude === undefined || longitude === undefined) return null;
   return followedPhase(theme, { latitude, longitude }, pretend(now));
-}
-
-function pretend(now: number): number {
-  const at = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get("at") ?? "");
-  if (!at) return now;
-  const date = new Date(now);
-  date.setHours(Number(at[1]), Number(at[2]), 0, 0);
-  return date.getTime();
 }
 
 // Whether the wall is dark: a fixed theme, the sun for `auto` when the wall

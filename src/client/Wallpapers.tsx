@@ -1,19 +1,24 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
+import type { Place } from "../shared/sun.ts";
 import type { Dynamic } from "../shared/wallpaper.ts";
 import { Valley, type Background, type Theme } from "./Backdrop.tsx";
+import { ScheduleSheet } from "./Schedule.tsx";
 import type { EditApi, WallpaperOp } from "./useEdit.ts";
 
 // The wallpaper sheet: light, dark or auto for the whole wall, the wallpapers
 // to pick from, each dynamic one drawn as a strip of its frames through the
 // sun's day, and a form to add one from two links. A .heic comes in through
-// `npm run wallpaper`. Every change lands in dashboard.yaml.
+// `npm run wallpaper`. Every change lands in dashboard.yaml. Clicking a
+// dynamic one opens its schedule (Schedule.tsx), where it can go on the wall.
 
 type Props = {
   background: Background | undefined;
   theme: Theme;
   // Whether the wall follows the sun: `auto` with a place to find it by.
   following: boolean;
+  // Where the wall is, for the schedule's sunrise and sunset.
+  place: Place | null;
   dynamics: Record<string, Dynamic>;
   // The frame on screen, marked in its wallpaper's strip.
   shown: string | null;
@@ -33,11 +38,13 @@ const THEMES: { theme: Theme; label: string }[] = [
   { theme: "auto", label: "Auto" },
 ];
 
-export function WallpaperSheet({ background, theme, following, dynamics, shown, chosen, photos, current, onNext, edit, onClose }: Props) {
+export function WallpaperSheet({ background, theme, following, place, dynamics, shown, chosen, photos, current, onNext, edit, onClose }: Props) {
   const { gated, dialog } = useUnlock(edit);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  // The dynamic wallpaper whose schedule is open.
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const run = (op: WallpaperOp, then?: () => void) =>
     gated(() => {
@@ -97,14 +104,16 @@ export function WallpaperSheet({ background, theme, following, dynamics, shown, 
           {wallpapers.map((wallpaper) => {
             const dynamic = dynamics[wallpaper.name];
             const frames = dynamic ? [...dynamic.frames].sort((a, b) => a.phase - b.phase) : [];
+            const scheduled = frames.length > 1;
             return (
               <Choice
                 key={wallpaper.name}
                 name={wallpaper.name}
                 detail={frames.length > 2 ? `${frames.length} frames` : undefined}
                 active={chosen === wallpaper.name}
-                disabled={busy || !edit.enabled}
-                onChoose={() => run({ op: "choose", name: wallpaper.name })}
+                disabled={scheduled ? false : busy || !edit.enabled}
+                opens={scheduled}
+                onChoose={() => (scheduled ? setViewing(wallpaper.name) : run({ op: "choose", name: wallpaper.name }))}
                 onRemove={wallpaper.folder ? undefined : () => run({ op: "remove", name: wallpaper.name })}
               >
                 {frames.length === 0 ? (
@@ -145,6 +154,17 @@ export function WallpaperSheet({ background, theme, following, dynamics, shown, 
           </button>
         </div>
       </div>
+      {viewing && dynamics[viewing] && (
+        <ScheduleSheet
+          name={viewing}
+          dynamic={dynamics[viewing]}
+          place={place}
+          following={following}
+          active={chosen === viewing}
+          onChoose={edit.enabled && !busy ? () => run({ op: "choose", name: viewing }, () => setViewing(null)) : null}
+          onClose={() => setViewing(null)}
+        />
+      )}
       {dialog}
     </Sheet>
   );
@@ -152,11 +172,12 @@ export function WallpaperSheet({ background, theme, following, dynamics, shown, 
 
 // One wallpaper: its frames side by side, a name, and × for one added from
 // links. The one on screen wears a ring. A wallpaper from a .heic is removed
-// from dashboard.yaml by hand, with its folder.
-function Choice({ name, detail, active, disabled, onChoose, onRemove, children }: { name: string; detail?: string; active: boolean; disabled: boolean; onChoose: () => void; onRemove?: () => void; children: ReactNode }) {
+// from dashboard.yaml by hand, with its folder. One that `opens` something
+// answers a click even while it is on screen.
+function Choice({ name, detail, active, disabled, opens = false, onChoose, onRemove, children }: { name: string; detail?: string; active: boolean; disabled: boolean; opens?: boolean; onChoose: () => void; onRemove?: () => void; children: ReactNode }) {
   return (
     <li className={`wp-choice${active ? " is-active" : ""}`}>
-      <button type="button" className="wp-pick" aria-pressed={active} disabled={disabled} onClick={() => !active && onChoose()}>
+      <button type="button" className="wp-pick" aria-pressed={active} aria-haspopup={opens ? "dialog" : undefined} disabled={disabled} onClick={() => (opens || !active) && onChoose()}>
         <span className="wp-thumb">{children}</span>
         <span className="wp-name">
           {name}

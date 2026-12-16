@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { DashboardConfig } from "../shared/schema.ts";
+import type { Place } from "../shared/sun.ts";
 import { chooseFrame, linkFrames, type Dynamic } from "../shared/wallpaper.ts";
 import type { EditApi } from "./useEdit.ts";
 import { WallpaperSheet } from "./Wallpapers.tsx";
@@ -15,6 +16,8 @@ type Props = {
   dark: boolean;
   // The sun's phase when the wall follows it (`auto` with a place), else null.
   phase: number | null;
+  // Where the wall is, for a dynamic wallpaper's schedule.
+  place: Place | null;
   edit: EditApi;
 };
 
@@ -23,7 +26,7 @@ type Props = {
 // so the wall never sits on a flat colour. Each new picture fades in over the
 // last, so a dynamic wallpaper's next frame, or a switch to dark, fades too.
 // A button in the bottom-left margin opens the wallpaper sheet.
-export function Backdrop({ known, background, theme, dark, phase, edit }: Props) {
+export function Backdrop({ known, background, theme, dark, phase, place, edit }: Props) {
   const { dynamics, settled } = useDynamics(background);
   const source = sourceOf(background, dark, phase, dynamics, settled);
   const { current, previous, count, ready, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000);
@@ -56,6 +59,7 @@ export function Backdrop({ known, background, theme, dark, phase, edit }: Props)
           background={background}
           theme={theme}
           following={phase !== null}
+          place={place}
           dynamics={dynamics}
           shown={source.image ?? null}
           chosen={source.key}
