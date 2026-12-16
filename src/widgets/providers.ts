@@ -1,5 +1,6 @@
 import type { Providers } from "./provider.ts";
 import { arrProvider } from "./arr/provider.ts";
+import { calendarProvider } from "./calendar/provider.ts";
 import { homebridgeProvider } from "./homebridge/provider.ts";
 import { protectProvider } from "./protect/provider.ts";
 import { homelabProvider } from "./homelab/provider.ts";
@@ -28,4 +29,5 @@ export const providers: Providers = {
   homebridge: homebridgeProvider,
   protect: protectProvider,
   sports: sportsProvider,
+  calendar: calendarProvider,
 };

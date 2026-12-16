@@ -27,6 +27,7 @@
     "@hono/node-server": "^2.1.12",
     "@number-flow/react": "^0.6.2",
     "hono": "^5.0.3",
+    "ical.js": "^2.2.1",
     "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
