@@ -1,19 +1,29 @@
 import { useRef, useState, type FormEvent } from "react";
-import type { StockOp } from "../../client/useEdit.ts";
-import { Sheet } from "../EditSheet.tsx";
+import { Sheet } from "./EditSheet.tsx";
 
-// The tracked symbols as a list: drag one to reorder, × to drop one, and a
-// field at the bottom to add another. Every change lands in dashboard.yaml.
+// A widget's tracked things as a list, such as stock symbols or teams: drag
+// one to reorder, × to drop one, and a field at the bottom to add another.
+// Every change lands in dashboard.yaml.
 
+// `symbol` is what the config writes, such as AAPL or nfl/PIT.
 export type Tracked = { symbol: string; label?: string; name?: string };
+export type ListOp = { op: "add"; symbol: string; index?: number } | { op: "remove"; symbol: string } | { op: "move"; symbol: string; index: number };
 
 type Props = {
   tracked: Tracked[];
-  send: (op: StockOp) => Promise<string | null>;
+  send: (op: ListOp) => Promise<string | null>;
   onClose: () => void;
+  // The sheet's heading, the line under it and the add field's placeholder.
+  title: string;
+  text: string;
+  placeholder: string;
+  // "ticker" or "team", for the labels a screen reader reads.
+  noun: string;
+  // Upper-case what you type, as symbols are.
+  upper?: boolean;
 };
 
-export function EditTickers({ tracked, send, onClose }: Props) {
+export function EditList({ tracked, send, onClose, title, text: help, placeholder, noun, upper = false }: Props) {
   const [dragging, setDragging] = useState<string | null>(null);
   // The symbol being dragged, read by the drop that follows the drag at once.
   const dragged = useRef<string | null>(null);
@@ -22,7 +32,7 @@ export function EditTickers({ tracked, send, onClose }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const run = async (op: StockOp) => {
+  const run = async (op: ListOp) => {
     setBusy(true);
     const problem = await send(op);
     setBusy(false);
@@ -50,10 +60,10 @@ export function EditTickers({ tracked, send, onClose }: Props) {
   };
 
   return (
-    <Sheet label="Edit tracked tickers" onClose={onClose}>
+    <Sheet label={`Edit ${title.toLowerCase()}`} onClose={onClose}>
       <div className="sheet-body">
-        <h2 className="sheet-title">Tracked tickers</h2>
-        <p className="sheet-text">Drag to reorder. Symbols are written the way Yahoo Finance writes them: AAPL, ^GSPC, BTC-USD.</p>
+        <h2 className="sheet-title">{title}</h2>
+        <p className="sheet-text">{help}</p>
         <ul
           className="ticker-list"
           onDragOver={(event) => event.preventDefault()}
@@ -102,9 +112,9 @@ export function EditTickers({ tracked, send, onClose }: Props) {
           <input
             className="field"
             value={text}
-            placeholder="Add a symbol, such as QTUP"
-            aria-label="Symbol to add"
-            autoCapitalize="characters"
+            placeholder={placeholder}
+            aria-label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} to add`}
+            autoCapitalize={upper ? "characters" : "off"}
             autoComplete="off"
             spellCheck={false}
             onChange={(event) => setText(event.target.value)}

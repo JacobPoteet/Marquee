@@ -8,7 +8,7 @@ import { Num } from "../Num.tsx";
 import { motion } from "motion/react";
 import { arrive, pressRow } from "../press.tsx";
 import { useUnlock } from "../EditSheet.tsx";
-import { EditTickers } from "./EditTickers.tsx";
+import { EditList } from "../EditList.tsx";
 
 const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed: "Closed" } as const;
 
@@ -56,7 +56,12 @@ export function StocksEditor({ widget, state, page, index, edit }: ViewProps<"st
   const data = state?.data as StocksData | undefined;
   const names = new Map(data?.quotes.map((row) => [row.symbol, failed(row) ? undefined : row.name]));
   return (
-    <EditTickers
+    <EditList
+      title="Tracked tickers"
+      text="Drag to reorder. Symbols are written the way Yahoo Finance writes them: AAPL, ^GSPC, BTC-USD."
+      placeholder="Add a symbol, such as QTUP"
+      noun="symbol"
+      upper
       tracked={widget.symbols.map(({ symbol, label }) => ({ symbol, ...(label ? { label } : {}), ...(names.get(symbol) ? { name: names.get(symbol) } : {}) }))}
       send={(op) => edit.sendStock(page, index, op)}
       onClose={() => setEditor(index, false)}
