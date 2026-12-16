@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
-import { area, busySize, isTicker, shapes, type TileSize } from "../widgets/placement.ts";
+import { area, busySize, isTicker, shapes, shrinkLast, type TileSize } from "../widgets/placement.ts";
 import { cellsAsked, COLS, fit, grewIn, homeLayout, ROWS, sameLayout, type Item, type Layout } from "./layout.ts";
 
 // At most one rearrangement this often; the rest wait in line. An alert
@@ -52,6 +52,7 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
               level: each[i] ?? "quiet",
               shrink: widget.shrink,
               ...(shapes[widget.type] && { shapes: shapes[widget.type] }),
+              ...(shrinkLast.has(widget.type) && { shrinkLast: true }),
             },
           ],
     );

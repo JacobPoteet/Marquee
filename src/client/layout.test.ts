@@ -93,6 +93,38 @@ describe("homeLayout", () => {
     expect(layout.cameras!.size).toBe("small");
   });
 
+  it("shrinks the cameras last, after every other tile that may shrink", () => {
+    // The wall as it is built: 26 cells asked, 24 in the grid. The cameras and
+    // downloads are listed late, so they used to give way before the rest.
+    const items: Item[] = [
+      item("clock", "large"),
+      item("markets", "large"),
+      item("bookmarks", "wide"),
+      item("homelab", "wide"),
+      item("plex", "large"),
+      item("library", "tall"),
+      item("pihole", "tall"),
+      { ...item("cameras", "large"), shapes: ["small", "large"], shrinkLast: true },
+      { ...item("downloads", "wide"), shapes: ["small", "wide", "large"] },
+    ];
+    expect(cellsAsked(items)).toBe(26);
+    const layout = homeLayout(items)!;
+    expect(valid(layout)).toBe(true);
+    expect(layout.cameras!.size).toBe("large");
+    // Something else gave up the room instead.
+    expect(["library", "pihole", "downloads"].some((id) => layout[id]!.size === "small")).toBe(true);
+  });
+
+  it("still shrinks the cameras when nothing else can give more", () => {
+    const items: Item[] = [
+      ...Array.from({ length: 5 }, (_, i) => item(`l${i}`, "large", null, "quiet", false)),
+      { ...item("cameras", "large"), shapes: ["small", "large"], shrinkLast: true },
+      item("pihole", "small", null, "quiet", false),
+    ];
+    expect(cellsAsked(items)).toBe(25);
+    expect(homeLayout(items)!.cameras!.size).toBe("small");
+  });
+
   it("never shrinks a tile marked shrink: false to make a page fit", () => {
     const items = [...Array.from({ length: 6 }, (_, i) => item(`l${i}`, "large", null, "quiet", false)), item("x", "small")];
     expect(homeLayout(items)).toBeNull();

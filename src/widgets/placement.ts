@@ -74,6 +74,11 @@ export const shapes: Partial<Record<string, readonly TileSize[]>> = {
   qbittorrent: ["small", "wide", "large"],
 };
 
+// Widget types that give up room only after every other tile has: the cameras
+// are the picture people look at the wall for, so they stay large while
+// anything else can shrink.
+export const shrinkLast: ReadonlySet<string> = new Set(["protect"]);
+
 // Smaller sizes a quiet tile may take to make room, one step at a time, each
 // fitting inside the tile's own shape: large gives wide or tall, those give
 // small. `allowed` keeps to a widget's own shapes, so a square tile goes from

@@ -4,7 +4,7 @@ import { shrinkSteps, span, type TileSize } from "../widgets/placement.ts";
 // Space follows activity. Each widget has a home: where it sits when the
 // whole wall is quiet, packed in listed order the way CSS `row dense` would.
 // A busy widget grows to its busy size; to make room, quiet neighbours shrink,
-// the last listed first, and tiles move as little as they can from home.
+// the last listed first (the cameras last of all), and tiles move as little as they can from home.
 // Nothing is packed from scratch, so you never lose track of where a tile lives.
 
 export const COLS = 6;
@@ -12,7 +12,7 @@ export const ROWS = 4;
 
 export type Place = { size: TileSize; col: number; row: number };
 export type Layout = Record<string, Place>;
-export type Item = { id: string; size: TileSize; busy: TileSize | null; level: Level; shrink: boolean; shapes?: readonly TileSize[] };
+export type Item = { id: string; size: TileSize; busy: TileSize | null; level: Level; shrink: boolean; shapes?: readonly TileSize[]; shrinkLast?: boolean };
 
 type Spot = { col: number; row: number; mask: number };
 
@@ -59,7 +59,7 @@ export function homeLayout(items: readonly Item[]): Layout | null {
   const arranged = solve(items, options, corner, undefined);
   if (arranged) return arranged;
   const sizes = items.map((item) => item.size);
-  for (let index = items.length - 1; index >= 0; index--) {
+  for (const index of donorOrder(items)) {
     if (!items[index]!.shrink) continue;
     for (const step of shrinkSteps(items[index]!.size, items[index]!.shapes)) {
       for (const size of step) {
@@ -71,6 +71,13 @@ export function homeLayout(items: readonly Item[]): Layout | null {
     }
   }
   return null;
+}
+
+// The order tiles give up room in: the last listed first, except that a
+// `shrinkLast` tile, such as the cameras, goes after all the others.
+function donorOrder(items: readonly Item[]): number[] {
+  const indexes = items.map((_, i) => i).reverse();
+  return [...indexes.filter((i) => !items[i]!.shrinkLast), ...indexes.filter((i) => items[i]!.shrinkLast)];
 }
 
 // Cells the tiles ask for at their configured sizes. The grid has COLS * ROWS.
@@ -97,10 +104,9 @@ export function fit(all: readonly Item[], previous?: Layout): Layout | null {
     const first = solve(items, options, home, previous);
     if (first) return first;
 
-    const donors = items
-      .map((item, index) => ({ item, index }))
-      .filter(({ item }) => !growing.has(item.id) && item.level === "quiet" && item.shrink)
-      .reverse();
+    const donors = donorOrder(items)
+      .map((index) => ({ item: items[index]!, index }))
+      .filter(({ item }) => !growing.has(item.id) && item.level === "quiet" && item.shrink);
     for (const { item, index } of donors) {
       for (const step of shrinkSteps(item.size, item.shapes)) {
         options[index] = step;
