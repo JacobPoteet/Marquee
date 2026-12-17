@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type FormEvent, type K
 import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
 import type { Field, ShowMode, WidgetFields } from "../shared/fields.ts";
 import { views, type EditorProps } from "../widgets/views.ts";
-import { EDIT_TILE, Sheet, useUnlock } from "../widgets/EditSheet.tsx";
+import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
 import type { EditApi } from "./useEdit.ts";
 
 // The widget menu: every widget on the page, switched always, standby or
@@ -107,7 +107,6 @@ function WidgetMenu({ widgets, states, hidden, edit, onClose }: Props & { onClos
         index={settings}
         widgets={widgets}
         states={states}
-        hidden={hidden}
         form={forms?.[settings] ?? null}
         edit={edit}
         onBack={() => setSettings(null)}
@@ -243,7 +242,6 @@ type SettingsProps = {
   index: number;
   widgets: readonly Widget[];
   states: WidgetStates;
-  hidden: ReadonlySet<number>;
   form: WidgetFields | null;
   edit: EditApi;
   onBack: () => void;
@@ -254,7 +252,7 @@ type Draft = Record<string, string | boolean | string[]>;
 
 // One widget's settings, built from its schema. A field left empty goes back
 // to its default; a field set in .env shows locked.
-function WidgetSettings({ widget, index, widgets, states, hidden, form, edit, onBack, onClose }: SettingsProps) {
+function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, onClose }: SettingsProps) {
   const name = nameOf(widget);
   const view = views[widget.type];
   const values = widget as unknown as Record<string, unknown>;
@@ -293,7 +291,7 @@ function WidgetSettings({ widget, index, widgets, states, hidden, form, edit, on
   };
 
   // Keys the widget's own editor covers need no pointer to the file.
-  const elsewhere = (form?.elsewhere ?? []).filter((key) => key !== view.editor?.key && key !== view.editsOnTile?.key);
+  const elsewhere = (form?.elsewhere ?? []).filter((key) => key !== view.editor?.key);
   const Editor = view.editor?.component as ComponentType<EditorProps<Widget["type"]>> | undefined;
 
   return (
@@ -328,27 +326,11 @@ function WidgetSettings({ widget, index, widgets, states, hidden, form, edit, on
               )}
             </div>
           )}
-          {(view.editor || view.editsOnTile) && (
+          {Editor && (
             <div className="wm-editors">
-              {Editor && (
-                <button type="button" className="pill" onClick={() => setEditing(true)}>
-                  {view.editor!.label}
-                </button>
-              )}
-              {view.editsOnTile && (
-                <button
-                  type="button"
-                  className="pill"
-                  disabled={hidden.has(index)}
-                  onClick={() => {
-                    onClose();
-                    window.dispatchEvent(new CustomEvent(EDIT_TILE, { detail: index }));
-                  }}
-                >
-                  {view.editsOnTile.label}
-                </button>
-              )}
-              {view.editsOnTile && hidden.has(index) && <span className="sheet-text">Put the tile on the wall to edit it there.</span>}
+              <button type="button" className="pill" onClick={() => setEditing(true)}>
+                {view.editor!.label}
+              </button>
             </div>
           )}
           {elsewhere.length > 0 && <p className="sheet-text">Change {andList(elsewhere)} in dashboard.yaml.</p>}

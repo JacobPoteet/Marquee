@@ -151,7 +151,6 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
   const title = widget.title ?? view.title;
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
-  const Overlay = view.overlay as ComponentType<ViewProps<Widget["type"]>> | undefined;
   const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page, states };
   // A view that owns its state draws through loading and failure itself.
   const status = view.ownsState ? undefined : state?.status;
@@ -169,9 +168,9 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
       aria-label={title ?? widget.type.charAt(0).toUpperCase() + widget.type.slice(1)}
       aria-busy={waiting || undefined}
     >
-      {(title && !view.ownsTitle) || status === "stale" ? (
+      {title || status === "stale" ? (
         <div className="tile-head">
-          {title && !view.ownsTitle && <h2 className="tile-title">{title}</h2>}
+          {title && <h2 className="tile-title">{title}</h2>}
           {status === "stale" ? (
             <Age since={state?.updatedAt} reason={state?.error} />
           ) : (
@@ -189,7 +188,6 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
       ) : (
         <View {...props} />
       )}
-      {Overlay && <Overlay {...props} />}
     </section>
   );
 }
