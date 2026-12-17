@@ -1,71 +1,77 @@
-import { useEffect, useState, type DragEvent, type FormEvent } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import type { WidgetOf } from "../schemas.ts";
+import type { EditorProps, ViewProps } from "../views.ts";
 import type { BookmarkOp, EditApi } from "../../client/useEdit.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { useFit } from "../useFit.ts";
 import { motion } from "motion/react";
 import { press } from "../press.tsx";
-import { EDIT_TILE, Sheet, useUnlock } from "../EditSheet.tsx";
+import { Sheet } from "../EditSheet.tsx";
 
 type Group = WidgetOf<"bookmarks">["groups"][number];
 type Link = Group["links"][number];
 type Place = { group: string; index: number };
-type Props = { widget: WidgetOf<"bookmarks">; title: string; page: number; index: number; edit: EditApi };
 
 // A handful of bookmarks reads best as one flat run of chips. Past four, and
 // with more than one group, they sit in a column per group under its name.
-// With an edit code set, one Edit button turns on editing: bookmarks can be
-// added, renamed, dragged and removed here, and every change lands in
-// dashboard.yaml.
-export function Bookmarks({ widget, title, page, index, edit }: Props) {
-  const [editing, setEditing] = useState(false);
+// The widget menu edits them (BookmarksEditor below).
+export function Bookmarks({ widget }: ViewProps<"bookmarks">) {
+  const links = widget.groups.flatMap((group) => group.links);
+  const grouped = widget.groups.length > 1 && links.length > 4;
+  const fit = useFit<HTMLDivElement>();
+  return grouped ? (
+    <div className="bookmarks bookmarks-grouped" ref={fit}>
+      {widget.groups.map((group) => (
+        <div className="bookmark-group" key={group.name}>
+          <h3>{group.name}</h3>
+          {group.links.map((link) => (
+            <Bookmark key={link.url} link={link} />
+          ))}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div className="bookmarks" ref={fit}>
+      {links.map((link) => (
+        <Bookmark key={link.url} link={link} />
+      ))}
+    </div>
+  );
+}
+
+function Bookmark({ link }: { link: Link }) {
+  return (
+    <motion.a {...press} className="bookmark" href={link.url} rel="noreferrer">
+      <Mark link={link} />
+      <span className="bookmark-text">
+        <ScrollText className="bookmark-name">{link.name}</ScrollText>
+        <ScrollText className="bookmark-host">{link.host ?? hostOf(link.url)}</ScrollText>
+      </span>
+    </motion.a>
+  );
+}
+
+// The bookmarks as the widget menu edits them: a list per group, dragged
+// within or between groups, renamed by clicking the name, removed with x and
+// put back with Undo. Every change lands in dashboard.yaml.
+export function BookmarksEditor({ widget, page, index, edit, onClose }: EditorProps<"bookmarks">) {
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; undo?: () => void } | null>(null);
-  const { gated, dialog: unlockDialog } = useUnlock(edit);
-
-  const links = widget.groups.flatMap((group) => group.links);
-  const grouped = widget.groups.length > 1 && (links.length > 4 || editing);
-  const fit = useFit<HTMLDivElement>();
+  // The bookmark being dragged, read by the drop that follows the drag at once.
+  const dragged = useRef<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean; undo?: () => void } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const run = async (op: BookmarkOp, done?: string, undo?: () => void) => {
+    setBusy(true);
     const error = await edit.send(page, index, op);
-    if (error) setMessage({ text: error });
-    else if (done) setMessage({ text: done, undo });
+    setBusy(false);
+    if (error) setMessage({ text: error, error: true });
+    else setMessage(done ? { text: done, undo } : null);
     return error;
   };
-
-  // The message pill clears itself after 10 seconds.
-  useEffect(() => {
-    if (!message) return;
-    const id = setTimeout(() => setMessage(null), 10_000);
-    return () => clearTimeout(id);
-  }, [message]);
-
-  // The widget menu's Edit bookmarks.
-  useEffect(() => {
-    const onEdit = (event: Event) => {
-      if ((event as CustomEvent<number>).detail === index) gated(() => setEditing(true));
-    };
-    window.addEventListener(EDIT_TILE, onEdit);
-    return () => window.removeEventListener(EDIT_TILE, onEdit);
-  }, [gated, index]);
-
-  // B anywhere on the wall opens Add, unless you are typing in a field.
-  useEffect(() => {
-    if (!edit.enabled) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== "b" || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target;
-      if (target instanceof Element && target.closest("input, textarea, [contenteditable], dialog")) return;
-      event.preventDefault();
-      gated(() => setAdding(true));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [edit.enabled, gated]);
 
   const placeOf = (url: string): Place | null => {
     for (const group of widget.groups) {
@@ -79,14 +85,16 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
     const place = placeOf(link.url);
     if (!place) return;
     void run({ op: "remove", url: link.url }, `Removed ${link.name}`, () => {
-      setMessage(null);
       void run({ op: "add", group: place.group, index: place.index, link: { name: link.name, url: link.url, ...(link.abbr ? { abbr: link.abbr } : {}), ...(link.host ? { host: link.host } : {}), ...(link.icon ? { icon: link.icon } : {}) } });
     });
   };
 
+  // Dropping on a row puts the bookmark before it; on a group's empty space, last in it.
   const drop = (target: Place) => {
-    const url = dragging;
+    const url = dragged.current;
+    dragged.current = null;
     setDragging(null);
+    setOver(null);
     const from = url ? placeOf(url) : null;
     if (!url || !from) return;
     let at = target.index;
@@ -95,189 +103,120 @@ export function Bookmarks({ widget, title, page, index, edit }: Props) {
     void run({ op: "move", url, group: target.group, index: at });
   };
 
-  const chip = (link: Link, place: Place) =>
-    editing ? (
-      <EditableBookmark
-        key={link.url}
-        link={link}
-        renaming={renaming === link.url}
-        onRename={() => setRenaming(link.url)}
-        onRenamed={(name) => {
-          setRenaming(null);
-          if (name && name !== link.name) void run({ op: "rename", url: link.url, name });
-        }}
-        onRemove={() => remove(link)}
-        onDragStart={() => setDragging(link.url)}
-        onDrop={() => drop(place)}
-      />
-    ) : (
-      <Bookmark key={link.url} link={link} onContextMenu={edit.enabled ? () => gated(() => setEditing(true)) : undefined} />
-    );
-
-  // While editing, the last chip is the way in to a new bookmark.
-  const addChip = editing ? (
-    <button type="button" className="bookmark-add" onClick={() => setAdding(true)}>
-      + Add a bookmark
-    </button>
-  ) : null;
-
   return (
     <>
-      <div className="tile-head">
-        <h2 className="tile-title">
-          {edit.enabled ? (
-            <button type="button" className="tile-title-button" onClick={() => gated(() => setEditing((on) => !on))} title="Edit bookmarks">
-              {title}
-            </button>
-          ) : (
-            title
+      <Sheet label="Edit bookmarks" onClose={onClose}>
+        <div className="sheet-body">
+          <h2 className="sheet-title">Bookmarks</h2>
+          <p className="sheet-text">Drag to reorder or to move a bookmark to another group. Click a name to rename it.</p>
+          <div className="bm-groups">
+            {widget.groups.map((group) => (
+              <section key={group.name} className="bm-group" aria-label={group.name}>
+                {widget.groups.length > 1 && <h3 className="wm-label">{group.name}</h3>}
+                <ul
+                  className="ticker-list bm-list"
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    if (event.target === event.currentTarget) drop({ group: group.name, index: group.links.length });
+                  }}
+                >
+                  {group.links.map((link, i) => (
+                    <li
+                      key={link.url}
+                      className={`ticker-row${dragging === link.url ? " is-dragging" : ""}${over === link.url && dragging !== link.url ? " is-over" : ""}`}
+                      draggable={renaming !== link.url}
+                      onDragStart={(event: DragEvent) => {
+                        event.dataTransfer.effectAllowed = "move";
+                        event.dataTransfer.setData("text/plain", link.url);
+                        dragged.current = link.url;
+                        setDragging(link.url);
+                      }}
+                      onDragEnd={() => {
+                        dragged.current = null;
+                        setDragging(null);
+                        setOver(null);
+                      }}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        setOver(link.url);
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        drop({ group: group.name, index: i });
+                      }}
+                    >
+                      <span className="bookmark-handle" aria-hidden="true">
+                        ⋮⋮
+                      </span>
+                      <Mark link={link} />
+                      {renaming === link.url ? (
+                        <input
+                          className="bookmark-rename"
+                          defaultValue={link.name}
+                          autoFocus
+                          aria-label={`New name for ${link.name}`}
+                          onBlur={(event) => {
+                            const name = event.currentTarget.value.trim();
+                            setRenaming(null);
+                            if (name && name !== link.name) void run({ op: "rename", url: link.url, name });
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") event.currentTarget.blur();
+                            if (event.key === "Escape") {
+                              event.preventDefault();
+                              setRenaming(null);
+                            }
+                          }}
+                        />
+                      ) : (
+                        <button type="button" className="bookmark-name bookmark-name-button" onClick={() => setRenaming(link.url)} title="Rename">
+                          {link.name}
+                        </button>
+                      )}
+                      <span className="ticker-name bm-host">{link.host ?? hostOf(link.url)}</span>
+                      <button type="button" className="bookmark-remove" disabled={busy} onClick={() => remove(link)} aria-label={`Remove ${link.name}`}>
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          {message && (
+            <p className={message.error ? "sheet-error" : "sheet-text bm-message"} role="status">
+              {message.text}
+              {message.undo && (
+                <button type="button" className="pill" disabled={busy} onClick={message.undo}>
+                  Undo
+                </button>
+              )}
+            </p>
           )}
-        </h2>
-        {edit.enabled && (
-          <span className={`tile-actions${editing ? "" : " near"}`}>
-            {editing ? (
-              <button type="button" className="pill pill-dark" onClick={() => setEditing(false)}>
-                Done
-              </button>
-            ) : (
-              <button type="button" className="pill" onClick={() => gated(() => setEditing(true))}>
-                Edit
-              </button>
-            )}
-          </span>
-        )}
-      </div>
-
-      {grouped ? (
-        <div className="bookmarks bookmarks-grouped" ref={fit}>
-          {widget.groups.map((group) => (
-            <div
-              className="bookmark-group"
-              key={group.name}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={(event) => {
-                if (event.target === event.currentTarget) drop({ group: group.name, index: group.links.length });
-              }}
-            >
-              <h3>{group.name}</h3>
-              {group.links.map((link, i) => chip(link, { group: group.name, index: i }))}
-            </div>
-          ))}
-          {addChip}
+          <div className="sheet-actions">
+            <button type="button" className="pill" onClick={() => setAdding(true)}>
+              Add a bookmark
+            </button>
+            <button type="button" className="pill pill-dark" onClick={onClose}>
+              Done
+            </button>
+          </div>
         </div>
-      ) : (
-        <div className="bookmarks" ref={fit}>
-          {widget.groups.flatMap((group) => group.links.map((link, i) => chip(link, { group: group.name, index: i })))}
-          {addChip}
-        </div>
-      )}
-
-      {unlockDialog}
+      </Sheet>
       {adding && (
         <AddDialog
           groups={widget.groups.map((group) => group.name)}
           preview={edit.preview}
           onClose={() => setAdding(false)}
           onAdd={async (group, link) => {
-            const error = await run({ op: "add", group, link });
+            const error = await run({ op: "add", group, link }, `Added ${link.name}`);
             if (!error) setAdding(false);
             return error;
           }}
         />
       )}
-      {/* Portalled: a tile's backdrop blur would otherwise pin the pill inside it. */}
-      {message &&
-        createPortal(
-          <p className="notice notice-message" role="status">
-            {message.text}
-            {message.undo && (
-              <button type="button" className="pill pill-dark" onClick={message.undo}>
-                Undo
-              </button>
-            )}
-          </p>,
-          document.body,
-        )}
     </>
-  );
-}
-
-function Bookmark({ link, onContextMenu }: { link: Link; onContextMenu?: () => void }) {
-  return (
-    <motion.a
-      {...press}
-      className="bookmark"
-      href={link.url}
-      rel="noreferrer"
-      onContextMenu={
-        onContextMenu &&
-        ((event) => {
-          event.preventDefault();
-          onContextMenu();
-        })
-      }
-    >
-      <Mark link={link} />
-      <span className="bookmark-text">
-        <ScrollText className="bookmark-name">{link.name}</ScrollText>
-        <ScrollText className="bookmark-host">{link.host ?? hostOf(link.url)}</ScrollText>
-      </span>
-    </motion.a>
-  );
-}
-
-type EditableProps = {
-  link: Link;
-  renaming: boolean;
-  onRename: () => void;
-  onRenamed: (name: string | null) => void;
-  onRemove: () => void;
-  onDragStart: () => void;
-  onDrop: () => void;
-};
-
-function EditableBookmark({ link, renaming, onRename, onRenamed, onRemove, onDragStart, onDrop }: EditableProps) {
-  return (
-    <div
-      className="bookmark bookmark-editing"
-      draggable={!renaming}
-      onDragStart={(event: DragEvent) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", link.url);
-        onDragStart();
-      }}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onDrop();
-      }}
-    >
-      <span className="bookmark-handle" aria-hidden="true">
-        ⋮⋮
-      </span>
-      <Mark link={link} />
-      {renaming ? (
-        <input
-          className="bookmark-rename"
-          defaultValue={link.name}
-          autoFocus
-          aria-label={`New name for ${link.name}`}
-          onBlur={(event) => onRenamed(event.currentTarget.value.trim() || null)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") onRenamed(null);
-          }}
-        />
-      ) : (
-        <button type="button" className="bookmark-name bookmark-name-button" onClick={onRename} title="Rename">
-          {link.name}
-        </button>
-      )}
-      <button type="button" className="bookmark-remove" onClick={onRemove} aria-label={`Remove ${link.name}`}>
-        ×
-      </button>
-    </div>
   );
 }
 
@@ -348,7 +287,7 @@ function AddDialog({ groups, preview, onAdd, onClose }: AddProps) {
     <Sheet label="Add a bookmark" onClose={onClose}>
       <form className="sheet-body" onSubmit={submit}>
         <h2 className="sheet-title">Add a bookmark</h2>
-        <input className="field" type="url" inputMode="url" placeholder="https://" value={url} autoFocus aria-label="Web address" onChange={(event) => setUrl(event.target.value)} />
+        <input className="field" type="text" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://" value={url} autoFocus aria-label="Web address" onChange={(event) => setUrl(event.target.value)} />
         {address && (
           <div className="preview">
             <Mark link={{ name: name || hostOf(address), url: address, ...(icon ? { icon } : {}) }} />

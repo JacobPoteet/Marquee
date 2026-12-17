@@ -1,59 +1,25 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { widgetId } from "../../shared/schema.ts";
 import type { EditorProps, ViewProps } from "../views.ts";
-import { useUnlock } from "../EditSheet.tsx";
 import { EditList } from "../EditList.tsx";
 import { useNow } from "../news/View.tsx";
 import { leagueOf, leagues, type Game, type Side, type SportsData } from "./schema.ts";
 
-// Which tiles have their team editor open. Kept outside the views so the
-// sheet stays open while the tile reloads after each change.
-const editors = new Set<number>();
-const listeners = new Set<() => void>();
-function setEditor(index: number, open: boolean): void {
-  if (open) editors.add(index);
-  else editors.delete(index);
-  listeners.forEach((listener) => listener());
-}
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-// "Live" beside the tile's name while a game is on, and an Edit button for
-// the tracked teams when an edit code is set.
-export function SportsAside({ state, index, edit }: ViewProps<"sports">) {
-  const { gated, dialog } = useUnlock(edit);
+// "Live" beside the tile's name while a game is on.
+export function SportsAside({ state }: ViewProps<"sports">) {
   const data = state?.data as SportsData | undefined;
-  const live = data?.games.some((game) => game.state === "in") ?? false;
-  if (!live && !edit.enabled) return null;
+  if (!data?.games.some((game) => game.state === "in")) return null;
   return (
     <span className="tile-aside">
-      {live && (
-        <span className="spt-live">
-          <span className="spt-live-dot" aria-hidden="true" />
-          Live
-        </span>
-      )}
-      {edit.enabled && (
-        <span className="tile-actions near">
-          <button type="button" className="pill" onClick={() => gated(() => setEditor(index, true))}>
-            Edit
-          </button>
-        </span>
-      )}
-      {dialog}
+      <span className="spt-live">
+        <span className="spt-live-dot" aria-hidden="true" />
+        Live
+      </span>
     </span>
   );
 }
 
-export function SportsEditor(props: ViewProps<"sports">) {
-  const open = useSyncExternalStore(subscribe, () => editors.has(props.index));
-  if (!open) return null;
-  return <SportsTeams {...props} onClose={() => setEditor(props.index, false)} />;
-}
-
-// The team list, also opened from the widget menu for a tile not on the wall.
+// The team list, opened from the widget menu.
 export function SportsTeams({ widget, page, index, edit, onClose }: EditorProps<"sports">) {
   return (
     <EditList

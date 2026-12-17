@@ -2,7 +2,9 @@
 // form can edit. The server builds them from each type's schema
 // (src/server/fields.ts) and leaves out every secret.
 
-export type FieldKind = "text" | "number" | "boolean" | "choice" | "list";
+// A group is a nested setting, such as the clock's weather location; rows are
+// a list of them, such as homelab's services. Either holds only plain fields.
+export type FieldKind = "text" | "number" | "boolean" | "choice" | "list" | "group" | "rows";
 
 export type Field = {
   key: string;
@@ -10,6 +12,7 @@ export type Field = {
   kind: FieldKind;
   // The values a choice allows, or suggestions for a text field.
   options?: string[];
+  // A number's bounds, or the fewest rows a list takes.
   min?: number;
   max?: number;
   integer?: boolean;
@@ -19,6 +22,11 @@ export type Field = {
   optional: boolean;
   // Set in .env through ${NAME}: the form shows it but cannot change it.
   locked?: boolean;
+  // A group's own fields, or each row's.
+  fields?: Field[];
+  // Rows: a row holding only this key is written as a bare string, as the
+  // file may write a news feed as its URL alone.
+  bare?: string;
 };
 
 // What GET /api/widgets/fields answers for the first page: each widget's
@@ -27,5 +35,11 @@ export type WidgetFields = { fields: Field[]; elsewhere: string[] };
 
 export type ShowMode = "always" | "standby" | "off";
 
+// What a plain field holds, what a group or a row holds, and what a form
+// sends for a field: null puts it back to its default.
+export type Plain = string | number | boolean | string[];
+export type Fields = Record<string, Plain>;
+export type FieldValue = Plain | Fields | Fields[] | null;
+
 // One change the widget menu makes to a widget.
-export type WidgetOp = { op: "show"; show: ShowMode } | { op: "set"; values: Record<string, string | number | boolean | string[] | null> } | { op: "move"; index: number };
+export type WidgetOp = { op: "show"; show: ShowMode } | { op: "set"; values: Record<string, FieldValue> } | { op: "move"; index: number };

@@ -61,6 +61,28 @@ describe("fieldsOf", () => {
     expect(fieldsOf("search").fields.find((field) => field.key === "engine")).toMatchObject({ kind: "text", options: expect.arrayContaining(["google", "kagi"]) });
   });
 
+  it("describes a nested group and a list of rows, but not a list of lists", () => {
+    expect(fieldsOf("clock").fields.find((field) => field.key === "weather")).toMatchObject({
+      kind: "group",
+      optional: true,
+      fields: [
+        { key: "latitude", kind: "number", optional: false },
+        { key: "longitude", kind: "number", optional: false },
+        { key: "units", kind: "choice", default: "fahrenheit" },
+        { key: "every", label: "Every (min)", default: 10 },
+      ],
+    });
+    const services = fieldsOf("homelab").fields.find((field) => field.key === "services");
+    expect(services).toMatchObject({ kind: "rows", min: 1, optional: false });
+    expect(services?.fields?.map((field) => field.key)).toEqual(["name", "url", "check", "icon"]);
+    expect(services?.bare).toBeUndefined();
+    const feeds = fieldsOf("news").fields.find((field) => field.key === "feeds");
+    expect(feeds).toMatchObject({ kind: "rows", bare: "url" });
+    expect(feeds?.fields?.find((field) => field.key === "only")).toMatchObject({ kind: "list", label: "Only stories matching" });
+    expect(fieldsOf("bookmarks").elsewhere).toEqual(["groups"]);
+    expect(fieldsOf("news").elsewhere).toEqual([]);
+  });
+
   it("marks a field set through ${NAME} as locked", () => {
     const [, tautulli] = pageFields(yaml);
     expect(tautulli?.fields.find((field) => field.key === "url")?.locked).toBe(true);
@@ -97,6 +119,42 @@ describe("applyWidgetEdit", () => {
 
   it("refuses a value of the wrong kind", () => {
     expect(edit(yaml, 3, { op: "set", values: { every: "often" } })).toEqual({ ok: false, error: "Every (min) takes a number" });
+  });
+
+  it("sets a nested group in place, and clears it", () => {
+    const text = applied(yaml, 0, { op: "set", values: { weather: { latitude: 40.44, longitude: -79.99 } } });
+    expect(text).toContain("        size: large\n        weather:\n          latitude: 40.44\n          longitude: -79.99\n");
+    const celsius = applied(text, 0, { op: "set", values: { weather: { latitude: 40.44, longitude: -79.99, units: "celsius" } } });
+    expect(celsius).toContain("          longitude: -79.99\n          units: celsius\n");
+    expect(applied(celsius, 0, { op: "set", values: { weather: null } })).toBe(yaml);
+  });
+
+  it("edits rows, keeping unchanged ones as written wherever they move", () => {
+    const lab = `pages:
+  - name: Home
+    widgets:
+      - type: homelab
+        services:
+          # The hypervisor.
+          - { name: Proxmox, url: "https://proxmox.lan:8006", icon: proxmox }
+          - name: NAS
+            url: http://nas.lan:5000
+            check: nas.lan:445
+`;
+    const proxmox = { name: "Proxmox", url: "https://proxmox.lan:8006", icon: "proxmox" };
+    const text = applied(lab, 0, { op: "set", values: { services: [{ name: "NAS", url: "http://nas.lan:5000" }, proxmox, { name: "Plex", url: "http://plex.lan:32400" }] } });
+    expect(text).toContain(`          - name: NAS
+            url: http://nas.lan:5000
+          # The hypervisor.
+          - { name: Proxmox, url: "https://proxmox.lan:8006", icon: proxmox }
+          - { name: Plex, url: http://plex.lan:32400 }
+`);
+    expect(edit(lab, 0, { op: "set", values: { services: [{ name: "NAS", port: 1 }] } })).toEqual({ ok: false, error: "port is not a setting of Services" });
+  });
+
+  it("writes a row with only its bare key as a string", () => {
+    const text = applied(yaml, 3, { op: "set", values: { feeds: [{ url: "https://example.com/rss" }, { url: "https://npr.org/rss", name: "NPR", top: false }, { url: "https://b.example/rss" }] } });
+    expect(text).toContain('        feeds: [ "https://example.com/rss", { url: https://npr.org/rss, name: NPR, top: false }, https://b.example/rss ]\n');
   });
 
   it("moves a widget, with its comment", () => {

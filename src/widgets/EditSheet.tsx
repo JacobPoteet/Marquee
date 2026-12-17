@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { EditApi } from "../client/useEdit.ts";
 
-// The pieces every widget that edits dashboard.yaml from the wall shares: a
+// The pieces every editor that changes dashboard.yaml from the wall shares: a
 // modal sheet, and the edit code prompt that comes before the first change.
-
-// Sent on window with a tile's index as `detail`, to open the editor the
-// tile draws itself, such as the bookmarks' edit mode.
-export const EDIT_TILE = "marquee:edit-tile";
 
 export function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
   const ref = useRef<HTMLDialogElement>(null);
