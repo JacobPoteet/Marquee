@@ -86,7 +86,8 @@ export function Stocks({ widget, state }: ViewProps<"stocks">) {
   if (!data) return null;
   if (widget.view === "crawl" || widget.view === "ticker") return <Crawl quotes={data.quotes} />;
   if (widget.size === "small") return <Single row={data.quotes[0]!} />;
-  const story = state?.level && data.story ? data.story : null;
+  // A story shows while it keeps the tile busy, or as its turn begins.
+  const story = (state?.level || state?.spotlight) && data.story ? data.story : null;
   // The movers view, or the director showing the movers off in place of the
   // rows. A story it shows keeps the rows.
   if (widget.view === "movers" || (widget.movers && state?.spotlight && !story && data.movers)) {

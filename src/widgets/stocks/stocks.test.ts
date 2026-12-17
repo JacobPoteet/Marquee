@@ -261,6 +261,36 @@ describe("movers on the rows view", () => {
   });
 });
 
+describe("turns", () => {
+  it("alternates a waiting story with the movers, so stories never crowd the movers out", async () => {
+    const widget = (() => {
+      const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: stocks, movers: true, symbols: [VTI] }] }]`, {});
+      if (!result.ok) throw new Error("bad config");
+      return result.config.pages[0]!.widgets[0] as WidgetOf<"stocks">;
+    })();
+    const t0 = Date.UTC(2026, 11, 15, 15);
+    const memory = new Map<string, unknown>();
+    const lists = { trending: [], gainers: [], losers: [] };
+    memory.set("movers", { at: t0, movers: lists });
+    const entry = (title: string, published: number) => ({ title, link: null, published, summary: "", source: null, id: title, categories: [] });
+    const read: ReadFeed = async () => [entry("one", t0 - 60_000), entry("two", t0 - 120_000)];
+    await lead(["VTI"], memory, t0, new AbortController().signal, read);
+    const turn = () => {
+      stocksProvider.spotlight!.start!(widget, memory, t0 + SHOW_MS);
+      return memory.get("turn");
+    };
+    // The first story showed at t0, so another waits.
+    expect(hasStory(memory, t0 + SHOW_MS)).toBe(true);
+    expect(turn()).toBe("story");
+    expect(turn()).toBe("movers");
+    expect(turn()).toBe("story");
+    // With no movers, every turn with a story waiting is a story.
+    memory.set("movers", { at: t0, movers: null });
+    expect(turn()).toBe("story");
+    expect(turn()).toBe("story");
+  });
+});
+
 describe("company", () => {
   it("drops the endings that say nothing", () => {
     expect(company("Cloudflare, Inc.")).toBe("Cloudflare");
