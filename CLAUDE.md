@@ -16,7 +16,7 @@ npm run lint    # oxlint
 npm run schema  # rewrite dashboard.schema.json from the zod schema
 npm run site    # the project page and its demo wall on :5174
 npm run wallpaper -- <link>  # import a Mac dynamic wallpaper (.heic) into config/wallpapers
-npm run bundle  # dist/server/main.mjs and dist/desktop/main.mjs, one file each with deps inside
+npm run bundle  # dist/server/main.mjs and dist/desktop/main.mjs, one file each with deps inside, and the window's preload.cjs
 npm run desktop # build, bundle, then run the Windows app from the checkout
 npm run dist    # the Windows installer in dist/release
 npm run icon    # redraw desktop/*.png and the favicon from tools/icon.ts
@@ -35,7 +35,7 @@ npm run icon    # redraw desktop/*.png and the favicon from tools/icon.ts
 | `src/shared/sun.ts`, `wallpaper.ts` | The sun's phase from sunrise and sunset, and how a dynamic wallpaper picks its frame for it |
 | `src/client/` | Vite root: `App.tsx` with the shared tile frame, `layout.ts` the fitter that grows busy tiles, `useLayout.ts` its pacing and ring, `Backdrop.tsx`, `styles.css` with the theme tokens |
 | `src/server/home.ts` | `root` (the install: package.json, dist/client, config.example) versus `home` (your files, `MARQUEE_HOME`), and the desktop app's first-run seed |
-| `src/desktop/` | The Electron app: `main.ts` window and tray, `engine.ts` runs the server in a utility process and restarts it, `updates.ts` electron-updater, `display.ts` monitor choice and where links open. `electron-builder.yml` packages it; `desktop/` holds its icons |
+| `src/desktop/` | The Electron app: `main.ts` window and tray, `engine.ts` runs the server in a utility process and restarts it, `updates.ts` electron-updater, `preload.ts` gives the wall window the updater (the widget menu's update-now button) and nothing else, `display.ts` monitor choice and where links open. `electron-builder.yml` packages it; `desktop/` holds its icons |
 | `config.example/` | The tracked example dashboard. A test parses it, so it must stay valid |
 | `site/` | The GitHub Pages project page, and a demo wall that runs the real client, runtime and director in the browser on sample data. `site/README.md` explains it; `pages.yml` publishes it on every push to `main` |
 

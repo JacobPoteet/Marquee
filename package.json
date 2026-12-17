@@ -16,7 +16,7 @@
     "build": "vite build",
     "start": "vite build && node src/server/main.ts",
     "serve": "node src/server/main.ts",
-    "bundle": "vite build --config vite.desktop.config.ts",
+    "bundle": "vite build --config vite.desktop.config.ts && vite build --config vite.preload.config.ts",
     "desktop": "vite build && npm run bundle && electron .",
     "dist": "vite build && npm run bundle && electron-builder --win --publish never",
     "test": "vitest run",

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, powerSaveBlocker, screen, session, shell, Tray, type Display as ElectronDisplay } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, Notification, powerSaveBlocker, screen, session, shell, Tray, type Display as ElectronDisplay } from "electron";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { linkTarget, pickDisplay } from "./display.ts";
@@ -87,7 +87,23 @@ function run(): void {
     },
   });
 
-  const updates = new Updates(updateLog, () => refreshTray(), () => engine.stop());
+  const updates = new Updates(
+    updateLog,
+    (state) => {
+      refreshTray();
+      window?.webContents.send("updates:state", state);
+    },
+    () => engine.stop(),
+  );
+
+  // The widget menu's refresh button, through the preload. Only the wall's
+  // own page may ask: a link it opened never loads in this window, but the
+  // check costs nothing.
+  const fromWall = (event: Electron.IpcMainInvokeEvent) => wall !== null && event.senderFrame?.url.startsWith(wall) === true;
+  ipcMain.handle("updates:state", (event) => (fromWall(event) ? updates.state : null));
+  ipcMain.handle("updates:now", (event) => {
+    if (fromWall(event)) updates.now();
+  });
 
   const tray = new Tray(join(root, "desktop", "tray.png"));
   tray.setToolTip("Marquee");
@@ -119,7 +135,8 @@ function run(): void {
       backgroundColor: BACKGROUND,
       icon: join(root, "desktop", "icon.png"),
       autoHideMenuBar: true,
-      webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false },
+      // The preload gives the page the updater, and nothing else.
+      webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: join(root, "dist", "desktop", "preload.cjs") },
     });
     // Show without stealing focus from whatever you are doing on the main screen.
     win.once("ready-to-show", () => {
@@ -260,8 +277,8 @@ function run(): void {
         { label: "Open engine log", click: () => void shell.openPath(join(logs, "engine.log")) },
         { type: "separator" },
         updates.state.kind === "ready"
-          ? { label: `Restart to update to ${updates.state.version}`, click: () => updates.install() }
-          : { label: "Check for updates", enabled: app.isPackaged, click: () => updates.check() },
+          ? { label: `Restart to update to ${updates.state.version}`, click: () => updates.now() }
+          : { label: "Update now", enabled: app.isPackaged && updates.state.kind !== "installing", click: () => updates.now() },
         { label: "Quit Marquee", click: () => app.quit() },
       ]),
     );
@@ -283,11 +300,13 @@ function updateLabel(state: UpdateState): string {
     case "checking":
       return "Checking for updates";
     case "current":
-      return `Up to date (checked ${state.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`;
+      return `Up to date (checked ${new Date(state.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})`;
     case "downloading":
       return `Downloading ${state.version}: ${state.percent}%`;
     case "ready":
       return `${state.version} installs when the PC is idle`;
+    case "installing":
+      return `Restarting into ${state.version}`;
     case "error":
       return `Update failed: ${state.message.split("\n")[0]?.slice(0, 60)}`;
   }

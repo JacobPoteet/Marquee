@@ -4201,9 +4201,70 @@ number-flow-react::part(number) {
 .wm-build {
   margin-right: auto;
   align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
   font-size: 0.8rem;
   color: var(--color-grey-600);
   font-variant-numeric: tabular-nums;
+}
+
+/* The Windows app's update-now button beside the build line. */
+.wm-update {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  cursor: pointer;
+  color: inherit;
+}
+
+.wm-update:hover:not(:disabled) {
+  background: rgb(0 0 0 / 0.06);
+  color: var(--color-slate);
+}
+
+.wm-update:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.wm-update:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.wm-update svg {
+  width: 0.95rem;
+  height: 0.95rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wm-update.is-busy svg {
+  animation: wm-spin 1s linear infinite;
+}
+
+@keyframes wm-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-update.is-busy svg { animation: none; }
+}
+
+.wm-update-line {
+  font-weight: 600;
+}
+
+.wm-update-line.is-error {
+  color: var(--color-clay);
 }
 
 .wm-list {
