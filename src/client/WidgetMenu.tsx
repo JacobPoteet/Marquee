@@ -187,6 +187,7 @@ function WidgetMenu({ widgets, states, hidden, edit, onClose }: Props & { onClos
         </ol>
         {error && <p className="sheet-error">{error}</p>}
         <div className="sheet-actions">
+          <BuildInfo />
           <button type="button" className="pill pill-dark" onClick={onClose}>
             Done
           </button>
@@ -194,6 +195,34 @@ function WidgetMenu({ widgets, states, hidden, edit, onClose }: Props & { onClos
       </div>
     </Sheet>
   );
+}
+
+export type Health = { version: string; build: string | null; built: string | null };
+
+// Which Marquee the server runs, so you can tell an update landed: the
+// version, the client build's hash, and when it was built.
+function BuildInfo() {
+  const [health, setHealth] = useState<Health | null>(null);
+  useEffect(() => {
+    const stop = new AbortController();
+    fetch("/api/health", { signal: stop.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<Health>) : null))
+      .then(setHealth, () => {});
+    return () => stop.abort();
+  }, []);
+  if (!health) return null;
+  return (
+    <span className="wm-build" title={health.build ? `Build ${health.build}` : undefined}>
+      {buildLine(health)}
+    </span>
+  );
+}
+
+// "Marquee 0.2.1, build 1a2b3c4d, Dec 17, 2:15 PM", or "dev build" in dev.
+export function buildLine({ version, build, built }: Health, locale?: string): string {
+  if (!build) return `Marquee ${version}, dev build`;
+  const when = built ? new Date(built).toLocaleString(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  return [`Marquee ${version}`, `build ${build.slice(0, 8)}`, when].filter(Boolean).join(", ");
 }
 
 // A line under each name saying where the tile is now.

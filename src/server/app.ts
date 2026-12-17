@@ -3,7 +3,7 @@ import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { getCookie, setCookie } from "hono/cookie";
@@ -37,8 +37,9 @@ export type AppOptions = {
 export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
+  const built = builtAt(clientRoot);
 
-  app.get("/api/health", (c) => c.json({ ok: true, version, build }));
+  app.get("/api/health", (c) => c.json({ ok: true, version, build, built }));
 
   app.get("/api/config", (c) => c.json(store.state));
 
@@ -285,6 +286,17 @@ export function buildId(clientRoot: string | null): string | null {
   if (!clientRoot) return null;
   try {
     return createHash("sha256").update(readFileSync(join(clientRoot, "index.html"))).digest("hex").slice(0, 12);
+  } catch {
+    return null;
+  }
+}
+
+// When the client was built, as an ISO time: index.html's last write. Null
+// in dev.
+export function builtAt(clientRoot: string | null): string | null {
+  if (!clientRoot) return null;
+  try {
+    return statSync(join(clientRoot, "index.html")).mtime.toISOString();
   } catch {
     return null;
   }
