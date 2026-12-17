@@ -35,7 +35,7 @@ const MAX_FETCH_MS = 15_000;
 // How often levels are looked at again between fetches.
 const LEVEL_TICK_MS = 5_000;
 
-export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000 };
+export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000, turns: 8 * 60_000 };
 
 export class WidgetRuntime {
   #providers: Providers;
@@ -58,7 +58,12 @@ export class WidgetRuntime {
   apply(config: DashboardConfig | null): void {
     const director = config?.director;
     this.#director.options = director
-      ? { gap: director.gap * 1000, idle: director.spotlight ? director.idle * 60_000 : 0, hold: director.hold * 60_000 }
+      ? {
+          gap: director.gap * 1000,
+          idle: director.spotlight ? director.idle * 60_000 : 0,
+          hold: director.hold * 60_000,
+          turns: director.spotlight ? director.turns * 60_000 : 0,
+        }
       : DIRECTOR_DEFAULTS;
     const wanted = new Map<string, Widget>();
     this.#candidates.clear();
@@ -122,13 +127,25 @@ export class WidgetRuntime {
     return level;
   }
 
-  // Whether the widget has something worth showing off on a still wall: its
-  // provider says so, and the tile can grow or changes in place to show it.
+  // Whether the widget has something worth showing off: its provider says
+  // so, and the tile can grow or changes in place to show it. A standby
+  // widget can only while it rests on the wall.
   #canShow(instance: Instance): boolean {
     const spotlight = instance.provider.spotlight;
-    if (!spotlight || instance.state.status !== "ok" || instance.widget.show === "standby") return false;
-    if (!spotlight.inPlace && busySize(instance.widget) === null) return false;
+    if (!spotlight || instance.state.status !== "ok") return false;
+    if (instance.widget.show === "standby") {
+      if (!this.#rests(instance)) return false;
+    } else if (!spotlight.inPlace && busySize(instance.widget) === null) return false;
     return spotlight.has(instance.widget, instance.state.data, instance.memory, this.#now());
+  }
+
+  // A standby widget on the wall at a size its spotlight would change, such
+  // as a calendar showing only its next event.
+  #rests(instance: Instance): boolean {
+    const grow = instance.provider.activity?.grow;
+    const { data, level } = instance.state;
+    if (instance.widget.show !== "standby" || !grow || data === undefined || !level) return false;
+    return grow(instance.widget, data, false) !== grow(instance.widget, data, true);
   }
 
   // Nothing on the tile worth looking at, from fresh data only: a tile that
@@ -149,7 +166,7 @@ export class WidgetRuntime {
     if (grant.level !== "quiet") next.level = grant.level;
     if (grant.spotlight) next.spotlight = true;
     if (grant.takes) next.takes = grant.takes;
-    const grow = grant.level !== "quiet" && state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, state.data) : undefined;
+    const grow = grant.level !== "quiet" && state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, state.data, grant.spotlight) : undefined;
     if (grow) next.grow = grow;
     return next;
   }
@@ -160,9 +177,14 @@ export class WidgetRuntime {
     const wants = new Map(
       [...this.#instances].map(([id, instance]): [string, Want] => {
         const want: Want = { level: instance.wanted, spotlight: this.#canShow(instance) };
+        if (instance.provider.spotlight?.inPlace) want.inPlace = true;
+        const rests = this.#rests(instance);
+        if (rests) want.rests = true;
         if (this.#isIdle(instance)) want.idle = true;
+        // A standby widget resting small, or shown off for a moment, squeezes
+        // in beside the others rather than taking a whole tile's place.
         const standby = this.#candidates.get(id);
-        if (standby) want.standby = standby;
+        if (standby && !rests && !instance.state.spotlight) want.standby = standby;
         return [id, want];
       }),
     );

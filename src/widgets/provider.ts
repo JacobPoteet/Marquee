@@ -60,19 +60,25 @@ export type Activity<W extends Widget = Widget> = {
   settle?: number;
   // The size the busy tile wants for this data, when it is not the usual
   // `busy: auto` size: one Plex stream wants a wide tile, not a large one.
-  // Only `busy: auto` follows it, and only when it is larger than `size`.
-  grow?: (widget: W, data: unknown) => TileSize | undefined;
+  // Only `busy: auto` follows it, and only when it is larger than `size`,
+  // except on standby, where it is the size the tile comes onto the wall
+  // at: a calendar rests small with its next event. `spotlight` is set while
+  // the director shows the tile off; a standby widget that asks for another
+  // size then rests at the smaller one and may be shown off at the other.
+  grow?: (widget: W, data: unknown, spotlight?: boolean) => TileSize | undefined;
 };
 
-// Something a widget can show off when the wall has been still: the director
-// grows its tile (or, `inPlace`, keeps the size) for a couple of minutes.
+// Something a widget can show off: the director grows its tile for a couple
+// of minutes when the wall has been still, or, `inPlace`, gives it a turn
+// every few minutes at the size it has.
 export type Spotlight<W extends Widget = Widget> = {
   // Whether there is something worth showing now.
   has: (widget: W, data: unknown, memory: Map<string, unknown>, now: number) => boolean;
   // Called as the spotlight begins, before a fresh fetch, so the provider can
   // put what it shows into the data.
   start?: (widget: W, memory: Map<string, unknown>, now: number) => void;
-  // The tile shows it without growing, such as a story above a full tile.
+  // The tile shows it without growing, such as the movers in place of the
+  // quotes, so it needs no still wall and takes turns of its own.
   inPlace?: boolean;
 };
 

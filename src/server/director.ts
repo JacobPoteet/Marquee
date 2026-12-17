@@ -8,6 +8,12 @@ import { levels, type Level } from "../widgets/provider.ts";
 // for `hold`, then puts it back. Every screen gets the granted levels, so
 // they all move together.
 //
+// A widget that shows something else in place, without moving a tile (the
+// markets' movers, the clock's forecast), takes its own turn every `turns`
+// apart, for `hold`, whatever the rest of the page is doing: it needs no
+// still wall and waits for no one. Turns on a page start `gap` apart, so two
+// tiles never switch together.
+//
 // A standby widget is on the wall only while it is granted a busy level. The
 // director then hands it an idle tile to take, the first of its `standby`
 // candidates that is idle, quiet and not taken already. When that tile stops
@@ -17,13 +23,19 @@ import { levels, type Level } from "../widgets/provider.ts";
 export type Want = {
   level: Level;
   spotlight: boolean;
+  // What it shows off changes the tile in place, so it takes turns of its own.
+  inPlace?: boolean;
+  // A standby widget on the wall at a smaller size than its spotlight gives
+  // it, such as a calendar showing only its next event. The spotlight may
+  // pick it although it is busy.
+  rests?: boolean;
   // Nothing worth looking at, so a standby widget may take the tile.
   idle?: boolean;
   // Set for a standby widget: the ids of the tiles it may take, in order.
   standby?: readonly string[];
 };
 export type Grant = { level: Level; spotlight: boolean; takes?: string };
-export type DirectorOptions = { gap: number; idle: number; hold: number };
+export type DirectorOptions = { gap: number; idle: number; hold: number; turns: number };
 
 const rank = (level: Level) => levels.indexOf(level);
 const pageOf = (id: string) => id.slice(0, id.indexOf("."));
@@ -37,6 +49,11 @@ export class Director {
   #spotlight = new Map<string, { id: string; until: number }>();
   // The widget each page showed off last, so the next turn goes to another.
   #lastShown = new Map<string, string>();
+  // In-place turns: the widgets showing theirs now, until when, and when
+  // each widget's next turn is due.
+  #turns = new Map<string, number>();
+  #nextTurn = new Map<string, number>();
+  #lastTurn = new Map<string, number>();
   // Standby widget id to the id of the idle tile it has taken.
   #takes = new Map<string, string>();
   #started: number;
@@ -55,19 +72,24 @@ export class Director {
   step(wants: ReadonlyMap<string, Want>, now: number): Map<string, Grant> {
     for (const id of [...this.#granted.keys()]) if (!wants.has(id)) this.#granted.delete(id);
     for (const id of [...this.#waiting.keys()]) if (!wants.has(id)) this.#waiting.delete(id);
+    for (const id of [...this.#nextTurn.keys()]) if (!wants.has(id)) this.#nextTurn.delete(id);
+    for (const id of [...this.#turns.keys()]) if (!wants.has(id)) this.#turns.delete(id);
 
     const pages = new Map<string, string[]>();
     for (const id of wants.keys()) {
       const page = pageOf(id);
       pages.set(page, [...(pages.get(page) ?? []), id]);
     }
-    for (const [page, ids] of pages) this.#stepPage(page, ids, wants, now);
+    for (const [page, ids] of pages) {
+      this.#stepPage(page, ids, wants, now);
+      this.#stepTurns(page, ids, wants, now);
+    }
     for (const page of [...this.#spotlight.keys()]) if (!pages.has(page)) this.#spotlight.delete(page);
     this.#assignTakes(wants);
 
     return new Map(
       [...wants.keys()].map((id) => {
-        const grant: Grant = { level: this.#granted.get(id) ?? "quiet", spotlight: this.#spotlight.get(pageOf(id))?.id === id };
+        const grant: Grant = { level: this.#granted.get(id) ?? "quiet", spotlight: this.#spotlight.get(pageOf(id))?.id === id || this.#turns.has(id) };
         const takes = this.#takes.get(id);
         if (takes) grant.takes = takes;
         return [id, grant];
@@ -78,7 +100,7 @@ export class Director {
   // Keeps each standby widget on the wall in an idle tile's place, and lets
   // a tile that is no longer idle have its place back.
   #assignTakes(wants: ReadonlyMap<string, Want>): void {
-    const quiet = (id: string) => (this.#granted.get(id) ?? "quiet") === "quiet" && this.#spotlight.get(pageOf(id))?.id !== id;
+    const quiet = (id: string) => (this.#granted.get(id) ?? "quiet") === "quiet" && this.#spotlight.get(pageOf(id))?.id !== id && !this.#turns.has(id);
     const free = (id: string) => wants.get(id)?.idle === true && quiet(id);
     for (const [id, taken] of [...this.#takes]) {
       const want = wants.get(id);
@@ -145,14 +167,51 @@ export class Director {
     if (this.#options.idle <= 0) return;
     if (now - (since ?? this.#started) < this.#options.idle) return;
     const taken = new Set(this.#takes.values());
-    const able = ids.filter((id) => wants.get(id)!.spotlight && granted(id) === "quiet" && !taken.has(id));
+    const able = ids.filter((id) => {
+      const want = wants.get(id)!;
+      return want.spotlight && !want.inPlace && (granted(id) === "quiet" || want.rests === true) && !taken.has(id);
+    });
     if (able.length === 0) return;
     const after = this.#lastShown.get(page);
     const start = after === undefined ? -1 : ids.indexOf(after);
     const pick = [...ids.slice(start + 1), ...ids.slice(0, start + 1)].find((id) => able.includes(id))!;
     this.#lastShown.set(page, pick);
     this.#spotlight.set(page, { id: pick, until: now + this.#options.hold });
-    this.#granted.set(pick, "active");
+    if (granted(pick) === "quiet") this.#granted.set(pick, "active");
     this.#lastChange.set(page, now);
+  }
+
+  // In-place turns. A turn ends when its time is up, when the widget has
+  // nothing left to show, or when it gets busy or taken; the next is due
+  // `turns` later. A widget's first turn is due `turns` after it first has
+  // something to show.
+  #stepTurns(page: string, ids: string[], wants: ReadonlyMap<string, Want>, now: number): void {
+    const { turns, hold, gap } = this.#options;
+    const taken = new Set(this.#takes.values());
+    const able = (id: string) => {
+      const want = wants.get(id)!;
+      return turns > 0 && want.spotlight && want.inPlace === true && (this.#granted.get(id) ?? "quiet") === "quiet" && !taken.has(id);
+    };
+    for (const id of ids) {
+      const until = this.#turns.get(id);
+      if (until !== undefined && (now >= until || !able(id))) {
+        this.#turns.delete(id);
+        this.#nextTurn.set(id, now + turns);
+      }
+    }
+    const last = this.#lastTurn.get(page);
+    if (last !== undefined && now - last < gap) return;
+    for (const id of ids) {
+      if (this.#turns.has(id) || !able(id)) continue;
+      const due = this.#nextTurn.get(id);
+      if (due === undefined) {
+        this.#nextTurn.set(id, now + turns);
+        continue;
+      }
+      if (now < due) continue;
+      this.#turns.set(id, now + hold);
+      this.#lastTurn.set(page, now);
+      return;
+    }
   }
 }

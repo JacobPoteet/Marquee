@@ -69,13 +69,17 @@ export const configSchema = z.object({
   // How the wall paces its changes. One tile grows or shrinks at a time,
   // `gap` seconds apart (an alert skips the line). After `idle` minutes with
   // nothing moving, a widget with something to show takes a turn in the
-  // spotlight for `hold` minutes. `spotlight: false` keeps a still wall still.
+  // spotlight for `hold` minutes. A tile that can show something else without
+  // moving, such as the markets' movers or the clock's forecast, does so every
+  // `turns` minutes for `hold`, whatever the rest of the wall is doing.
+  // `spotlight: false` keeps a still wall still and stops the turns.
   director: z
     .object({
       gap: z.number().min(0).default(20),
       spotlight: z.boolean().default(true),
       idle: z.number().min(1).default(10),
       hold: z.number().min(0.5).default(2),
+      turns: z.number().min(1).default(8),
     })
     .optional(),
 });

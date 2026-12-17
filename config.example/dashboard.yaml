@@ -71,14 +71,17 @@ background:
 # seconds apart; a down service skips the line. After `idle` minutes with
 # nothing moving, a widget with something to show takes a turn in the
 # spotlight for `hold` minutes: what Sonarr and Radarr have coming, the
-# clock's forecast, a fresh
-# story about your stocks or the market's movers, the forecast when rain or
-# snow is due, more headlines. spotlight: false keeps a still wall still.
+# forecast when rain or snow is due, more headlines, the days ahead on a
+# calendar resting small. A tile that can show something else without
+# moving does so every `turns` minutes for `hold`, whatever else is going
+# on: the markets' movers or a fresh story, the clock's forecast, the next
+# camera. spotlight: false keeps a still wall still and stops the turns.
 director:
   gap: 20
   spotlight: true
   idle: 10
   hold: 2
+  turns: 8
 
 pages:
   - name: Home
@@ -227,9 +230,9 @@ pages:
       # refresh every 15 s while the market is open and every 15 min when it
       # is shut. A new Yahoo Finance story about the symbols drops in above
       # the rows now and then (headlines: false turns it off). movers: true
-      # lets the director show, on a still wall, what is trending on Yahoo
-      # Finance and the day's biggest gainers and losers in place of the
-      # rows; view: movers shows only those. Commented out so the example makes no calls until you pick
+      # shows, every few minutes, what is trending on Yahoo Finance and the
+      # day's biggest gainers and losers in place of the rows, in turn with
+      # the next story; view: movers shows only those. Commented out so the example makes no calls until you pick
       # your own symbols.
       # - type: stocks
       #   size: wide
@@ -243,8 +246,11 @@ pages:
       # address in iCal format". Anyone with it can read the calendar, so it
       # goes in .env; the server never sends it to a screen. `name` labels a
       # feed's events when there are several. The tile stands by until
-      # something is coming up in its days; until then the clock says
-      # "Nothing on" under its date. Uncomment once CAL_HOME is in .env.
+      # something is coming up in its days, then rests as a small tile with
+      # the next event, and now and then opens to `size` to show the days
+      # ahead; an event about to start opens it too. With nothing coming up
+      # the clock says "Nothing on" under its date. Uncomment once CAL_HOME
+      # is in .env.
       # - type: calendar
       #   size: tall
       #   days: 3
