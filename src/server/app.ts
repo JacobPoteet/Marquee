@@ -273,6 +273,13 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
 
   if (clientRoot) {
+    // The page must be asked for again each load, or a browser keeps showing
+    // the old client after an update: with no Cache-Control it guesses how
+    // long to reuse it. Vite's hashed assets never change under a name.
+    app.use("/*", async (c, next) => {
+      await next();
+      if (c.res.ok) c.header("Cache-Control", c.req.path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+    });
     app.use("/*", serveStatic({ root: clientRoot }));
     app.get("*", serveStatic({ root: clientRoot, path: "index.html" }));
   }
