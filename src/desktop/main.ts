@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, powerSaveBlocker, screen, shell, Tray, type Display as ElectronDisplay } from "electron";
+import { app, BrowserWindow, Menu, Notification, powerSaveBlocker, screen, session, shell, Tray, type Display as ElectronDisplay } from "electron";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { linkTarget, pickDisplay } from "./display.ts";
@@ -47,10 +47,15 @@ function run(): void {
 
   // Once after an update, so you know the new version is the one running.
   const version = app.getVersion();
-  if (settings.lastVersion && settings.lastVersion !== version && Notification.isSupported()) {
+  const updated = settings.lastVersion !== version;
+  if (settings.lastVersion && updated && Notification.isSupported()) {
     new Notification({ title: "Marquee updated", body: `Now running ${version}`, icon: join(root, "desktop", "icon.png") }).show();
   }
   save({ lastVersion: version });
+  // A new version empties the window's cache before the wall loads, so the
+  // page can never be the old version's: 0.3.0 and before served it with no
+  // Cache-Control, and Chromium kept reusing it after an update.
+  const fresh = updated ? session.defaultSession.clearCache().catch(() => {}) : Promise.resolve();
 
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.startAtLogin });
   setKeepAwake(settings.keepAwake);
@@ -65,8 +70,11 @@ function run(): void {
       // A restarted engine on the same port: the page reconnects by itself.
       if (url !== wall) {
         wall = url;
-        if (window) void window.loadURL(url);
-        else window = openWall(url);
+        void fresh.then(() => {
+          if (window) void window.loadURL(url);
+          else window = openWall(url);
+          refreshTray();
+        });
       }
       refreshTray();
     },

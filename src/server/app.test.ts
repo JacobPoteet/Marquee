@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -22,6 +22,8 @@ async function setup(gate = new EditGate(undefined)) {
   const path = join(dir, "dashboard.yaml");
   writeFileSync(path, yaml);
   writeFileSync(join(dir, "index.html"), "<!doctype html><title>Marquee</title>");
+  mkdirSync(join(dir, "assets"));
+  writeFileSync(join(dir, "assets", "index-abc123.js"), "export {};");
   const store = new ConfigStore(path, {});
   await store.reload();
   const app = createApp({ store, gate, runtime: new WidgetRuntime({}), version: "test", clientRoot: dir });
@@ -46,6 +48,14 @@ describe("routes", () => {
     const page = await app.request("/somewhere");
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("<title>Marquee</title>");
+  });
+
+  it("has the page asked for again on every load, and lets hashed assets be kept", async () => {
+    const { app } = await setup();
+    expect((await app.request("/")).headers.get("cache-control")).toBe("no-cache");
+    expect((await app.request("/somewhere")).headers.get("cache-control")).toBe("no-cache");
+    expect((await app.request("/assets/index-abc123.js")).headers.get("cache-control")).toContain("immutable");
+    expect((await app.request("/api/edit")).headers.get("cache-control")).toBeNull();
   });
 });
 
