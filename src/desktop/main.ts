@@ -19,7 +19,10 @@ const BACKGROUND = "#141413";
 // its app\ subfolder so config\ and .env stand out when you open the folder.
 const home = process.env.MARQUEE_HOME ? resolve(process.env.MARQUEE_HOME) : join(app.getPath("appData"), "Marquee");
 app.setPath("userData", join(home, "app"));
-app.setAppUserModelId(APP_ID);
+// Windows groups taskbar buttons by this ID and keeps one icon per ID. A run
+// from a checkout is electron.exe, with Electron's icon, so it takes an ID of
+// its own: sharing the installed app's would leave that icon on the real one.
+app.setAppUserModelId(app.isPackaged ? APP_ID : `${APP_ID}.dev`);
 
 // Not a top-level await: Electron fires `ready` only after the main module
 // has finished loading, so awaiting it here would wait forever.
