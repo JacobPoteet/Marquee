@@ -4217,6 +4217,14 @@ number-flow-react::part(number) {
   width: min(40rem, calc(100vw - 2rem));
 }
 
+.wm-build {
+  margin-right: auto;
+  align-self: center;
+  font-size: 0.8rem;
+  color: var(--color-grey-600);
+  font-variant-numeric: tabular-nums;
+}
+
 .wm-list {
   list-style: none;
   margin: 0;
