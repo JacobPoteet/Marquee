@@ -30,11 +30,18 @@ async function freePort(start: number): Promise<number> {
   throw new Error(`No free port from ${start} to ${start + 99}`);
 }
 
-function isFree(port: number): Promise<boolean> {
+// Free on every address. Windows lets a listener on 0.0.0.0 share a port
+// with one on 127.0.0.1, such as the desktop app's server, and Vite's proxy
+// would then reach that one, so loopback is checked on its own.
+async function isFree(port: number): Promise<boolean> {
+  return (await isFreeOn(port, "127.0.0.1")) && (await isFreeOn(port, "0.0.0.0"));
+}
+
+function isFreeOn(port: number, host: string): Promise<boolean> {
   return new Promise((answer) => {
     const probe = createServer()
       .once("error", () => answer(false))
       .once("listening", () => probe.close(() => answer(true)))
-      .listen(port, "0.0.0.0");
+      .listen(port, host);
   });
 }

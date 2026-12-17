@@ -40,12 +40,17 @@ export const stocksProvider: Provider<Stocks> = {
     if (widget.view !== "movers" && !offersMovers(widget)) return { ...data, story };
     return { ...data, story, movers: await movers(data, memory, signal) };
   },
-  // On a still wall the director may show off the tile in place: a waiting
-  // story above the rows, or else the movers instead of the rows.
+  // Every few minutes the tile takes a turn in place: a waiting story above
+  // the rows, or the movers instead of the rows. With both on offer they
+  // alternate, so a busy news day never crowds the movers out.
   spotlight: {
     has: (widget, data, memory, now) => (wantsStory(widget) && hasStory(memory, now)) || (offersMovers(widget) && Boolean((data as StocksData).movers)),
     start: (widget, memory, now) => {
-      if (wantsStory(widget) && hasStory(memory, now)) showStoryNext(memory);
+      const story = wantsStory(widget) && hasStory(memory, now);
+      const movers = offersMovers(widget) && Boolean((memory.get("movers") as Kept | undefined)?.movers);
+      const pick = story && (!movers || memory.get("turn") !== "story") ? "story" : "movers";
+      memory.set("turn", pick);
+      if (pick === "story") showStoryNext(memory);
     },
     inPlace: true,
   },

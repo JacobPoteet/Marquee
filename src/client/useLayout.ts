@@ -16,9 +16,12 @@ export const RING_MS = 10 * 60_000;
 // tile only switches to its busy view, in its place in the list.
 const PHONE = "(max-aspect-ratio: 1/1), (max-width: 700px)";
 
-// The busy size, or the size the provider asks for under `busy: auto`.
+// The busy size, or the size the provider asks for under `busy: auto`. A
+// standby tile comes onto the wall at the size asked, smaller than its own
+// or not: a calendar rests small with its next event.
 function busyFor(widget: Widget, grow: TileSize | undefined): TileSize | null {
   if (!grow || widget.busy !== "auto") return busySize(widget);
+  if (widget.show === "standby") return grow;
   return area(grow) > area(widget.size) ? grow : null;
 }
 

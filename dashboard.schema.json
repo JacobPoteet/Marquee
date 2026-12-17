@@ -1733,6 +1733,11 @@
           "default": 2,
           "type": "number",
           "minimum": 0.5
+        },
+        "turns": {
+          "default": 8,
+          "type": "number",
+          "minimum": 1
         }
       },
       "additionalProperties": false

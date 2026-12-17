@@ -251,10 +251,10 @@ describe("levels", () => {
         clock: {
           every: () => 600_000,
           fetch: async (_w, _s, memory) => ({ lit: memory.get("lit") === true }),
-          spotlight: { has: () => true, start: (_w, memory) => memory.set("lit", true), inPlace: true },
+          spotlight: { has: () => true, start: (_w, memory) => memory.set("lit", true) },
         },
       },
-      "{ director: { idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [{ type: clock }] }] }",
+      "{ director: { idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [{ type: clock, size: wide, busy: large }] }] }",
     );
     await vi.advanceTimersByTimeAsync(55_000);
     expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
@@ -263,6 +263,28 @@ describe("levels", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
     expect(runtime.states["0.0"]?.level).toBeUndefined();
+  });
+
+  it("gives an in-place view its turn every `turns` minutes, with fresh data and no growth", async () => {
+    start(
+      {
+        clock: {
+          every: () => 600_000,
+          fetch: async (_w, _s, memory) => ({ turns: (memory.get("turns") as number | undefined) ?? 0 }),
+          spotlight: { has: () => true, start: (_w, memory) => memory.set("turns", ((memory.get("turns") as number | undefined) ?? 0) + 1), inPlace: true },
+        },
+      },
+      "{ director: { idle: 30, hold: 1, turns: 2 }, pages: [{ name: Home, widgets: [{ type: clock }] }] }",
+    );
+    await vi.advanceTimersByTimeAsync(115_000);
+    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.0"]).toMatchObject({ spotlight: true, data: { turns: 1 } });
+    expect(runtime.states["0.0"]?.level).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(runtime.states["0.0"]).toMatchObject({ spotlight: true, data: { turns: 2 } });
   });
 
   it("never keeps a tile busy on stale data", async () => {
@@ -360,6 +382,37 @@ describe("standby", () => {
     );
     await vi.advanceTimersByTimeAsync(2 * 60_000);
     expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+  });
+});
+
+describe("resting standby", () => {
+  // A calendar-like widget: on the wall while anything is coming up, small
+  // at rest and its own size when shown off.
+  const resting: Providers = {
+    tautulli: { every: () => 10_000, fetch: async () => ({}), idle: () => true },
+    clock: {
+      every: () => 10_000,
+      fetch: async () => ({}),
+      activity: { level: () => "active", grow: (widget, _d, spotlight) => (spotlight ? widget.size : "small") },
+      spotlight: { has: () => true },
+    },
+  };
+  const wall = `{ director: { gap: 0, idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [
+    { type: tautulli, url: "http://t", key: k },
+    { type: clock, size: tall, show: standby },
+  ] }] }`;
+
+  it("rests small without taking a tile, then is shown off at its own size, and rests again", async () => {
+    start(resting, wall);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.1"]).toMatchObject({ level: "active", grow: "small" });
+    expect(runtime.states["0.1"]?.takes).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runtime.states["0.1"]).toMatchObject({ level: "active", grow: "tall", spotlight: true });
+    expect(runtime.states["0.1"]?.takes).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(runtime.states["0.1"]).toMatchObject({ level: "active", grow: "small" });
+    expect(runtime.states["0.1"]?.spotlight).toBeUndefined();
   });
 });
 
