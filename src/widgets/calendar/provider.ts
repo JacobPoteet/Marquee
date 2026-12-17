@@ -35,13 +35,24 @@ export const calendarProvider: Provider<Calendar> = {
   },
   // Busy from `soon` minutes before an event to a few minutes after it
   // starts. A standby calendar is busy, and so on the wall, while anything is
-  // coming up in its days.
+  // coming up in its days. It rests as a small tile with the next event, and
+  // opens to its own size while an event starts or the director shows it off.
   activity: {
     level: (widget, data, now) => {
       const events = (data as CalendarData).events;
       if (events.some((event) => starting(widget, event, now))) return "active";
       return widget.show === "standby" && upcoming(events, widget.days, now).length > 0 ? "active" : "quiet";
     },
+    grow: (widget, data, spotlight) => {
+      if (widget.show !== "standby") return undefined;
+      if (spotlight || (data as CalendarData).events.some((event) => starting(widget, event, Date.now()))) return widget.size;
+      return "small";
+    },
+  },
+  // Now and then, the days ahead, when there is more coming up than the
+  // small tile's one event.
+  spotlight: {
+    has: (widget, data, _memory, now) => widget.show === "standby" && upcoming((data as CalendarData).events, widget.days, now).length > 1,
   },
   // Nothing on now and nothing timed in the next twelve hours: a standby
   // widget may have the tile.

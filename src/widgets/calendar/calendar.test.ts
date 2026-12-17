@@ -164,6 +164,29 @@ describe("standby", () => {
     expect(level("always", [lunch])).toBe("quiet");
   });
 
+  it("rests a standby calendar small, and opens it to its own size while an event starts or it is shown off", () => {
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+    try {
+      const grow = (show: "standby" | "always", events: CalendarEvent[], spotlight = false) =>
+        calendarProvider.activity!.grow!({ show, size: "tall", days: 3, soon: 15 } as WidgetOf<"calendar">, { events, failed: [] }, spotlight);
+      expect(grow("standby", [lunch])).toBe("small");
+      expect(grow("standby", [lunch], true)).toBe("tall");
+      expect(grow("standby", [event(local(16, 9), local(16, 10))])).toBe("tall");
+      // One always on the wall grows the usual way.
+      expect(grow("always", [lunch], true)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("offers the days ahead to the spotlight only when there is more than the next event", () => {
+    const has = (show: "standby" | "always", events: CalendarEvent[]) =>
+      calendarProvider.spotlight!.has({ show, days: 3 } as WidgetOf<"calendar">, { events, failed: [] }, new Map(), now);
+    expect(has("standby", [lunch])).toBe(false);
+    expect(has("standby", [lunch, event(local(17, 9), local(17, 10))])).toBe(true);
+    expect(has("always", [lunch, event(local(17, 9), local(17, 10))])).toBe(false);
+  });
+
   it("puts Nothing on under the clock's date while the standby calendar has nothing coming up", () => {
     const widgets = [{ type: "clock" }, { type: "calendar", show: "standby", days: 3 }] as Widget[];
     const state = (events: CalendarEvent[]): Record<string, WidgetState> => ({ "0.1": { status: "ok", data: { events, failed: [] } } as WidgetState });
