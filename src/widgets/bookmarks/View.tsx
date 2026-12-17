@@ -287,7 +287,7 @@ function AddDialog({ groups, preview, onAdd, onClose }: AddProps) {
     <Sheet label="Add a bookmark" onClose={onClose}>
       <form className="sheet-body" onSubmit={submit}>
         <h2 className="sheet-title">Add a bookmark</h2>
-        <input className="field" type="url" inputMode="url" placeholder="https://" value={url} autoFocus aria-label="Web address" onChange={(event) => setUrl(event.target.value)} />
+        <input className="field" type="text" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://" value={url} autoFocus aria-label="Web address" onChange={(event) => setUrl(event.target.value)} />
         {address && (
           <div className="preview">
             <Mark link={{ name: name || hostOf(address), url: address, ...(icon ? { icon } : {}) }} />
