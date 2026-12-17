@@ -1,17 +1,17 @@
 import { z } from "zod";
-import { isAlias, isMap, isScalar, isSeq, parseDocument, type Document, type YAMLMap } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, parseDocument, YAMLSeq, type Document, type Node, type YAMLMap } from "yaml";
 import { providers } from "../widgets/providers.ts";
 import { widgetSchema, type WidgetType } from "../widgets/schemas.ts";
 import type { EditResult } from "../widgets/bookmarks/edit.ts";
 import { showModes } from "../widgets/placement.ts";
-import type { Field, WidgetFields } from "../shared/fields.ts";
+import type { Field, FieldValue, Fields, Plain, WidgetFields } from "../shared/fields.ts";
 
 // The widget menu's settings forms, built from each widget type's schema, and
 // the edits the menu makes. A form never holds a secret: a field a provider
 // lists in `secret` is left out, and a field set through ${NAME} shows locked.
 // The edit checks both again, so a request made by hand cannot write one.
 
-type Json = { type?: string; enum?: unknown[]; anyOf?: Json[]; default?: unknown; minimum?: number; maximum?: number; items?: Json; properties?: Record<string, Json>; required?: string[] };
+type Json = { type?: string; enum?: unknown[]; anyOf?: Json[]; default?: unknown; minimum?: number; maximum?: number; minItems?: number; items?: Json; properties?: Record<string, Json>; required?: string[] };
 
 // Fields the menu has its own controls for, or that no form should change.
 const OWN = new Set(["type", "show"]);
@@ -29,6 +29,14 @@ const LABELS: Record<string, string> = {
   top_minutes: "Top story for",
 };
 
+// Labels for a group's or a row's fields, by the list they sit in.
+const NESTED: Record<string, string> = {
+  "services.check": "Check instead",
+  "feeds.top": "May be the top story",
+  "feeds.only": "Only stories matching",
+  "feeds.skip": "Skip headlines with",
+};
+
 // What a number means, where the schema's comment says so.
 const UNITS: Record<string, string> = {
   every: "s",
@@ -39,7 +47,7 @@ const UNITS: Record<string, string> = {
   soon: "min",
   alert: "min",
 };
-const MINUTES: ReadonlySet<WidgetType> = new Set(["calendar", "news", "weather"]);
+const MINUTES: ReadonlySet<string> = new Set(["calendar", "news", "weather"]);
 
 const schemas = new Map<WidgetType, Json>(widgetSchema.options.map((option) => [option.shape.type.value as WidgetType, z.toJSONSchema(option, { io: "input" }) as Json]));
 
@@ -73,8 +81,15 @@ export function fieldsOf(type: WidgetType): WidgetFields {
   return { fields, elsewhere };
 }
 
-function describe(key: string, property: Json, optional: boolean, type: WidgetType): Field | null {
-  const base = { key, label: labelOf(key, type), optional, ...(property.default !== undefined ? { default: property.default as Field["default"] } : {}) };
+// `parent` is the group or list a field sits in: such fields hold plain
+// values only, so a list of lists, such as bookmarks' groups of links, is
+// left for its own editor or dashboard.yaml.
+function describe(key: string, property: Json, optional: boolean, type: WidgetType, parent?: string): Field | null {
+  const base = { key, label: labelOf(key, type, parent), optional, ...(property.default !== undefined ? { default: property.default as Field["default"] } : {}) };
+  if (property.type === "object" || (property.type === "array" && (property.items?.type === "object" || property.items?.anyOf))) {
+    if (parent) return null;
+    return property.type === "object" ? group(base, property, type, key) : rows(base, property, type, key);
+  }
   if (property.anyOf) {
     // A choice or anything else, such as a search engine's name or its URL.
     if (!property.anyOf.every((branch) => branch.type === "string")) return null;
@@ -102,9 +117,41 @@ function describe(key: string, property: Json, optional: boolean, type: WidgetTy
   }
 }
 
-function labelOf(key: string, type: WidgetType): string {
-  const words = LABELS[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1).replaceAll("_", " ")}`;
-  const unit = key === "every" && MINUTES.has(type) ? "min" : UNITS[key];
+// A nested setting, such as the clock's weather: { latitude, longitude, units }.
+function group(base: Omit<Field, "kind">, property: Json, type: WidgetType, key: string): Field | null {
+  const fields = inner(property, type, key);
+  return fields ? { ...base, kind: "group", fields } : null;
+}
+
+// A list of nested settings, such as homelab's services. A list whose items
+// may also be a bare string, as news feeds may be their URL alone, names the
+// key that string stands for when the object has one required key.
+function rows(base: Omit<Field, "kind">, property: Json, type: WidgetType, key: string): Field | null {
+  const items = property.items!;
+  const branches = items.anyOf ?? [items];
+  const object = branches.find((branch) => branch.type === "object");
+  if (!object || branches.some((branch) => branch !== object && branch.type !== "string")) return null;
+  const fields = inner(object, type, key);
+  if (!fields) return null;
+  const required = object.required ?? [];
+  const bare = branches.length > 1 && required.length === 1 ? required[0] : undefined;
+  return { ...base, kind: "rows", fields, ...(property.minItems !== undefined ? { min: property.minItems } : {}), ...(bare ? { bare } : {}) };
+}
+
+function inner(object: Json, type: WidgetType, parent: string): Field[] | null {
+  const required = new Set(object.required ?? []);
+  const fields: Field[] = [];
+  for (const [key, property] of Object.entries(object.properties ?? {})) {
+    const field = describe(key, property, !required.has(key) || property.default !== undefined, type, parent);
+    if (!field) return null;
+    fields.push(field);
+  }
+  return fields.length ? fields : null;
+}
+
+function labelOf(key: string, type: WidgetType, parent?: string): string {
+  const words = (parent && NESTED[`${parent}.${key}`]) ?? LABELS[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1).replaceAll("_", " ")}`;
+  const unit = key === "every" && MINUTES.has(parent ?? type) ? "min" : UNITS[key];
   return unit ? `${words} (${unit})` : words;
 }
 
@@ -136,7 +183,9 @@ function holdsPlaceholder(node: unknown): boolean {
   return false;
 }
 
-const value = z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(200)).max(100), z.null()]);
+const plain = z.union([z.string().max(2000), z.number().finite(), z.boolean(), z.array(z.string().max(200)).max(100)]);
+const record = z.record(z.string().regex(/^[a-z_]{1,40}$/), plain);
+const value = z.union([plain, record, z.array(record).max(100), z.null()]);
 
 export const widgetEdit = z.object({
   page: z.literal(0),
@@ -183,9 +232,11 @@ export function applyWidgetEdit(text: string, edit: WidgetEdit): EditResult {
           continue;
         }
         if (JSON.stringify(next).includes("${")) return { ok: false, error: "Put a ${NAME} value in dashboard.yaml by hand" };
-        const problem = kindProblem(field, next);
+        const problem = valueProblem(field, next);
         if (problem) return { ok: false, error: problem };
-        widget.set(key, node(doc, next));
+        if (field.kind === "group") setMap(doc, widget, key, next as Fields, false);
+        else if (field.kind === "rows") setRows(doc, widget, field, next as Fields[]);
+        else widget.set(key, node(doc, next as Plain));
       }
       break;
     }
@@ -205,13 +256,131 @@ export function applyWidgetEdit(text: string, edit: WidgetEdit): EditResult {
   return { ok: true, text: doc.toString({ lineWidth: 0 }) };
 }
 
-function kindProblem(field: Field, next: string | number | boolean | string[]): string | null {
+const isRecord = (next: unknown): next is Fields => typeof next === "object" && next !== null && !Array.isArray(next);
+
+function valueProblem(field: Field, next: Exclude<FieldValue, null>): string | null {
+  if (field.kind === "group") return isRecord(next) ? recordProblem(field, next) : `${field.label} takes a group of settings`;
+  if (field.kind === "rows") {
+    if (!Array.isArray(next) || !next.every(isRecord)) return `${field.label} takes a list of rows`;
+    for (const row of next as Fields[]) {
+      const problem = recordProblem(field, row);
+      if (problem) return problem;
+    }
+    return null;
+  }
+  if (isRecord(next) || (Array.isArray(next) && next.some(isRecord))) return kindProblem(field, "");
+  return kindProblem(field, next as Plain);
+}
+
+// Each key of a group or a row is one of its fields, with a value of its kind.
+function recordProblem(field: Field, record: Fields): string | null {
+  for (const [key, next] of Object.entries(record)) {
+    const inner = field.fields?.find((candidate) => candidate.key === key);
+    if (!inner) return `${key} is not a setting of ${field.label}`;
+    const problem = kindProblem(inner, next);
+    if (problem) return `${field.label}: ${problem}`;
+  }
+  return null;
+}
+
+function kindProblem(field: Field, next: Plain): string | null {
   const ok = field.kind === "number" ? typeof next === "number" : field.kind === "boolean" ? typeof next === "boolean" : field.kind === "list" ? Array.isArray(next) : typeof next === "string";
   return ok ? null : `${field.label} takes a ${field.kind === "list" ? "list" : field.kind === "choice" ? "choice" : field.kind}`;
 }
 
+// A group's keys are set where they stand, so its comments and order stay;
+// a key left out of `next` goes back to its default. A new group is written
+// as a block, or on one line inside a list.
+function setMap(doc: Document, parent: YAMLMap, key: string | number, next: Fields, flow: boolean): void {
+  const current = parent.get(key, true);
+  if (isMap(current)) updateMap(doc, current, next);
+  else parent.set(key, mapNode(doc, next, flow));
+}
+
+function updateMap(doc: Document, map: YAMLMap, next: Fields): void {
+  for (const pair of [...map.items]) {
+    const key = isScalar(pair.key) ? pair.key.value : pair.key;
+    if (typeof key === "string" && !(key in next)) map.delete(key);
+  }
+  for (const [key, value] of Object.entries(next)) {
+    const current = map.get(key, true);
+    if (isScalar(current) && current.value === value) continue;
+    map.set(key, node(doc, value));
+  }
+}
+
+function mapNode(doc: Document, next: Fields, flow: boolean): YAMLMap {
+  const map = doc.createNode({}) as YAMLMap;
+  map.flow = flow;
+  for (const [key, value] of Object.entries(next)) map.set(key, node(doc, value));
+  return map;
+}
+
+// A list of rows keeps every row that did not change as it was written, with
+// its comments, wherever it moved to. A changed row is edited where it stands;
+// a new one is written on one line, or as a bare string when it holds only
+// the key a bare string stands for.
+function setRows(doc: Document, widget: YAMLMap, field: Field, next: Fields[]): void {
+  const current = widget.get(field.key, true);
+  const old = isSeq(current) ? current.items : [];
+  const used = new Set<number>();
+  const kept: (unknown | undefined)[] = next.map((row) => {
+    const wanted = canonical(row);
+    const at = old.findIndex((item, i) => !used.has(i) && canonical(rowOf(item, field.bare)) === wanted);
+    if (at < 0) return undefined;
+    used.add(at);
+    return old[at];
+  });
+  // A changed row is the old one with the same first field, such as its
+  // name, or else the one that stood in its place.
+  const first = field.fields?.[0]?.key;
+  const items = next.map((row, i) => {
+    if (kept[i]) return kept[i];
+    const bareOnly = field.bare !== undefined && Object.keys(row).length === 1 && typeof row[field.bare] === "string";
+    const free = (at: number) => at >= 0 && !used.has(at) && isMap(old[at]);
+    let at = first === undefined ? -1 : old.findIndex((item, j) => free(j) && isMap(item) && item.get(first) === row[first]);
+    if (at < 0 && free(i)) at = i;
+    if (!bareOnly && at >= 0) {
+      used.add(at);
+      const same = old[at] as YAMLMap;
+      updateMap(doc, same, row);
+      return same;
+    }
+    return bareOnly ? doc.createNode(row[field.bare!]) : mapNode(doc, row, true);
+  });
+  if (isSeq(current)) {
+    // The yaml library hangs the first row's comment on the list itself.
+    const head = old[0] as Node | undefined;
+    if (current.commentBefore && head && !head.commentBefore) {
+      head.commentBefore = current.commentBefore;
+      current.commentBefore = undefined;
+    }
+    current.items = items;
+  }
+  else {
+    const list = new YAMLSeq();
+    list.items = items;
+    widget.set(field.key, list);
+  }
+}
+
+// A row as the form would send it: a bare string becomes { [bare]: it }.
+function rowOf(item: unknown, bare: string | undefined): unknown {
+  if (bare && isScalar(item) && typeof item.value === "string") return { [bare]: item.value };
+  return (item as Node | undefined)?.toJSON?.() ?? null;
+}
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${canonical(inner)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
 // A list is written on one line, [a, b], as the rest of the file writes them.
-function node(doc: Document, next: string | number | boolean | string[]) {
+function node(doc: Document, next: Plain) {
   const created = doc.createNode(next);
   if (isSeq(created)) created.flow = true;
   return created;

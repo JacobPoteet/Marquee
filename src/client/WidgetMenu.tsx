@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type KeyboardEvent } from "react";
 import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
-import type { Field, ShowMode, WidgetFields } from "../shared/fields.ts";
+import type { Field, FieldValue, Fields, ShowMode, WidgetFields } from "../shared/fields.ts";
 import { views, type EditorProps } from "../widgets/views.ts";
 import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
 import type { EditApi } from "./useEdit.ts";
@@ -248,7 +248,12 @@ type SettingsProps = {
   onClose: () => void;
 };
 
-type Draft = Record<string, string | boolean | string[]>;
+// A form control's value: text (a list as "a, b"), a checkbox, a group's
+// controls, or a row of controls per row.
+type DraftPlain = string | boolean;
+type DraftRecord = Record<string, DraftPlain>;
+type DraftValue = DraftPlain | DraftRecord | DraftRecord[];
+type Draft = Record<string, DraftValue>;
 
 // One widget's settings, built from its schema. A field left empty goes back
 // to its default; a field set in .env shows locked.
@@ -256,23 +261,24 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, on
   const name = nameOf(widget);
   const view = views[widget.type];
   const values = widget as unknown as Record<string, unknown>;
-  const initial = (field: Field): string | boolean | string[] => draftOf(field, values[field.key]);
+  const initial = (field: Field): DraftValue => draftOf(field, values[field.key]);
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
 
-  const fields = (form?.fields ?? []).filter((field) => field.key !== "replaces" || widget.show === "standby");
+  // The widget's own editor covers its key, such as stocks' symbols.
+  const fields = (form?.fields ?? []).filter((field) => (field.key !== "replaces" || widget.show === "standby") && field.key !== view.editor?.key);
   const changed = fields.filter((field) => field.key in draft && JSON.stringify(draft[field.key]) !== JSON.stringify(initial(field)));
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (changed.length === 0) return;
-    const out: Record<string, string | number | boolean | string[] | null> = {};
+    const out: Record<string, FieldValue> = {};
     for (const field of changed) {
       const value = valueOf(field, draft[field.key]!);
-      if (value === undefined) return setError(`${field.label} takes a number`);
+      if (value === undefined) return setError(`${field.label}: a number is not a number`);
       out[field.key] = value;
     }
     setBusy(true);
@@ -285,7 +291,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, on
     }
   };
 
-  const set = (key: string, value: string | boolean | string[]) => {
+  const set = (key: string, value: DraftValue) => {
     setSaved(false);
     setDraft((current) => ({ ...current, [key]: value }));
   };
@@ -318,6 +324,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, on
                 ) : (
                   <FieldRow
                     key={field.key}
+                    id={`wm-${field.key}`}
                     field={field.key === "title" && field.default === undefined && view.title ? { ...field, default: view.title } : field}
                     value={draft[field.key] ?? initial(field)}
                     onChange={(next) => set(field.key, next)}
@@ -351,16 +358,17 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, on
   );
 }
 
-function FieldRow({ field, value, onChange }: { field: Field; value: string | boolean | string[]; onChange: (value: string | boolean | string[]) => void }) {
-  const id = `wm-${field.key}`;
+function FieldRow({ id, field, value, onChange }: { id: string; field: Field; value: DraftValue; onChange: (value: DraftValue) => void }) {
   if (field.locked) {
     return (
-      <div className="wm-field">
+      <div className={`wm-field${field.kind === "group" || field.kind === "rows" ? " wm-wide" : ""}`}>
         <span className="wm-label">{field.label}</span>
         <span className="wm-locked">Set in .env</span>
       </div>
     );
   }
+  if (field.kind === "group") return <GroupField id={id} field={field} value={value as DraftRecord} onChange={onChange} />;
+  if (field.kind === "rows") return <RowsField id={id} field={field} value={value as DraftRecord[]} onChange={onChange} />;
   if (field.kind === "boolean") {
     return (
       <label className="check wm-field-check">
@@ -412,6 +420,129 @@ function FieldRow({ field, value, onChange }: { field: Field; value: string | bo
   );
 }
 
+// A nested setting, such as the clock's weather: its fields side by side.
+// Clear leaves it out of the file.
+function GroupField({ id, field, value, onChange }: { id: string; field: Field; value: DraftRecord; onChange: (value: DraftRecord) => void }) {
+  return (
+    <fieldset className="wm-field wm-wide wm-group">
+      <legend className="wm-label">{field.label}</legend>
+      <div className="wm-subfields">
+        {field.fields!.map((inner) => (
+          <FieldRow key={inner.key} id={`${id}-${inner.key}`} field={inner} value={value[inner.key]!} onChange={(next) => onChange({ ...value, [inner.key]: next as DraftPlain })} />
+        ))}
+      </div>
+      {field.optional && (
+        <button type="button" className="pill wm-clear" onClick={() => onChange(blankRecord(field))}>
+          Clear
+        </button>
+      )}
+    </fieldset>
+  );
+}
+
+// A list of nested settings, such as homelab's services: a card per row,
+// dragged or moved with the arrow keys on its handle, removed with x.
+function RowsField({ id, field, value, onChange }: { id: string; field: Field; value: DraftRecord[]; onChange: (value: DraftRecord[]) => void }) {
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const dragged = useRef<number | null>(null);
+  const handles = useRef<HTMLOListElement>(null);
+  // A row moved from the keyboard keeps focus on its handle in its new place.
+  const focus = useRef<number | null>(null);
+  useEffect(() => {
+    if (focus.current === null) return;
+    handles.current?.querySelectorAll<HTMLButtonElement>(".wm-handle")[focus.current]?.focus();
+    focus.current = null;
+  }, [value]);
+
+  const move = (from: number, to: number) => {
+    if (to < 0 || to >= value.length || to === from) return;
+    const next = [...value];
+    const [row] = next.splice(from, 1);
+    next.splice(to, 0, row!);
+    onChange(next);
+  };
+
+  // Dropping on a row puts the dragged one in its place.
+  const drop = (target: number) => {
+    const from = dragged.current;
+    dragged.current = null;
+    setDragging(null);
+    setOver(null);
+    if (from !== null) move(from, target);
+  };
+
+  const fewest = field.min ?? 0;
+  return (
+    <fieldset className="wm-field wm-wide wm-rowsfield">
+      <legend className="wm-label">{field.label}</legend>
+      <ol className="wm-rows" ref={handles}>
+        {value.map((row, i) => (
+          <li
+            key={i}
+            className={`wm-rowcard${dragging === i ? " is-dragging" : ""}${over === i && dragging !== i ? " is-over" : ""}`}
+            onDragOver={(event) => {
+              if (dragged.current === null) return;
+              event.preventDefault();
+              setOver(i);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              drop(i);
+            }}
+          >
+            <button
+              type="button"
+              className="wm-handle"
+              draggable
+              aria-label={`Move row ${i + 1}: up and down arrow keys`}
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", String(i));
+                dragged.current = i;
+                setDragging(i);
+              }}
+              onDragEnd={() => {
+                dragged.current = null;
+                setDragging(null);
+                setOver(null);
+              }}
+              onKeyDown={(event) => {
+                const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+                if (!step) return;
+                event.preventDefault();
+                const to = i + step;
+                if (to < 0 || to >= value.length) return;
+                focus.current = to;
+                move(i, to);
+              }}
+            >
+              ⋮⋮
+            </button>
+            <div className="wm-subfields">
+              {field.fields!.map((inner) => (
+                <FieldRow
+                  key={inner.key}
+                  id={`${id}-${i}-${inner.key}`}
+                  field={inner}
+                  value={row[inner.key]!}
+                  onChange={(next) => onChange(value.map((other, at) => (at === i ? { ...other, [inner.key]: next as DraftPlain } : other)))}
+                />
+              ))}
+            </div>
+            <button type="button" className="bookmark-remove" disabled={value.length <= fewest} onClick={() => onChange(value.filter((_, at) => at !== i))} aria-label={`Remove row ${i + 1}`}>
+              ×
+            </button>
+          </li>
+        ))}
+      </ol>
+      <button type="button" className="pill pill-dashed wm-add" onClick={() => onChange([...value, blankRecord(field)])}>
+        Add
+      </button>
+    </fieldset>
+  );
+}
+
 // The tiles a standby widget may take the place of, in order: the first idle
 // one wins. Each is written as its type, or its name when two share a type.
 function Replaces({ index, widgets, value, onChange }: { index: number; widgets: readonly Widget[]; value: string[]; onChange: (next: string[]) => void }) {
@@ -448,16 +579,38 @@ function Replaces({ index, widgets, value, onChange }: { index: number; widgets:
 }
 
 // A value from the config as its form control holds it.
-function draftOf(field: Field, value: unknown): string | boolean | string[] {
-  if (field.kind === "boolean") return value === true;
+function draftOf(field: Field, value: unknown): DraftValue {
+  if (field.kind === "group") return recordOf(field, value);
+  if (field.kind === "rows") return Array.isArray(value) ? value.map((row) => recordOf(field, typeof row === "string" && field.bare ? { [field.bare]: row } : row)) : [];
+  if (field.kind === "boolean") return value === undefined ? field.default === true : value === true;
   if (field.kind === "list") return Array.isArray(value) ? value.join(", ") : "";
   if (value === undefined || value === null) return field.kind === "choice" ? String(field.default ?? "") : "";
   return String(value);
 }
 
+function recordOf(field: Field, value: unknown): DraftRecord {
+  const record = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return Object.fromEntries(field.fields!.map((inner) => [inner.key, draftOf(inner, record[inner.key]) as DraftPlain]));
+}
+
+const blankRecord = (field: Field): DraftRecord => recordOf(field, {});
+
 // What the form sends for a field: null goes back to the default. Undefined
-// means the text is not a number.
-function valueOf(field: Field, draft: string | boolean | string[]): string | number | boolean | string[] | null | undefined {
+// means a number field holds something that is not one.
+function valueOf(field: Field, draft: DraftValue): FieldValue | undefined {
+  if (field.kind === "group") {
+    const record = recordValue(field, draft as DraftRecord);
+    return record && Object.keys(record).length === 0 ? null : record;
+  }
+  if (field.kind === "rows") {
+    const rows: Fields[] = [];
+    for (const row of draft as DraftRecord[]) {
+      const record = recordValue(field, row);
+      if (!record) return undefined;
+      if (Object.keys(record).length) rows.push(record);
+    }
+    return rows.length || !field.optional ? rows : null;
+  }
   if (field.kind === "boolean") return draft as boolean;
   if (field.kind === "list") {
     const items = splitList(draft as string);
@@ -470,6 +623,19 @@ function valueOf(field: Field, draft: string | boolean | string[]): string | num
     return Number.isFinite(number) ? number : undefined;
   }
   return text;
+}
+
+// A group's or a row's values, leaving out each one that is empty or its
+// default, so a news feed with only its URL stays a bare URL in the file.
+function recordValue(field: Field, draft: DraftRecord): Fields | undefined {
+  const record: Fields = {};
+  for (const inner of field.fields!) {
+    const value = valueOf(inner, draft[inner.key] ?? "");
+    if (value === undefined) return undefined;
+    if (value === null || JSON.stringify(value) === JSON.stringify(inner.default)) continue;
+    record[inner.key] = value as Fields[string];
+  }
+  return record;
 }
 
 const splitList = (text: string) =>

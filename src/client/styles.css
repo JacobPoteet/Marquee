@@ -4347,8 +4347,64 @@ number-flow-react::part(number) {
   padding-bottom: 0.6rem;
 }
 
-.wm-replaces {
+.wm-replaces,
+.wm-wide {
   grid-column: 1 / -1;
+}
+
+/* A group's fields, or one row's, side by side (WidgetMenu.tsx). */
+.wm-subfields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.6rem 0.8rem;
+}
+
+.wm-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.wm-rowcard {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.6rem 0.6rem 0.7rem 0.4rem;
+  border-radius: 0.9rem;
+  background: #fff;
+  border: 1.5px solid transparent;
+}
+
+.wm-rowcard .wm-handle {
+  margin-top: 1.4rem;
+}
+
+.wm-rowcard .bookmark-remove {
+  margin-top: 1.45rem;
+}
+
+.wm-rowcard .bookmark-remove:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.wm-rowcard.is-dragging {
+  opacity: 0.4;
+}
+
+.wm-rowcard.is-over {
+  border-color: var(--color-slate);
+}
+
+.wm-clear,
+.wm-add {
+  align-self: flex-start;
+  margin-top: 0.3rem;
 }
 
 .wm-label {
@@ -4749,6 +4805,8 @@ number-flow-react::part(number) {
 :root[data-theme="dark"] .wps-until { color: var(--night-sub); }
 
 :root[data-theme="dark"] .wm-row { background: var(--night-field); color: var(--night-ink); border-color: var(--night-line); }
+:root[data-theme="dark"] .wm-rowcard { background: var(--night-field); color: var(--night-ink); border-color: var(--night-line); }
+:root[data-theme="dark"] .wm-rowcard.is-over { border-color: var(--night-ink); }
 :root[data-theme="dark"] .wm-row.is-over { border-color: var(--night-ink); }
 :root[data-theme="dark"] .wm-modes { background: rgb(255 255 255 / 0.06); }
 :root[data-theme="dark"] .wm-mode.is-on { background: var(--night-ink); color: var(--color-slate); }
