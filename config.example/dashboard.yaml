@@ -271,6 +271,16 @@ pages:
       #   hide: [secret-project]
       #   stale_days: 14
 
+      # LunchSpecial, the daily dish guessing game: today's players against
+      # the usual pace, the last 7 days beside the 7 before, and how many days
+      # have a Special booked. The tile grows on a day with far more games than
+      # usual. It never names the dish. Uncomment once LUNCHSPECIAL_PASSWORD,
+      # the live site's /admin password, is in .env.
+      # - type: lunchspecial
+      #   size: tall
+      #   url: "https://lunchspecial.app"
+      #   password: "${LUNCHSPECIAL_PASSWORD}"
+
       # Scores from ESPN, which needs no key, for the teams you track. A team
       # is its league and ESPN's abbreviation: nfl/PIT, nhl/PIT, mlb/PIT,
       # nba/BOS, college-football/PSU (or ncaaf/PSU), epl/ARS, or any ESPN

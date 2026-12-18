@@ -2448,6 +2448,151 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
+/* Lunch Special */
+
+.ls-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ls {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.ls-small,
+.ls-wide {
+  justify-content: flex-end;
+}
+
+.ls-figures {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 1.5rem;
+}
+
+.ls-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.ls-number {
+  display: flex;
+  align-items: flex-end;
+  font-family: var(--font-serif);
+  font-size: min(5rem, 34cqw, 34cqh);
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.ls-large .ls-number {
+  font-size: min(5.5rem, 16cqw, 19cqh);
+}
+
+.ls-tall .ls-number {
+  font-size: min(6rem, 40cqw, 22cqh);
+}
+
+.ls-large .ls-number.is-second {
+  font-size: min(3.9rem, 11cqw, 13cqh);
+}
+
+.ls-words {
+  display: flex;
+  flex-direction: column;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.ls b {
+  font-weight: 600;
+}
+
+.ls-note {
+  color: var(--tile-sub);
+}
+
+.ls-good {
+  color: var(--up);
+  font-weight: 600;
+}
+
+.ls-bad {
+  color: var(--down);
+  font-weight: 600;
+}
+
+/* A pair of bars per day: the same weekday a week ago, then this one. */
+.ls-days {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.ls-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-height: 0;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.ls-bars {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.ls-bars > span {
+  flex: 1;
+  border-radius: 3px 3px 0 0;
+  background: var(--tile-ink);
+  opacity: 0.8;
+}
+
+.ls-bars > .is-before {
+  opacity: 0.28;
+}
+
+.ls-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.ls-large .ls-foot {
+  border-top: 1px solid var(--tile-edge);
+  padding-top: 0.7rem;
+}
+
+/* A wide tile puts the days beside the week. */
+.ls-wide .ls-figures {
+  grid-auto-columns: auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.ls-wide .ls-days {
+  height: min(7rem, 48cqh);
+}
+
 /* Weather on the clock */
 
 .clock-top {
