@@ -2,6 +2,8 @@
 // show it. The desktop app sends it to its own window through the preload
 // (src/desktop/preload.ts); a browser on another screen has no updater.
 
+import type { SettingsBridge } from "./desktop.ts";
+
 export type UpdateState =
   | { kind: "off"; reason: string }
   | { kind: "idle" }
@@ -23,6 +25,7 @@ export type DesktopBridge = {
     // Calls back on every change; returns the function that stops it.
     onChange: (listener: (state: UpdateState) => void) => () => void;
   };
+  settings: SettingsBridge;
 };
 
 declare global {

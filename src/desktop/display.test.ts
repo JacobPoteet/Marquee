@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkTarget, pickDisplay } from "./display.ts";
+import { linkTarget, monitorsOf, pickDisplay } from "./display.ts";
 
 const main = { id: 1, label: "DELL U2720Q", primary: true };
 const spare = { id: 2, label: "LG 24MK", primary: false };
@@ -35,5 +35,16 @@ describe("linkTarget", () => {
     expect(linkTarget("javascript:alert(1)", wall)).toBe("nowhere");
     expect(linkTarget("file:///C:/Windows/notepad.exe", wall)).toBe("nowhere");
     expect(linkTarget("not a url", wall)).toBe("nowhere");
+  });
+});
+
+describe("monitorsOf", () => {
+  it("numbers monitors in Windows' order and names the nameless by number", () => {
+    const bounds = { x: 0, y: 0, width: 1920, height: 1080 };
+    const monitors = monitorsOf([{ ...main, bounds }, { ...spare, label: "", bounds: { ...bounds, x: 1920 } }], 2);
+    expect(monitors.map(({ number, label, current }) => ({ number, label, current }))).toEqual([
+      { number: 1, label: "DELL U2720Q", current: false },
+      { number: 2, label: "Monitor 2", current: true },
+    ]);
   });
 });

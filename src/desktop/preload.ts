@@ -1,7 +1,9 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { DesktopBridge, UpdateState } from "../shared/updates.ts";
+import type { DesktopState } from "../shared/desktop.ts";
 
-// The wall window's preload: the page gets the updater, and nothing else.
+// The wall window's preload: the page gets the updater and the app's own
+// settings, and nothing else.
 // Sandboxed, so it is bundled on its own as CommonJS (vite.preload.config.ts).
 
 const bridge: DesktopBridge = {
@@ -12,6 +14,23 @@ const bridge: DesktopBridge = {
       const forward = (_event: unknown, state: UpdateState) => listener(state);
       ipcRenderer.on("updates:state", forward);
       return () => void ipcRenderer.off("updates:state", forward);
+    },
+  },
+  settings: {
+    state: () => ipcRenderer.invoke("settings:state") as Promise<DesktopState | null>,
+    set: (change) => ipcRenderer.invoke("settings:set", change) as Promise<void>,
+    show: (monitor) => ipcRenderer.invoke("settings:show", monitor) as Promise<void>,
+    identify: () => ipcRenderer.invoke("settings:identify") as Promise<void>,
+    open: (what) => ipcRenderer.invoke("settings:open", what) as Promise<void>,
+    onChange: (listener) => {
+      const forward = (_event: unknown, state: DesktopState) => listener(state);
+      ipcRenderer.on("settings:state", forward);
+      return () => void ipcRenderer.off("settings:state", forward);
+    },
+    onOpen: (listener) => {
+      const forward = () => listener();
+      ipcRenderer.on("settings:open", forward);
+      return () => void ipcRenderer.off("settings:open", forward);
     },
   },
 };

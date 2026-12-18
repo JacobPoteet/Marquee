@@ -1,5 +1,7 @@
 // Which monitor the wall opens on. Kept apart from Electron so it can be tested.
 
+import type { Monitor } from "../shared/desktop.ts";
+
 export type Display = { id: number; label: string; primary: boolean };
 export type SavedDisplay = { id: number; label: string };
 
@@ -13,6 +15,20 @@ export function pickDisplay<T extends Display>(displays: T[], saved: SavedDispla
     if (match) return match;
   }
   return displays.find((display) => !display.primary) ?? displays[0];
+}
+
+// The monitors as the settings sheet and the tray list them, numbered in
+// Windows' order, the numbers Identify flashes. A monitor with no name from
+// its driver goes by its number.
+export function monitorsOf(displays: (Display & { bounds: Monitor["bounds"] })[], current: number | undefined): Monitor[] {
+  return displays.map((display, index) => ({
+    id: display.id,
+    number: index + 1,
+    label: display.label || `Monitor ${index + 1}`,
+    primary: display.primary,
+    current: display.id === current,
+    bounds: { x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height },
+  }));
 }
 
 // Where a link on the wall goes. Bookmarks, homelab chips and headlines point
