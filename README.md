@@ -10,7 +10,7 @@ Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milest
 
 Download `Marquee-Setup-<version>.exe` from the [latest release](https://github.com/JacobPoteet/Marquee/releases/latest) and run it. It installs for your user only, with no admin prompt, and opens the wall full screen on your spare monitor. Windows warns once that the publisher is unknown, because the installer is not code-signed: choose **More info**, then **Run anyway**.
 
-Marquee then lives in the tray. Right-click its icon to move the wall to another monitor, leave full screen (or press F11), keep the screen awake, stop it starting with Windows, or open your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
+Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. There you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, stop Marquee starting with Windows, and open your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
 
 Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them alone:
 
