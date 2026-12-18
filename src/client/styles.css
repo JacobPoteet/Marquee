@@ -58,8 +58,9 @@
 }
 
 html {
-  /* 16px on a 1080-pixel-tall screen, growing and shrinking with it. */
-  font-size: clamp(11px, calc(100vmin / 67.5), 28px);
+  /* 16px on a 1080-pixel-tall screen, growing and shrinking with it, times
+     the Windows app's text size (Settings.tsx). */
+  font-size: calc(clamp(11px, calc(100vmin / 67.5), 28px) * var(--text-scale, 1));
   background: #2f3a2c;
 }
 
@@ -760,7 +761,7 @@ number-flow-react::part(number) {
 
 /* A phone or a portrait screen stacks the tiles two across and scrolls. */
 @media (max-aspect-ratio: 1/1), (max-width: 700px) {
-  html { font-size: 15px; }
+  html { font-size: calc(15px * var(--text-scale, 1)); }
   .wall {
     height: auto;
     min-height: 100dvh;
@@ -4879,3 +4880,150 @@ number-flow-react::part(number) {
 :root[data-theme="dark"] .wm-mode.is-on { color: var(--color-slate); }
 :root[data-theme="dark"] .wm-open { box-shadow: inset 0 0 0 1.5px var(--night-line); }
 :root[data-theme="dark"] .wm-saved { color: var(--color-olive-light); }
+
+/* The Windows app's settings sheet (Settings.tsx), and what it does to the wall. */
+
+/* The pointer hides with the controls, once nobody has moved it for a while. */
+:root[data-hide-cursor]:not([data-awake]),
+:root[data-hide-cursor]:not([data-awake]) * {
+  cursor: none !important;
+}
+
+/* Night dimming: a veil over the wall, under the sheets in the top layer. */
+.night-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: #000;
+  transition: opacity 4s ease;
+}
+
+.settings-button {
+  left: 4.5rem;
+}
+
+.sheet:has(.st-body) {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+.st-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--color-grey-300);
+}
+
+.st-head {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.st-indent {
+  padding-left: 1.7rem;
+}
+
+.st-label {
+  font-size: 0.95rem;
+}
+
+.st-small {
+  padding: 0.35rem 0.85rem;
+  font-size: 0.85rem;
+  box-shadow: inset 0 0 0 1.5px var(--color-grey-300);
+  white-space: nowrap;
+}
+
+.st-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.st-hours {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.st-time {
+  width: 8rem;
+}
+
+.st-map {
+  position: relative;
+  margin-inline: auto;
+}
+
+.st-monitor {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  overflow: hidden;
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-slate);
+  background-color: rgb(20 20 19 / 0.07);
+  box-shadow: inset 0 0 0 1.5px var(--color-grey-300);
+}
+
+.st-monitor:hover {
+  background-color: rgb(20 20 19 / 0.12);
+}
+
+.st-monitor.is-on {
+  cursor: default;
+  color: var(--color-ivory);
+  background-color: var(--color-slate);
+  box-shadow: none;
+}
+
+.st-monitor-number {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.st-monitor-name,
+.st-monitor-note {
+  max-width: 100%;
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.st-monitor-note {
+  opacity: 0.7;
+}
+
+:root[data-theme="dark"] .st-section { border-top-color: var(--night-line); }
+:root[data-theme="dark"] .st-small { box-shadow: inset 0 0 0 1.5px var(--night-line); }
+:root[data-theme="dark"] .st-monitor {
+  color: var(--night-ink);
+  background-color: rgb(235 231 221 / 0.06);
+  box-shadow: inset 0 0 0 1.5px var(--night-line);
+}
+:root[data-theme="dark"] .st-monitor:hover { background-color: rgb(235 231 221 / 0.12); }
+:root[data-theme="dark"] .st-monitor.is-on { background-color: var(--night-ink); color: var(--color-slate); box-shadow: none; }
