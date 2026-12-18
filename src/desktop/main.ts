@@ -1,9 +1,10 @@
 import { app, BrowserWindow, ipcMain, Menu, Notification, powerSaveBlocker, screen, session, shell, Tray, type Display as ElectronDisplay } from "electron";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { linkTarget, pickDisplay } from "./display.ts";
+import { linkTarget, monitorsOf, pickDisplay } from "./display.ts";
 import { Engine } from "./engine.ts";
-import { loadSettings, saveSettings, type Settings } from "./settings.ts";
+import { clean, holdsAwake, loadSettings, saveSettings, shown, type Settings } from "./settings.ts";
+import type { DesktopState, Openable } from "../shared/desktop.ts";
 import { Updates, type UpdateState } from "./updates.ts";
 
 // The Windows app: the Marquee engine in a utility process, the wall in a
@@ -41,6 +42,7 @@ function run(): void {
     Object.assign(settings, change);
     saveSettings(settingsFile, settings);
   };
+  const configFile = join(home, "config", "dashboard.yaml");
 
   Menu.setApplicationMenu(null);
   let window: BrowserWindow | null = null;
@@ -61,7 +63,9 @@ function run(): void {
   const fresh = updated ? session.defaultSession.clearCache().catch(() => {}) : Promise.resolve();
 
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.startAtLogin });
-  setKeepAwake(settings.keepAwake);
+  applyAwake();
+  // Screen-on hours start and end on the minute.
+  setInterval(applyAwake, 30_000);
 
   const engine = new Engine({
     script: join(root, "dist", "server", "main.mjs"),
@@ -105,6 +109,21 @@ function run(): void {
     if (fromWall(event)) updates.now();
   });
 
+  // The settings sheet, through the same preload and the same check.
+  ipcMain.handle("settings:state", (event) => (fromWall(event) ? desktopState() : null));
+  ipcMain.handle("settings:set", (event, change: unknown) => {
+    if (fromWall(event)) update(clean(change));
+  });
+  ipcMain.handle("settings:show", (event, id: unknown) => {
+    if (fromWall(event) && typeof id === "number") showOn(id);
+  });
+  ipcMain.handle("settings:identify", (event) => {
+    if (fromWall(event)) identify();
+  });
+  ipcMain.handle("settings:open", (event, what: unknown) => {
+    if (fromWall(event)) open(what as Openable);
+  });
+
   const tray = new Tray(join(root, "desktop", "tray.png"));
   tray.setToolTip("Marquee");
   tray.on("click", () => window?.show());
@@ -123,6 +142,7 @@ function run(): void {
     screen.on(event as "display-added", () => {
       if (window) place(window);
       refreshTray();
+      pushState();
     });
   }
 
@@ -135,7 +155,7 @@ function run(): void {
       backgroundColor: BACKGROUND,
       icon: join(root, "desktop", "icon.png"),
       autoHideMenuBar: true,
-      // The preload gives the page the updater, and nothing else.
+      // The preload gives the page the updater and the settings, and nothing else.
       webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: join(root, "dist", "desktop", "preload.cjs") },
     });
     // Show without stealing focus from whatever you are doing on the main screen.
@@ -178,8 +198,7 @@ function run(): void {
       if (input.type !== "keyDown") return;
       if (input.key === "F11") {
         event.preventDefault();
-        save({ fullscreen: !win.isFullScreen() });
-        place(win);
+        update({ fullscreen: !win.isFullScreen() });
       } else if (input.key === "F5") {
         event.preventDefault();
         win.webContents.reload();
@@ -203,15 +222,29 @@ function run(): void {
   }
 
   // Leave full screen, move to the monitor, then fill it again: Windows only
-  // takes a full-screen window to the monitor it already sits on.
+  // takes a full-screen window to the monitor it already sits on. Leaving
+  // full screen finishes later and puts back the window's old size and place,
+  // so the move waits for it, or for a moment if the event never comes.
   function place(win: BrowserWindow): void {
-    const target = chosenDisplay();
-    if (win.isFullScreen()) win.setFullScreen(false);
-    win.setBounds(target.workArea);
-    if (settings.fullscreen) win.setFullScreen(true);
+    const move = () => {
+      if (win.isDestroyed()) return;
+      win.setBounds(chosenDisplay().workArea);
+      if (settings.fullscreen) win.setFullScreen(true);
+    };
+    if (!win.isFullScreen()) return move();
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      move();
+    };
+    win.once("leave-full-screen", () => setTimeout(once, 50));
+    setTimeout(once, 600);
+    win.setFullScreen(false);
   }
 
-  function setKeepAwake(on: boolean): void {
+  function applyAwake(): void {
+    const on = holdsAwake(settings, new Date());
     if (on && awake === null) awake = powerSaveBlocker.start("prevent-display-sleep");
     if (!on && awake !== null) {
       powerSaveBlocker.stop(awake);
@@ -219,20 +252,86 @@ function run(): void {
     }
   }
 
-  function refreshTray(): void {
+  // One way in for every change, from the sheet, the tray or a key: save it,
+  // act on it, and tell the tray and the page.
+  function update(change: Partial<Settings>): void {
+    save(change);
+    if (change.fullscreen !== undefined && window) place(window);
+    if (change.keepAwake !== undefined || change.awakeHours !== undefined) applyAwake();
+    if (change.startAtLogin !== undefined && app.isPackaged) app.setLoginItemSettings({ openAtLogin: settings.startAtLogin });
+    refreshTray();
+    pushState();
+  }
+
+  function showOn(id: number): void {
+    const display = screen.getAllDisplays().find((each) => each.id === id);
+    if (!display) return;
+    save({ display: { id: display.id, label: display.label } });
+    if (window) place(window);
+    refreshTray();
+    pushState();
+  }
+
+  function monitors() {
     const primary = screen.getPrimaryDisplay();
-    const current = chosenDisplay();
-    const monitors = screen.getAllDisplays().map((display, index) => ({
-      label: `${display.label || `Monitor ${index + 1}`}${display.id === primary.id ? " (main)" : ""}`,
+    const displays = screen.getAllDisplays().map((display) => ({ ...display, primary: display.id === primary.id }));
+    return monitorsOf(displays, chosenDisplay().id);
+  }
+
+  function desktopState(): DesktopState {
+    return { settings: shown(settings), monitors: monitors(), version, packaged: app.isPackaged };
+  }
+
+  function pushState(): void {
+    window?.webContents.send("settings:state", desktopState());
+  }
+
+  function open(what: Openable): void {
+    if (what === "config") void shell.openPath(home);
+    else if (what === "dashboard" && existsSync(configFile)) void openFile(configFile);
+    else if (what === "log") void shell.openPath(join(logs, "engine.log"));
+  }
+
+  // Each monitor's number, big in its middle for a few seconds, the way
+  // Windows' display settings do it: two monitors of one model share a name.
+  let identifying: BrowserWindow[] = [];
+  function identify(): void {
+    for (const each of identifying) if (!each.isDestroyed()) each.close();
+    const size = { width: 320, height: 240 };
+    identifying = monitors().map((monitor) => {
+      const badge = new BrowserWindow({
+        ...size,
+        x: Math.round(monitor.bounds.x + (monitor.bounds.width - size.width) / 2),
+        y: Math.round(monitor.bounds.y + (monitor.bounds.height - size.height) / 2),
+        frame: false,
+        transparent: true,
+        resizable: false,
+        movable: false,
+        focusable: false,
+        skipTaskbar: true,
+        show: false,
+        webPreferences: { sandbox: true, contextIsolation: true, javascript: false },
+      });
+      // Above the wall even when it fills its monitor.
+      badge.setAlwaysOnTop(true, "screen-saver");
+      badge.setIgnoreMouseEvents(true);
+      badge.once("ready-to-show", () => badge.showInactive());
+      void badge.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(badgePage(monitor.number, monitor.label, monitor.current))}`);
+      return badge;
+    });
+    const shownNow = identifying;
+    setTimeout(() => {
+      for (const each of shownNow) if (!each.isDestroyed()) each.close();
+    }, 3500);
+  }
+
+  function refreshTray(): void {
+    const choices = monitors().map((monitor) => ({
+      label: `${monitor.number}. ${monitor.label}${monitor.primary ? " (main)" : ""}`,
       type: "radio" as const,
-      checked: display.id === current.id,
-      click: () => {
-        save({ display: { id: display.id, label: display.label } });
-        if (window) place(window);
-        refreshTray();
-      },
+      checked: monitor.current,
+      click: () => showOn(monitor.id),
     }));
-    const configFile = join(home, "config", "dashboard.yaml");
 
     tray.setToolTip(engineDown ? "Marquee: restarting the engine" : `Marquee ${version}`);
     tray.setContextMenu(
@@ -240,41 +339,40 @@ function run(): void {
         { label: `Marquee ${version}`, enabled: false },
         { label: engineDown ? "Engine stopped, restarting" : updateLabel(updates.state), enabled: false },
         { type: "separator" },
-        { label: "Show on", submenu: monitors },
+        {
+          label: "Settings…",
+          enabled: window !== null,
+          click: () => {
+            window?.show();
+            window?.webContents.send("settings:open");
+          },
+        },
+        { label: "Show on", submenu: [...choices, { type: "separator" }, { label: "Identify monitors", click: () => identify() }] },
         {
           label: "Full screen",
           type: "checkbox",
           checked: settings.fullscreen,
-          click: (item) => {
-            save({ fullscreen: item.checked });
-            if (window) place(window);
-          },
+          click: (item) => update({ fullscreen: item.checked }),
         },
         {
           label: "Keep the screen on",
           type: "checkbox",
           checked: settings.keepAwake,
-          click: (item) => {
-            save({ keepAwake: item.checked });
-            setKeepAwake(item.checked);
-          },
+          click: (item) => update({ keepAwake: item.checked }),
         },
         {
           label: "Start with Windows",
           type: "checkbox",
           checked: settings.startAtLogin,
           enabled: app.isPackaged,
-          click: (item) => {
-            save({ startAtLogin: item.checked });
-            app.setLoginItemSettings({ openAtLogin: item.checked });
-          },
+          click: (item) => update({ startAtLogin: item.checked }),
         },
         { type: "separator" },
         { label: "Reload the wall", enabled: window !== null, click: () => window?.webContents.reload() },
         { label: "Open in browser", enabled: wall !== null, click: () => wall && void shell.openExternal(wall) },
-        { label: "Edit dashboard.yaml", enabled: existsSync(configFile), click: () => void openFile(configFile) },
-        { label: "Open config folder", click: () => void shell.openPath(home) },
-        { label: "Open engine log", click: () => void shell.openPath(join(logs, "engine.log")) },
+        { label: "Edit dashboard.yaml", enabled: existsSync(configFile), click: () => open("dashboard") },
+        { label: "Open config folder", click: () => open("config") },
+        { label: "Open engine log", click: () => open("log") },
         { type: "separator" },
         updates.state.kind === "ready"
           ? { label: `Restart to update to ${updates.state.version}`, click: () => updates.now() }
@@ -289,6 +387,16 @@ function run(): void {
 async function openFile(file: string): Promise<void> {
   const error = await shell.openPath(file);
   if (error) shell.showItemInFolder(file);
+}
+
+// The page Identify shows on a monitor: its number and name, olive on the
+// one the wall is on. Plain HTML with no script, loaded from a data: URL.
+function badgePage(number: number, label: string, current: boolean): string {
+  const name = label.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+  return `<!doctype html><html><body style="margin:0;height:100vh;display:grid;place-items:center;background:transparent;font-family:Segoe UI,sans-serif">
+<div style="width:300px;height:220px;border-radius:28px;display:grid;place-content:center;text-align:center;color:#faf9f5;background:${current ? "rgb(79 102 52 / 0.94)" : "rgb(20 20 19 / 0.88)"}">
+<div style="font-size:120px;line-height:1;font-weight:300">${number}</div>
+<div style="font-size:16px;margin-top:10px;opacity:0.85">${name}${current ? "<br>Marquee is here" : ""}</div></div></body></html>`;
 }
 
 function updateLabel(state: UpdateState): string {

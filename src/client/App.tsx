@@ -13,6 +13,7 @@ import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
 import { WidgetMenuButton } from "./WidgetMenu.tsx";
+import { SettingsButton, useDesktop, useDesktopEffects } from "./Settings.tsx";
 
 export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
@@ -50,6 +51,9 @@ export function App() {
   const place = config ? placeOf(config) : null;
   const phase = useSunPhase(theme, place?.latitude, place?.longitude);
   const dark = useDark(theme, phase);
+  // The Windows app's own settings, in its own window only.
+  const desktop = useDesktop();
+  const veil = useDesktopEffects(desktop.state?.settings ?? null, place);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
@@ -58,6 +62,7 @@ export function App() {
     <>
       <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} place={place} edit={edit} />
       {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} edit={edit} />}
+      <SettingsButton state={desktop.state} asked={desktop.asked} />
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
           <main className="wall">
@@ -103,6 +108,7 @@ export function App() {
         </p>
       )}
       {!state && <p className="loading">Connecting</p>}
+      {desktop.state?.settings.dimAtNight && <div className="night-veil" style={{ opacity: veil }} aria-hidden="true" />}
     </>
   );
 }

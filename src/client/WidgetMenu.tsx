@@ -202,7 +202,7 @@ export type Health = { version: string; build: string | null; built: string | nu
 // Which Marquee the server runs, so you can tell an update landed: the
 // version, the client build's hash, and when it was built. In the Windows
 // app's own window, a refresh button beside it updates now.
-function BuildInfo() {
+export function BuildInfo() {
   const [health, setHealth] = useState<Health | null>(null);
   useEffect(() => {
     const stop = new AbortController();
