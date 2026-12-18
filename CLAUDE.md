@@ -22,7 +22,7 @@ npm run dist    # the Windows installer in dist/release
 npm run icon    # redraw desktop/*.png and the favicon from tools/icon.ts
 ```
 
-`tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. Browser preview: `.claude/launch.json`, server `marquee`, or `site` for the project page. GitView tasks: `gitview.toml`.
+`tools/init-config.ps1` copies `config.example/` to `config/` and `.env.example` to `.env`. `node tools/sync-env.ts` copies the checkout's keys into the installed app's `.env` (`--check` only reports); GitView lists it as `sync keys to installed`. Browser preview: `.claude/launch.json`, server `marquee`, or `site` for the project page. GitView tasks: `gitview.toml`.
 
 ## Layout
 
