@@ -2233,6 +2233,221 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
+/* GitHub */
+
+.gh-summary {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gh {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.gh-small,
+.gh-wide {
+  justify-content: flex-end;
+}
+
+.gh-figures {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 1.5rem;
+}
+
+.gh-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.gh-number {
+  display: flex;
+  align-items: flex-end;
+  font-family: var(--font-serif);
+  font-size: min(5rem, 34cqw, 34cqh);
+  line-height: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.gh-large .gh-number {
+  font-size: min(5.5rem, 16cqw, 19cqh);
+}
+
+.gh-tall .gh-number {
+  font-size: min(6rem, 40cqw, 22cqh);
+}
+
+.gh-number.is-second {
+  font-size: min(3.9rem, 11cqw, 13cqh);
+}
+
+.gh-words {
+  display: flex;
+  flex-direction: column;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.gh-note {
+  color: var(--tile-sub);
+}
+
+.gh-good {
+  color: var(--up);
+  font-weight: 600;
+}
+
+.gh-bad {
+  color: var(--down);
+  font-weight: 600;
+}
+
+/* A square per day, a column per week, darker with more contributions. */
+.gh-map {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.22rem;
+}
+
+.gh-map > span {
+  border-radius: 0.25rem;
+  background: var(--tile-ink);
+}
+
+.gh-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.gh-large .gh-foot {
+  border-top: 1px solid var(--tile-edge);
+  padding-top: 0.7rem;
+}
+
+.gh-foot b {
+  font-weight: 600;
+}
+
+/* A wide tile puts the week's repositories beside the streak. */
+.gh-wide .gh-figures {
+  grid-auto-columns: auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.gh-repos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.gh-repo {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) 1.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.gh-repo > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gh-repo-bar {
+  height: 0.7rem;
+}
+
+.gh-repo-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: var(--tile-ink);
+  opacity: 0.8;
+}
+
+.gh-repo-count {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Open pull requests and broken builds, in place of the map. */
+.gh-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gh-large .gh-list,
+.gh-tall .gh-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.gh-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.75rem;
+  background: var(--tile-well);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.gh-row:hover {
+  background: var(--tile-well-hover);
+}
+
+.gh-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.gh-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gh-row-name b {
+  font-weight: 600;
+}
+
+/* A tall tile is narrow: the state goes under the name. */
+.gh-tall .gh-row {
+  flex-direction: column;
+  gap: 0;
+}
+
+.gh-more {
+  padding-left: 0.6rem;
+  font-size: 0.9rem;
+  color: var(--tile-sub);
+}
+
 /* Weather on the clock */
 
 .clock-top {

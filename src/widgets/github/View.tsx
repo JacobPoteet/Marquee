@@ -1,0 +1,199 @@
+import type { ViewProps } from "../views.ts";
+import type { GithubData, PullState } from "./schema.ts";
+import { Num } from "../Num.tsx";
+import { Fill } from "../press.tsx";
+
+const STATES: Record<PullState, { words: string; tone: string }> = {
+  failed: { words: "Checks failed", tone: "gh-bad" },
+  blocked: { words: "Needs changes", tone: "gh-bad" },
+  ready: { words: "Ready to merge", tone: "gh-good" },
+  running: { words: "Checks running", tone: "gh-note" },
+  draft: { words: "Draft", tone: "gh-note" },
+};
+
+// How many rows fit in place of the map.
+const ROWS = { small: 0, wide: 3, tall: 4, large: 5 } as const;
+// A tall tile is narrow, so its map shows fewer weeks.
+const TALL_WEEKS = 7;
+
+// What is open, beside the tile's name on the tiles with room for it.
+export function GithubSummary({ widget, state }: ViewProps<"github">) {
+  const data = state?.data as GithubData | undefined;
+  if (!data || widget.size === "small" || widget.size === "tall") return null;
+  const open = data.pulls.length;
+  const words = open > 0 ? `${open} open pull ${plural(open, "request")}` : data.older > 0 ? `${data.older} old pull ${plural(data.older, "request")} open` : "No open pull requests";
+  return <span className="gh-summary">{words}</span>;
+}
+
+// The streak, what merged this week and a map of the last months. An open
+// pull request or a broken build takes the map's place, since it is the part
+// that asks for something.
+export function Github({ widget, state }: ViewProps<"github">) {
+  const data = state?.data as GithubData | undefined;
+  if (!data) return null;
+  const { size } = widget;
+  const busy = data.pulls.length + data.broken.length > 0;
+
+  if (size === "small") {
+    return (
+      <a className="gh gh-small" href={data.url} rel="noreferrer">
+        <Streak data={data} note={busy ? <Waiting data={data} /> : <Today data={data} />} />
+      </a>
+    );
+  }
+  if (size === "wide") {
+    return (
+      <div className="gh gh-wide">
+        {busy ? (
+          <List data={data} rows={ROWS.wide} />
+        ) : (
+          <a className="gh-figures" href={data.url} rel="noreferrer">
+            <Streak data={data} note={<Today data={data} />} />
+            <Merged data={data} />
+          </a>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className={`gh gh-${size}`}>
+      <a className="gh-figures" href={data.url} rel="noreferrer">
+        <Streak data={data} note={<Today data={data} />} />
+        {size === "large" && (
+          <span className="gh-figure">
+            <span className="gh-number is-second">
+              <Num value={data.merged.total} />
+            </span>
+            <span className="gh-words">
+              <span>merged this week</span>
+              <span className="gh-note">{busiest(data)}</span>
+            </span>
+          </span>
+        )}
+      </a>
+      {busy ? <List data={data} rows={ROWS[size]} /> : <Map days={size === "tall" ? lastWeeks(data.days, TALL_WEEKS) : data.days} until={data.until} />}
+      <span className="gh-foot">
+        {size === "tall" ? (
+          <span>
+            <b>{data.merged.total}</b> merged this week
+          </span>
+        ) : (
+          <>
+            <span>
+              <b>{data.year.toLocaleString()}</b> this year
+            </span>
+            <span>
+              Best streak <b>{days(data.best)}</b>
+            </span>
+            {data.release && (
+              <span>
+                {data.release.repo} <b>{data.release.tag}</b>
+              </span>
+            )}
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+function Streak({ data, note }: { data: GithubData; note: React.ReactNode }) {
+  return (
+    <span className="gh-figure">
+      <span className="gh-number">
+        <Num value={data.streak} />
+      </span>
+      <span className="gh-words">
+        <span>day streak</span>
+        {note}
+      </span>
+    </span>
+  );
+}
+
+// A streak with nothing added today is the one worth a colour: it ends at
+// midnight.
+function Today({ data }: { data: GithubData }) {
+  if (data.today > 0) return <span className="gh-good">{data.today.toLocaleString()} today</span>;
+  return <span className={data.streak > 0 ? "gh-bad" : "gh-note"}>Nothing yet today</span>;
+}
+
+// The most pressing thing in a few words, for a tile with no room to list.
+function Waiting({ data }: { data: GithubData }) {
+  const failing = data.broken.length + data.pulls.filter((pull) => pull.state === "failed").length;
+  if (failing > 0) return <span className="gh-bad">{failing} failing</span>;
+  return <span className="gh-note">{data.pulls.length} open</span>;
+}
+
+function Merged({ data }: { data: GithubData }) {
+  const { repos, others, total } = data.merged;
+  if (total === 0) return <span className="gh-note">Nothing merged this week</span>;
+  const rows = others > 0 ? [...repos, { name: "Others", count: others }] : repos;
+  const max = Math.max(...rows.map((row) => row.count));
+  return (
+    <span className="gh-repos">
+      <span className="gh-note">{total.toLocaleString()} merged this week</span>
+      {rows.map((row, i) => (
+        <span key={row.name} className="gh-repo">
+          <span title={row.name}>{row.name}</span>
+          <span className="gh-repo-bar">
+            <Fill share={row.count / max} delay={i * 0.05} />
+          </span>
+          <span className="gh-repo-count">{row.count}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function List({ data, rows }: { data: GithubData; rows: number }) {
+  const all = [
+    ...data.broken.map((b) => ({ url: b.url, repo: b.repo, title: "main branch", words: "Build failed", tone: "gh-bad" })),
+    ...data.pulls.map((pull) => ({ url: pull.url, repo: pull.repo, title: pull.title, ...STATES[pull.state] })),
+  ];
+  // The last row goes to the count when they do not all fit.
+  const shown = all.length > rows ? all.slice(0, rows - 1) : all;
+  return (
+    <ul className="gh-list">
+      {shown.map((row) => (
+        <li key={row.url}>
+          <a className="gh-row" href={row.url} rel="noreferrer" title={row.title}>
+            <span className="gh-row-name">
+              <b>{row.repo}</b> {row.title}
+            </span>
+            <span className={row.tone}>{row.words}</span>
+          </a>
+        </li>
+      ))}
+      {shown.length < all.length && <li className="gh-more">{all.length - shown.length} more</li>}
+    </ul>
+  );
+}
+
+function Map({ days: counts, until }: { days: number[]; until: string }) {
+  const [year, month, date] = until.split("-").map(Number) as [number, number, number];
+  return (
+    <span className="gh-map" role="img" aria-label={`Contributions per day over the last ${Math.ceil(counts.length / 7)} weeks`}>
+      {counts.map((count, i) => {
+        const day = new Date(year, month - 1, date - (counts.length - 1 - i));
+        return <span key={i} style={{ opacity: shade(count) }} title={`${day.toLocaleDateString([], { month: "short", day: "numeric" })}: ${count}`} />;
+      })}
+    </span>
+  );
+}
+
+// Fixed steps rather than a share of the busiest day, so one huge day does
+// not wash out the rest.
+const shade = (count: number) => (count === 0 ? 0.08 : count < 5 ? 0.28 : count < 20 ? 0.48 : count < 50 ? 0.7 : 0.95);
+
+// The end of the map, still starting on a Sunday.
+const lastWeeks = (counts: number[], weeks: number) => counts.slice(-((weeks - 1) * 7 + (counts.length % 7 || 7)));
+
+const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
+const days = (n: number) => `${n} ${plural(n, "day")}`;
+
+function busiest({ merged }: GithubData): string {
+  const top = merged.repos[0];
+  if (!top) return "Nothing yet";
+  return top.count === merged.total ? `All in ${top.name}` : `${top.count} of them in ${top.name}`;
+}

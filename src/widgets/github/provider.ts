@@ -1,0 +1,214 @@
+import type { Provider } from "../provider.ts";
+import type { WidgetOf } from "../schemas.ts";
+import type { GithubData, Pull, PullState } from "./schema.ts";
+
+type Github = WidgetOf<"github">;
+
+const DAY = 86_400_000;
+// The map shows this many weeks, the current one included.
+const WEEKS = 17;
+const TOP_REPOS = 3;
+
+const PULL = `title url isDraft updatedAt mergeable reviewDecision repository { name }
+  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }`;
+
+// Two small queries rather than one: GitHub answers 502 when a single query
+// takes it too long, and checks on many repositories are the slow part.
+export const ACCOUNT = `query($merged: String!) {
+  viewer {
+    url
+    contributionsCollection { contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } } }
+    pullRequests(states: OPEN, first: 20, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${PULL} } }
+  }
+  search(query: $merged, type: ISSUE, first: 100) { issueCount nodes { ... on PullRequest { repository { name } } } }
+}`;
+
+export const REPOS = `query {
+  viewer {
+    repositories(first: 40, ownerAffiliations: OWNER, isFork: false, isArchived: false, orderBy: { field: PUSHED_AT, direction: DESC }) {
+      nodes {
+        name url
+        latestRelease { tagName publishedAt }
+        defaultBranchRef { target { ... on Commit { committedDate statusCheckRollup { state } } } }
+        pullRequests(states: OPEN, first: 10, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { ${PULL} } }
+      }
+    }
+  }
+}`;
+
+type Rollup = { state: string } | null;
+type PullNode = {
+  title: string;
+  url: string;
+  isDraft: boolean;
+  updatedAt: string;
+  mergeable: string;
+  reviewDecision: string | null;
+  repository: { name: string };
+  commits: { nodes: Array<{ commit: { statusCheckRollup: Rollup } } | null> };
+};
+type Nodes<T> = { nodes: Array<T | null> };
+type CalendarDay = { date: string; contributionCount: number };
+
+export type Account = {
+  viewer: {
+    url: string;
+    contributionsCollection: { contributionCalendar: { totalContributions: number; weeks: Array<{ contributionDays: CalendarDay[] }> } };
+    pullRequests: Nodes<PullNode>;
+  };
+  search: { issueCount: number } & Nodes<{ repository?: { name: string } }>;
+};
+
+export type Repos = {
+  viewer: {
+    repositories: Nodes<{
+      name: string;
+      url: string;
+      latestRelease: { tagName: string; publishedAt: string | null } | null;
+      defaultBranchRef: { target: { committedDate?: string; statusCheckRollup?: Rollup } | null } | null;
+      pullRequests: Nodes<PullNode>;
+    }>;
+  };
+};
+
+// Something left red or open for days is no longer news, so it stays listed
+// but stops holding the tile at its busy size.
+const recent = (at: string, now: number) => now - Date.parse(at) < DAY;
+
+export const githubProvider: Provider<Github> = {
+  every: (widget) => widget.every * 1000,
+  secret: ["token"],
+  activity: {
+    level: (_widget, data, now) => {
+      const { pulls, broken } = data as GithubData;
+      if (broken.some((b) => recent(b.at, now)) || pulls.some((p) => p.state === "failed" && recent(p.updated, now))) return "alert";
+      return pulls.some((p) => recent(p.updated, now)) ? "active" : "quiet";
+    },
+    settle: 60_000,
+  },
+  async fetch(widget, signal): Promise<GithubData> {
+    const now = new Date();
+    const since = new Date(now.getTime() - 7 * DAY).toISOString().slice(0, 19);
+    const [account, repos] = await Promise.all([
+      ask<Account>(widget, ACCOUNT, signal, { merged: `is:pr is:merged author:@me merged:>=${since}Z` }),
+      ask<Repos>(widget, REPOS, signal),
+    ]);
+    return summarise(account, repos, widget, now);
+  },
+};
+
+export function summarise(account: Account, repos: Repos, { hide, stale_days }: Pick<Github, "hide" | "stale_days">, now: Date): GithubData {
+  const fresh = (at: string) => now.getTime() - Date.parse(at) < stale_days * DAY;
+  const hidden = new Set(hide.map((name) => name.toLowerCase()));
+  const shown = (name: string) => !hidden.has(name.toLowerCase());
+  const own = present(repos.viewer.repositories).filter((repo) => shown(repo.name));
+
+  // Your own pull requests anywhere, and anyone's on your repositories.
+  const pulls = new Map<string, Pull>();
+  for (const node of [...present(account.viewer.pullRequests), ...own.flatMap((repo) => present(repo.pullRequests))]) {
+    if (!shown(node.repository.name)) continue;
+    pulls.set(node.url, { repo: node.repository.name, title: node.title, url: node.url, state: stateOf(node), updated: node.updatedAt });
+  }
+
+  const open = [...pulls.values()];
+  const listed = open.filter((pull) => fresh(pull.updated));
+
+  const merges = present(account.search).flatMap((node) => (node.repository ? [node.repository.name] : []));
+  const counts = new Map<string, number>();
+  for (const name of merges.filter(shown)) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const ranked = [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  // Search lists 100 at most but counts them all.
+  const total = account.search.issueCount - merges.filter((name) => !shown(name)).length;
+  const top = ranked.slice(0, TOP_REPOS);
+
+  const releases = own
+    .flatMap((repo) => (repo.latestRelease?.publishedAt ? [{ repo: repo.name, tag: repo.latestRelease.tagName, at: repo.latestRelease.publishedAt }] : []))
+    .sort((a, b) => b.at.localeCompare(a.at));
+
+  const calendar = account.viewer.contributionsCollection.contributionCalendar;
+  return {
+    url: account.viewer.url,
+    ...streaks(calendar.weeks.flatMap((week) => week.contributionDays), localDay(now)),
+    year: calendar.totalContributions,
+    merged: { total, repos: top, others: total - top.reduce((n, repo) => n + repo.count, 0) },
+    pulls: listed.sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.updated.localeCompare(a.updated)),
+    older: open.length - listed.length,
+    broken: own.flatMap((repo) => {
+      const commit = repo.defaultBranchRef?.target;
+      const at = commit?.committedDate;
+      return at && fresh(at) && failed(commit.statusCheckRollup) ? [{ repo: repo.name, url: `${repo.url}/actions`, at }] : [];
+    }),
+    release: releases[0] ?? null,
+  };
+}
+
+// The streak up to `today` (YYYY-MM-DD), the longest one, and the days the
+// map draws. GitHub's calendar may run a day ahead of or behind this clock:
+// an empty tomorrow is dropped, and a missing today counts as empty.
+export function streaks(calendar: CalendarDay[], today: string): Pick<GithubData, "streak" | "best" | "today" | "days" | "until"> {
+  const days = [...calendar];
+  while (days.length > 0 && days.at(-1)!.date > today && days.at(-1)!.contributionCount === 0) days.pop();
+  if (days.length > 0 && days.at(-1)!.date < today) days.push({ date: today, contributionCount: 0 });
+
+  let best = 0;
+  let run = 0;
+  let before = 0;
+  for (const day of days) {
+    before = run;
+    run = day.contributionCount > 0 ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+
+  // Weeks start on Sunday, as GitHub draws them.
+  const last = days.at(-1);
+  const weekday = last ? new Date(`${last.date}T00:00:00Z`).getUTCDay() : 0;
+  return {
+    streak: run || before,
+    best,
+    today: last?.contributionCount ?? 0,
+    until: last?.date ?? today,
+    days: days.slice(-((WEEKS - 1) * 7 + weekday + 1)).map((day) => day.contributionCount),
+  };
+}
+
+const ORDER: readonly PullState[] = ["failed", "blocked", "ready", "running", "draft"];
+
+const failed = (rollup: Rollup | undefined) => rollup?.state === "FAILURE" || rollup?.state === "ERROR";
+
+function stateOf(node: PullNode): PullState {
+  const rollup = node.commits.nodes[0]?.commit.statusCheckRollup;
+  if (failed(rollup)) return "failed";
+  if (node.mergeable === "CONFLICTING" || node.reviewDecision === "CHANGES_REQUESTED") return "blocked";
+  if (node.isDraft) return "draft";
+  return rollup?.state === "PENDING" || rollup?.state === "EXPECTED" ? "running" : "ready";
+}
+
+const present = <T>(list: Nodes<T>): T[] => list.nodes.filter((node): node is NonNullable<typeof node> => node !== null) as T[];
+
+// The date on this machine's clock, YYYY-MM-DD.
+function localDay(now: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+async function ask<T>(widget: Github, query: string, signal: AbortSignal, variables: Record<string, string> = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(widget.api, {
+      method: "POST",
+      signal,
+      headers: { authorization: `Bearer ${widget.token}`, "content-type": "application/json", "user-agent": "marquee" },
+      body: JSON.stringify({ query, variables }),
+    });
+  } catch {
+    throw new Error(signal.aborted ? "No answer in time" : "Can't reach GitHub");
+  }
+  if (response.status === 401) throw new Error("Token refused: it may have expired");
+  if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) throw new Error("GitHub's rate limit is used up for now");
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+  const body = (await response.json().catch(() => null)) as { data?: T & { viewer?: unknown }; errors?: Array<{ message: string }> } | null;
+  // A token that may not read one field still gets the rest, with that field
+  // null and an error beside it.
+  if (!body?.data?.viewer) throw new Error(body?.errors?.[0]?.message ?? "GitHub gave no data");
+  return body.data;
+}
