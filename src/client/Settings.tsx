@@ -3,7 +3,7 @@ import { TEXT_SCALES, type DesktopSettings, type DesktopState, type Monitor, typ
 import { clockPhase, isNight, sunPhase, type Place } from "../shared/sun.ts";
 import { Sheet } from "../widgets/EditSheet.tsx";
 import { pretend } from "./pretend.ts";
-import { BuildInfo } from "./WidgetMenu.tsx";
+import { BuildInfo } from "./BuildInfo.tsx";
 
 // The Windows app's settings: which monitor the wall is on, the window, the
 // pointer, text size, night dimming, the screen's hours, and where its files

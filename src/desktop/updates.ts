@@ -10,7 +10,7 @@ export type { UpdateState } from "../shared/updates.ts";
 // blocks of the installer), and installs once the PC has been idle for two
 // minutes or the screen locks. The silent installer restarts Marquee on the
 // same monitor, and Windows says once that it updated. `now()`, from the
-// widget menu's refresh button or the tray, skips the wait: it checks, and
+// settings sheet's refresh button or the tray, skips the wait: it checks, and
 // installs as soon as an update is down.
 
 const { autoUpdater } = updater;
@@ -63,7 +63,7 @@ export class Updates {
     // A test feed in place of GitHub: a folder of `npm run dist` output served
     // over HTTP. Only for trying the update flow before a release.
     // It downloads but never installs by itself: use the tray item or the
-    // widget menu's refresh button.
+    // settings sheet's refresh button.
     const feed = process.env.MARQUEE_UPDATE_URL;
     if (feed) {
       autoUpdater.setFeedURL({ provider: "generic", url: feed });
