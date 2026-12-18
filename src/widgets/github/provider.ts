@@ -79,12 +79,21 @@ export const githubProvider: Provider<Github> = {
   every: (widget) => widget.every * 1000,
   secret: ["token"],
   activity: {
-    level: (_widget, data, now) => {
+    level: (widget, data, now) => {
       const { pulls, broken } = data as GithubData;
       if (broken.some((b) => recent(b.at, now)) || pulls.some((p) => p.state === "failed" && recent(p.updated, now))) return "alert";
-      return pulls.some((p) => recent(p.updated, now)) ? "active" : "quiet";
+      return widget.show !== "standby" && pulls.some((p) => recent(p.updated, now)) ? "active" : "quiet";
     },
     settle: 60_000,
+  },
+  // On standby, a pull request that opens or turns ready is news, and so is a
+  // release. A broken build stays an alert.
+  news: (_widget, data, now) => {
+    const { pulls, release } = data as GithubData;
+    return [
+      ...pulls.filter((p) => recent(p.updated, now)).flatMap((p) => [{ key: p.url }, ...(p.state === "ready" ? [{ key: `${p.url} ready` }] : [])]),
+      ...(release && recent(release.at, now) ? [{ key: `${release.repo} ${release.tag}` }] : []),
+    ];
   },
   async fetch(widget, signal): Promise<GithubData> {
     const now = new Date();

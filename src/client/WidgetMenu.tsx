@@ -16,6 +16,9 @@ type Props = {
   states: WidgetStates;
   // Tiles the wall is not showing now: off, standing by, or out of room.
   hidden: ReadonlySet<number>;
+  // How long a standby widget's turn lasts, in minutes, or null while the
+  // config has turns switched off.
+  stay: number | null;
   edit: EditApi;
 };
 
@@ -45,9 +48,12 @@ const MODES: { mode: ShowMode; label: string }[] = [
   { mode: "off", label: "Off" },
 ];
 
+// Turn lengths the menu offers, in minutes.
+const STAYS = [5, 10, 15, 20, 30, 60];
+
 const nameOf = (widget: Widget) => widget.title ?? views[widget.type].title ?? `${widget.type.charAt(0).toUpperCase()}${widget.type.slice(1)}`;
 
-function WidgetMenu({ widgets, states, hidden, edit, onClose }: Props & { onClose: () => void }) {
+function WidgetMenu({ widgets, states, hidden, stay, edit, onClose }: Props & { onClose: () => void }) {
   const [settings, setSettings] = useState<number | null>(null);
   const [forms, setForms] = useState<WidgetFields[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +126,7 @@ function WidgetMenu({ widgets, states, hidden, edit, onClose }: Props & { onClos
     <Sheet label="Widgets" onClose={onClose}>
       <div className="sheet-body wm-body">
         <h2 className="sheet-title">Widgets</h2>
-        <p className="sheet-text">Drag to reorder: the wall packs tiles in this order. Standby keeps a tile off the wall until it has something to show, then it takes an idle tile's place.</p>
+        <p className="sheet-text">Drag to reorder: the wall packs tiles in this order. Standby tiles take turns in the wall's free room, and come up first when something happens or there is something new.</p>
         <ol
           ref={list}
           className="wm-list"
@@ -185,6 +191,18 @@ function WidgetMenu({ widgets, states, hidden, edit, onClose }: Props & { onClos
             );
           })}
         </ol>
+        {stay !== null && widgets.some((widget) => widget.show === "standby") && (
+          <label className="wm-stay">
+            <span className="wm-label">Each standby turn lasts</span>
+            <select className="field" value={stay} disabled={busy} onChange={(event) => void run(0, { op: "stay", minutes: Number(event.target.value) })}>
+              {[...new Set([...STAYS, stay])].sort((a, b) => a - b).map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes === 1 ? "1 minute" : `${minutes} minutes`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {error && <p className="sheet-error">{error}</p>}
         <div className="sheet-actions">
           <BuildInfo />
@@ -304,14 +322,20 @@ export function buildLine({ version, build, built }: Health, locale?: string): s
 }
 
 // A line under each name saying where the tile is now.
-function statusOf(widget: Widget, index: number, widgets: readonly Widget[], states: WidgetStates, hidden: ReadonlySet<number>): string {
+export function statusOf(widget: Widget, index: number, widgets: readonly Widget[], states: WidgetStates, hidden: ReadonlySet<number>): string {
   if (widget.show === "off") return "Off the wall";
   const shown = !hidden.has(index);
   if (widget.show === "standby") {
-    if (!shown) return "Standing by";
-    const takes = states[widgetId(0, index)]?.takes;
-    const taken = takes ? widgets[Number(takes.split(".")[1])] : undefined;
-    return taken ? `On the wall in ${nameOf(taken)}'s place` : "On the wall";
+    const state = states[widgetId(0, index)];
+    if (!shown) {
+      if (state?.status === "error" || state?.status === "stale") return "Not answering";
+      if (state?.next === 1) return "Up next";
+      if (state?.next) return `${state.next - 1} ahead of it in line`;
+      return widget.rotate ? "Nothing to show now" : "Waiting for something new";
+    }
+    const taken = state?.takes ? widgets[Number(state.takes.split(".")[1])] : undefined;
+    const why = state?.turn === "new" ? "On the wall with something new" : state?.turn === "turn" ? "On the wall for its turn" : "On the wall";
+    return taken ? `${why}, in ${nameOf(taken)}'s place` : why;
   }
   return shown ? "On the wall" : "No room on this screen";
 }
@@ -348,7 +372,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, on
   const [editing, setEditing] = useState(false);
 
   // The widget's own editor covers its key, such as stocks' symbols.
-  const fields = (form?.fields ?? []).filter((field) => (field.key !== "replaces" || widget.show === "standby") && field.key !== view.editor?.key);
+  const fields = (form?.fields ?? []).filter((field) => ((field.key !== "replaces" && field.key !== "rotate") || widget.show === "standby") && field.key !== view.editor?.key);
   const changed = fields.filter((field) => field.key in draft && JSON.stringify(draft[field.key]) !== JSON.stringify(initial(field)));
 
   const save = async (event: FormEvent) => {

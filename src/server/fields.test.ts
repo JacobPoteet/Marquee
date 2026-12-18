@@ -196,3 +196,13 @@ describe("widget menu routes", () => {
     expect(readFileSync(path, "utf8")).toContain("show: off");
   });
 });
+
+describe("turn length", () => {
+  it("sets director.stay, with or without a director in the file, and leaves the rest alone", () => {
+    const fresh = edit(yaml, 0, { op: "stay", minutes: 20 });
+    expect(fresh.ok && fresh.text.startsWith(yaml)).toBe(true);
+    expect(fresh.ok && fresh.text).toContain("director:\n  stay: 20\n");
+    const kept = edit(`director:\n  gap: 5 # quick\n${yaml}`, 0, { op: "stay", minutes: 5 });
+    expect(kept.ok && kept.text).toContain("director:\n  gap: 5 # quick\n  stay: 5\n");
+  });
+});

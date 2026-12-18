@@ -115,6 +115,23 @@ describe("summarise", () => {
   });
 });
 
+describe("github news", () => {
+  const news = (fields: Partial<GithubData>) => githubProvider.news!({} as never, { pulls: [], broken: [], release: null, ...fields } as GithubData, NOW.getTime())!.map((item) => item.key);
+  const pull = (state: "running" | "ready", updated: string) => ({ repo: "a", title: "t", url: "u", state, updated });
+
+  it("tells a pull request opening, then turning ready, and a release, for a day", () => {
+    expect(news({ pulls: [pull("running", ago(0.1))] })).toEqual(["u"]);
+    expect(news({ pulls: [pull("ready", ago(0.1))] })).toEqual(["u", "u ready"]);
+    expect(news({ pulls: [pull("ready", ago(2))], release: { repo: "a", tag: "v1", at: ago(0.2) } })).toEqual(["a v1"]);
+  });
+
+  it("keeps a standby tile out of the busy line until something fails", () => {
+    const level = (state: "ready" | "failed") => githubProvider.activity!.level({ show: "standby" } as never, { pulls: [{ ...pull("ready", ago(0.1)), state }], broken: [] } as unknown as GithubData, NOW.getTime());
+    expect(level("ready")).toBe("quiet");
+    expect(level("failed")).toBe("alert");
+  });
+});
+
 describe("github activity", () => {
   const level = (fields: Partial<GithubData>) => githubProvider.activity!.level({} as never, { pulls: [], broken: [], ...fields } as GithubData, NOW.getTime());
   const open = (state: "failed" | "ready", updated: string) => ({ repo: "a", title: "t", url: "u", state, updated });

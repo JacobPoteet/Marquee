@@ -287,3 +287,36 @@ describe("standby tiles", () => {
   });
 });
 });
+
+describe("guests", () => {
+  const item = (id: string, size: Item["size"], more: Partial<Item> = {}): Item => ({ id, size, busy: null, level: "quiet", shrink: true, ...more });
+  const guest = (id: string, size: Item["size"], more: Partial<Item> = {}) => item(id, size, { standby: true, turn: true, ...more });
+  // Four large tiles leave a 2 by 4 strip on the right.
+  const home = ["a", "b", "c", "d"].map((id, i) => item(id, "large", i === 1 ? { busy: "large" } : {}));
+
+  it("sit in free cells and move nothing", () => {
+    const base = fit(home)!;
+    const seated = fit([...home, guest("g", "tall"), guest("h", "large")])!;
+    for (const id of ["a", "b", "c", "d"]) expect(seated[id]).toEqual(base[id]);
+    expect(seated.g!.size).toBe("tall");
+    expect(Object.keys(seated)).toContain("h");
+  });
+
+  it("keep the seat the server gave, take a smaller one when theirs is gone, and stay off a full wall", () => {
+    const free = fit([...home, guest("g", "tall")])!.g!;
+    const seat = { ...free, col: free.col + 1 };
+    expect(fit([...home, guest("g", "tall", { seat })])!.g).toEqual(seat);
+    const full = [...home, item("e", "large"), item("f", "wide"), item("i", "small")];
+    expect(fit([...full, guest("g", "tall", { seat })])!.g!.size).toBe("small");
+    expect(fit([...full, item("j", "small"), guest("g", "tall")])!.g).toBeUndefined();
+  });
+
+  it("take an idle tile's place at its size, and make way for a busy tile", () => {
+    const borrowed = fit([...home, guest("g", "small", { takes: "d" })])!;
+    expect(borrowed.d).toBeUndefined();
+    expect(borrowed.g!.size).toBe("large");
+    const busy = fit([...home, item("p", "large", { standby: true, level: "active", busy: "large" }), guest("g", "large", { seat: { size: "large", col: 2, row: 2 } })])!;
+    expect(busy.p!.size).toBe("large");
+    expect(busy.g).toEqual({ size: "large", col: 2, row: 2 });
+  });
+});

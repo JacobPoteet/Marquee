@@ -12,6 +12,8 @@ const DAY = 24 * 60 * MIN;
 const STARTING = 10 * MIN;
 // With nothing on for this long, the tile is idle.
 const IDLE_AHEAD = 12 * 60 * MIN;
+// A new event this close is news; a later one waits for the calendar's turn.
+const NEWS_AHEAD = 12 * 60 * MIN;
 
 export const calendarProvider: Provider<Calendar> = {
   every: (widget) => widget.every * MIN,
@@ -34,25 +36,22 @@ export const calendarProvider: Provider<Calendar> = {
     return { events, failed } satisfies CalendarData;
   },
   // Busy from `soon` minutes before an event to a few minutes after it
-  // starts. A standby calendar is busy, and so on the wall, while anything is
-  // coming up in its days. It rests as a small tile with the next event, and
-  // opens to its own size while an event starts or the director shows it off.
+  // starts. A standby calendar comes up at its own size for that.
   activity: {
-    level: (widget, data, now) => {
-      const events = (data as CalendarData).events;
-      if (events.some((event) => starting(widget, event, now))) return "active";
-      return widget.show === "standby" && upcoming(events, widget.days, now).length > 0 ? "active" : "quiet";
-    },
-    grow: (widget, data, spotlight) => {
-      if (widget.show !== "standby") return undefined;
-      if (spotlight || (data as CalendarData).events.some((event) => starting(widget, event, Date.now()))) return widget.size;
-      return "small";
-    },
+    level: (widget, data, now) => ((data as CalendarData).events.some((event) => starting(widget, event, now)) ? "active" : "quiet"),
+    grow: (widget) => (widget.show === "standby" ? widget.size : undefined),
   },
-  // Now and then, the days ahead, when there is more coming up than the
-  // small tile's one event.
-  spotlight: {
-    has: (widget, data, _memory, now) => widget.show === "standby" && upcoming((data as CalendarData).events, widget.days, now).length > 1,
+  // On standby, worth a turn while anything is coming up in its days.
+  turn: (widget, data, now) => upcoming((data as CalendarData).events, widget.days, now).length > 0,
+  // An event added, or moved, to the next twelve hours. The feed is read past
+  // the days shown, so one that drifts into them is already known.
+  news: (_widget, data, now) => {
+    const { events, failed } = data as CalendarData;
+    if (failed.length > 0) return null;
+    return events.map((event) => ({
+      key: `${event.id} ${event.start}`,
+      quiet: event.allDay || endMs(event) <= now || startMs(event) > now + NEWS_AHEAD,
+    }));
   },
   // Nothing on now and nothing timed in the next twelve hours: a standby
   // widget may have the tile.

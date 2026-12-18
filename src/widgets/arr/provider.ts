@@ -11,13 +11,17 @@ const LIBRARY_TTL = 15 * 60 * 1000;
 const UPCOMING_LIMIT = 8;
 const ADDED_LIMIT = 6;
 
+const justAdded = (data: unknown, now: number) => ((data as ArrData).added ?? []).filter((a) => now - Date.parse(a.at) < ADDED_MS);
+
 export const arrProvider: Provider<Arr> = {
   every: (widget) => widget.every * 1000,
   secret: ["sonarr.key", "radarr.key", "prowlarr.key"],
-  // Busy for 30 min after Sonarr or Radarr imports something.
+  // Busy for 30 min after Sonarr or Radarr imports something. On standby that
+  // is news instead: one turn at the front of the line.
   activity: {
-    level: (_widget, data, now) => ((data as ArrData).added ?? []).some((a) => now - Date.parse(a.at) < ADDED_MS) ? "active" : "quiet",
+    level: (widget, data, now) => (widget.show !== "standby" && justAdded(data, now).length > 0 ? "active" : "quiet"),
   },
+  news: (_widget, data, now) => justAdded(data, now).map((a) => ({ key: `${a.title} ${a.at}` })),
   // On a still wall, a large tile shows what Sonarr and Radarr have coming.
   spotlight: { has: (_widget, data) => (data as ArrData).upcoming.length > 0 },
   async fetch(widget, signal, memory): Promise<ArrData> {

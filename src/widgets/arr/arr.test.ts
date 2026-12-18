@@ -79,6 +79,11 @@ describe("arr provider", () => {
     const level = arrProvider.activity!.level;
     expect(level(arr, data, Date.now())).toBe("active");
     expect(level(arr, data, Date.now() + 31 * 60_000)).toBe("quiet");
+    // On standby an import is news, for as long as it is new.
+    const standby = { ...arr, show: "standby" as const };
+    expect(level(standby, data, Date.now())).toBe("quiet");
+    expect(arrProvider.news!(standby, data, Date.now())).toHaveLength(2);
+    expect(arrProvider.news!(standby, data, Date.now() + 31 * 60_000)).toEqual([]);
   });
 
   it("reads the big lists once per 15 minutes", async () => {

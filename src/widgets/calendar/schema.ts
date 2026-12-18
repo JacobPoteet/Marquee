@@ -15,8 +15,9 @@ export const calendarSchema = z.object({
   ...placement("tall"),
   title: z.string().default("Calendar"),
   calendars: z.array(feed).min(1),
-  // On standby by default: the tile is on the wall while anything is coming
-  // up in its days, and otherwise the clock says "Nothing on" under its date.
+  // On standby by default: the tile takes turns on the wall while anything is
+  // coming up in its days, and comes up for an event about to start or one
+  // just added. With nothing ahead the clock says "Nothing on" under its date.
   // `show: always` keeps the tile up.
   show: z.enum(showModes).default("standby"),
   // Today and the days after it, this many in all.

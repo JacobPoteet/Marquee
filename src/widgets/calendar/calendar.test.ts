@@ -158,33 +158,29 @@ describe("standby", () => {
     expect(upcoming([lunch], 1, new Date(2026, 11, 16, 13, 30).getTime())).toEqual([]);
   });
 
-  it("brings a standby calendar onto the wall while anything is coming up, and leaves one always on the wall quiet", () => {
-    expect(level("standby", [lunch])).toBe("active");
-    expect(level("standby", [yesterday, saturday])).toBe("quiet");
-    expect(level("always", [lunch])).toBe("quiet");
-  });
-
-  it("rests a standby calendar small, and opens it to its own size while an event starts or it is shown off", () => {
-    vi.useFakeTimers({ now, toFake: ["Date"] });
-    try {
-      const grow = (show: "standby" | "always", events: CalendarEvent[], spotlight = false) =>
-        calendarProvider.activity!.grow!({ show, size: "tall", days: 3, soon: 15 } as WidgetOf<"calendar">, { events, failed: [] }, spotlight);
-      expect(grow("standby", [lunch])).toBe("small");
-      expect(grow("standby", [lunch], true)).toBe("tall");
-      expect(grow("standby", [event(local(16, 9), local(16, 10))])).toBe("tall");
-      // One always on the wall grows the usual way.
-      expect(grow("always", [lunch], true)).toBeUndefined();
-    } finally {
-      vi.useRealTimers();
+  it("is worth a turn while anything is coming up, and busy only as an event starts", () => {
+    const turn = (events: CalendarEvent[]) => calendarProvider.turn!({ days: 3 } as WidgetOf<"calendar">, { events, failed: [] }, now);
+    expect(turn([lunch])).toBe(true);
+    expect(turn([yesterday, saturday])).toBe(false);
+    const starting = event(local(16, 9), local(16, 10));
+    for (const show of ["standby", "always"] as const) {
+      expect(level(show, [lunch])).toBe("quiet");
+      expect(level(show, [starting])).toBe("active");
     }
+    const grow = (show: "standby" | "always") => calendarProvider.activity!.grow!({ show, size: "tall" } as WidgetOf<"calendar">, { events: [starting], failed: [] });
+    expect(grow("standby")).toBe("tall");
+    expect(grow("always")).toBeUndefined();
   });
 
-  it("offers the days ahead to the spotlight only when there is more than the next event", () => {
-    const has = (show: "standby" | "always", events: CalendarEvent[]) =>
-      calendarProvider.spotlight!.has({ show, days: 3 } as WidgetOf<"calendar">, { events, failed: [] }, new Map(), now);
-    expect(has("standby", [lunch])).toBe(false);
-    expect(has("standby", [lunch, event(local(17, 9), local(17, 10))])).toBe(true);
-    expect(has("always", [lunch, event(local(17, 9), local(17, 10))])).toBe(false);
+  it("counts only timed events in the next twelve hours as news, and says nothing while a feed is down", () => {
+    const loud = (events: CalendarEvent[], failed: string[] = []) =>
+      calendarProvider.news!({ days: 3 } as WidgetOf<"calendar">, { events, failed }, now)?.filter((item) => !item.quiet).length;
+    expect(loud([lunch])).toBe(1);
+    expect(loud([yesterday, saturday, event("2026-12-16", "2026-12-17", true), event(local(17, 12), local(17, 13))])).toBe(0);
+    expect(loud([lunch], ["Work"])).toBeUndefined();
+    // A moved event is new again.
+    const key = (e: CalendarEvent) => calendarProvider.news!({ days: 3 } as WidgetOf<"calendar">, { events: [e], failed: [] }, now)![0]!.key;
+    expect(key({ ...lunch, start: local(16, 14) })).not.toBe(key(lunch));
   });
 
   it("puts Nothing on under the clock's date while the standby calendar has nothing coming up", () => {

@@ -1,8 +1,9 @@
 import { widgetId, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
+import { fit, itemsOf, type Layout, type Place } from "../shared/layout.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
 import { busySize, isTicker } from "../widgets/placement.ts";
 import type { Widget } from "../widgets/schemas.ts";
-import { Director, type DirectorOptions, type Grant, type Want } from "./director.ts";
+import { Director, type DirectorOptions, type Grant, type Room, type Want } from "./director.ts";
 
 // Runs every widget that has a provider. Each widget on the wall gets its own
 // timer, so one slow or dead API holds up nothing else. The runtime keeps the
@@ -28,6 +29,10 @@ type Instance = {
   running: boolean;
   // A wake came while a check ran, so another follows at once.
   again: boolean;
+  // Every news key seen so far and when, null before the first check, and the
+  // latest keys that were new, numbered.
+  seen: Map<string, number> | null;
+  news: { n: number; keys: ReadonlySet<string> } | null;
 };
 
 // A fetch gets its interval to finish, but never more than 15 s.
@@ -35,7 +40,14 @@ const MAX_FETCH_MS = 15_000;
 // How often levels are looked at again between fetches.
 const LEVEL_TICK_MS = 5_000;
 
-export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000, turns: 8 * 60_000 };
+// A news key gone from the data this long is forgotten.
+const FORGET_MS = 7 * 24 * 60 * 60_000;
+
+export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000, turns: 8 * 60_000, stay: 15 * 60_000 };
+
+// For a standby widget with nothing to fetch, such as bookmarks, so it takes
+// its turn like the others.
+const STILL: Provider = { every: () => 24 * 60 * 60_000, fetch: async () => undefined };
 
 export class WidgetRuntime {
   #providers: Providers;
@@ -46,6 +58,13 @@ export class WidgetRuntime {
   #director: Director;
   // For each standby widget, the ids of the tiles it may take, in order.
   #candidates = new Map<string, string[]>();
+  #rotate = true;
+  // Each page's widgets, its layout now and what that was fitted from, and
+  // the fits tried since the config changed.
+  #pages = new Map<string, readonly Widget[]>();
+  #layouts = new Map<string, Layout>();
+  #fitted = new Map<string, string>();
+  #fits = new Map<string, Layout | null>();
 
   constructor(providers: Providers, now: () => number = Date.now) {
     this.#providers = providers;
@@ -63,8 +82,14 @@ export class WidgetRuntime {
           idle: director.spotlight ? director.idle * 60_000 : 0,
           hold: director.hold * 60_000,
           turns: director.spotlight ? director.turns * 60_000 : 0,
+          stay: director.stay * 60_000,
         }
       : DIRECTOR_DEFAULTS;
+    this.#rotate = director?.spotlight ?? true;
+    this.#pages = new Map(config?.pages.map((page, p) => [String(p), page.widgets]));
+    this.#fits.clear();
+    this.#layouts.clear();
+    this.#fitted.clear();
     const wanted = new Map<string, Widget>();
     this.#candidates.clear();
     config?.pages.forEach((page, p) => {
@@ -72,6 +97,7 @@ export class WidgetRuntime {
         if (widget.show === "off") return;
         const provider = this.#providers[widget.type] as Provider | undefined;
         if (provider && (provider.enabled?.(widget) ?? true)) wanted.set(widgetId(p, w), widget);
+        else if (widget.show === "standby" && !isTicker(widget)) wanted.set(widgetId(p, w), widget);
         if (widget.show === "standby") this.#candidates.set(widgetId(p, w), candidates(page.widgets, w).map((i) => widgetId(p, i)));
       });
     });
@@ -129,24 +155,69 @@ export class WidgetRuntime {
 
   // Whether the widget has something worth showing off: its provider says
   // so, and the tile can grow or changes in place to show it. A standby
-  // widget can only while it rests on the wall.
+  // widget takes turns instead.
   #canShow(instance: Instance): boolean {
     const spotlight = instance.provider.spotlight;
     if (!spotlight || instance.state.status !== "ok") return false;
-    if (instance.widget.show === "standby") {
-      if (!this.#rests(instance)) return false;
-    } else if (!spotlight.inPlace && busySize(instance.widget) === null) return false;
+    if (instance.widget.show === "standby") return false;
+    if (!spotlight.inPlace && busySize(instance.widget) === null) return false;
     return spotlight.has(instance.widget, instance.state.data, instance.memory, this.#now());
   }
 
-  // A standby widget on the wall at a size its spotlight would change, such
-  // as a calendar showing only its next event.
-  #rests(instance: Instance): boolean {
-    const grow = instance.provider.activity?.grow;
-    const { data, level } = instance.state;
-    if (instance.widget.show !== "standby" || !grow || data === undefined || !level) return false;
-    return grow(instance.widget, data, false) !== grow(instance.widget, data, true);
+  // Whether a standby widget has something worth a turn. One that is up keeps
+  // its place through a failed check, and one that is off waits for a good one.
+  #hasTurn({ widget, provider, state }: Instance): boolean {
+    if (widget.show !== "standby" || isTicker(widget) || !widget.rotate || !this.#rotate) return false;
+    if (state.status !== "ok" && !(state.status === "stale" && state.turn)) return false;
+    const now = this.#now();
+    return provider.turn ? provider.turn(widget, state.data, now) : !(provider.idle?.(widget, state.data, now) ?? false);
   }
+
+  // Notes the keys a good check brought, and which of them are new.
+  #learn(instance: Instance, data: unknown): void {
+    const { widget, provider } = instance;
+    if (!provider.news || widget.show !== "standby" || isTicker(widget)) return;
+    const now = this.#now();
+    const items = provider.news(widget, data, now);
+    if (!items) return;
+    const seen = instance.seen;
+    const fresh = seen ? items.filter((item) => !item.quiet && !seen.has(item.key)).map((item) => item.key) : [];
+    if (fresh.length > 0) instance.news = { n: (instance.news?.n ?? 0) + 1, keys: new Set(fresh) };
+    const next = new Map([...(seen ?? [])].filter(([, at]) => now - at < FORGET_MS));
+    for (const { key } of items) next.set(key, now);
+    instance.seen = next;
+  }
+
+  // The number of the latest news, while the data still holds any of it.
+  #newsOf({ widget, provider, state, news }: Instance): number | undefined {
+    if (!news || !provider.news || state.status !== "ok") return undefined;
+    return provider.news(widget, state.data, this.#now())?.some((item) => !item.quiet && news.keys.has(item.key)) ? news.n : undefined;
+  }
+
+  // Seats the guests on a page by running the screens' own fitter. The same
+  // question comes every few seconds, so answers are kept until the wall moves.
+  #room: Room = (page, guests, granted) => {
+    const widgets = this.#pages.get(page);
+    if (!widgets) return new Map();
+    const items = itemsOf(widgets, (i) => `${page}.${i}`, (id) => {
+      const guest = guests.get(id);
+      if (guest) return { turn: true, ...guest };
+      const { level, takes } = granted(id);
+      const instance = this.#instances.get(id);
+      const grow = level !== "quiet" && instance?.state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, instance.state.data) : undefined;
+      return { level, takes, grow };
+    });
+    const key = JSON.stringify([items, this.#layouts.get(page)]);
+    let layout = this.#fits.get(key);
+    if (layout === undefined) {
+      if (this.#fits.size > 200) this.#fits.clear();
+      layout = fit(items, this.#layouts.get(page));
+      this.#fits.set(key, layout);
+    }
+    const seats = new Map<string, Place>();
+    for (const [id, { takes }] of guests) if (!takes && layout?.[id]) seats.set(id, layout[id]);
+    return seats;
+  };
 
   // Nothing on the tile worth looking at, from fresh data only: a tile that
   // is failing says something is wrong, and is never taken.
@@ -163,10 +234,16 @@ export class WidgetRuntime {
     delete next.grow;
     delete next.spotlight;
     delete next.takes;
+    delete next.turn;
+    delete next.seat;
+    delete next.next;
     if (grant.level !== "quiet") next.level = grant.level;
     if (grant.spotlight) next.spotlight = true;
     if (grant.takes) next.takes = grant.takes;
-    const grow = grant.level !== "quiet" && state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, state.data, grant.spotlight) : undefined;
+    if (grant.turn) next.turn = grant.turn;
+    if (grant.seat) next.seat = grant.seat;
+    if (grant.next) next.next = grant.next;
+    const grow = grant.level !== "quiet" && state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, state.data) : undefined;
     if (grow) next.grow = grow;
     return next;
   }
@@ -178,17 +255,20 @@ export class WidgetRuntime {
       [...this.#instances].map(([id, instance]): [string, Want] => {
         const want: Want = { level: instance.wanted, spotlight: this.#canShow(instance) };
         if (instance.provider.spotlight?.inPlace) want.inPlace = true;
-        const rests = this.#rests(instance);
-        if (rests) want.rests = true;
         if (this.#isIdle(instance)) want.idle = true;
-        // A standby widget resting small, or shown off for a moment, squeezes
-        // in beside the others rather than taking a whole tile's place.
         const standby = this.#candidates.get(id);
-        if (standby && !rests && !instance.state.spotlight) want.standby = standby;
+        if (standby) {
+          want.standby = standby;
+          if (this.#hasTurn(instance)) want.turn = true;
+          const news = this.#newsOf(instance);
+          if (news !== undefined) want.news = news;
+        }
         return [id, want];
       }),
     );
-    for (const [id, grant] of this.#director.step(wants, now)) {
+    const grants = this.#director.step(wants, now, this.#room);
+    this.#remember(grants);
+    for (const [id, grant] of grants) {
       const instance = this.#instances.get(id)!;
       const began = grant.spotlight && !instance.state.spotlight;
       const next = this.#granted(instance, instance.state, grant);
@@ -207,6 +287,27 @@ export class WidgetRuntime {
     }
   }
 
+  // Keeps each page's layout, so the next one moves as little as it can, as
+  // the screens do.
+  #remember(grants: ReadonlyMap<string, Grant>): void {
+    for (const [page, widgets] of this.#pages) {
+      if (![...this.#candidates.keys()].some((id) => id.startsWith(`${page}.`))) continue;
+      const items = itemsOf(widgets, (i) => `${page}.${i}`, (id) => {
+        const grant = grants.get(id);
+        const instance = this.#instances.get(id);
+        if (!grant || !instance) return undefined;
+        const grow = grant.level !== "quiet" && instance.state.data !== undefined ? instance.provider.activity?.grow?.(instance.widget, instance.state.data) : undefined;
+        return { ...grant, grow };
+      });
+      const key = JSON.stringify(items);
+      if (this.#fitted.get(page) === key) continue;
+      const layout = fit(items, this.#layouts.get(page));
+      if (layout) this.#layouts.set(page, layout);
+      else this.#layouts.delete(page);
+      this.#fitted.set(page, key);
+    }
+  }
+
   // Levels that age out, such as a top story, or wait out a rise or settle
   // time, change between fetches, so they are checked on a timer.
   #recheck(): void {
@@ -217,7 +318,7 @@ export class WidgetRuntime {
   }
 
   #watchLevels(): void {
-    const wanted = [...this.#instances.values()].some((i) => i.provider.activity || i.provider.spotlight);
+    const wanted = [...this.#instances.values()].some((i) => i.provider.activity || i.provider.spotlight || i.widget.show === "standby");
     if (wanted && !this.#tick) {
       this.#tick = setInterval(() => this.#recheck(), LEVEL_TICK_MS);
       this.#tick.unref?.();
@@ -228,7 +329,8 @@ export class WidgetRuntime {
   }
 
   #start(id: string, widget: Widget): void {
-    const provider = this.#providers[widget.type] as Provider;
+    const own = this.#providers[widget.type] as Provider | undefined;
+    const provider = own && (own.enabled?.(widget) ?? true) ? own : STILL;
     const every = Math.max(1000, provider.every(widget));
     const instance: Instance = {
       key: JSON.stringify(widget),
@@ -243,6 +345,8 @@ export class WidgetRuntime {
       wanted: "quiet",
       running: false,
       again: false,
+      seen: null,
+      news: null,
     };
     this.#instances.set(id, instance);
     this.#watchLevels();
@@ -294,11 +398,15 @@ export class WidgetRuntime {
     // The widget was removed or changed while the fetch ran.
     if (this.#instances.get(id) !== instance) return;
     this.#want(instance, next);
+    if (next.status === "ok") this.#learn(instance, next.data);
     // The tile keeps its grant until the director changes it.
     next = this.#granted(instance, next, {
       level: instance.state.level ?? "quiet",
       spotlight: instance.state.spotlight === true,
       ...(instance.state.takes && { takes: instance.state.takes }),
+      ...(instance.state.turn && { turn: instance.state.turn }),
+      ...(instance.state.seat && { seat: instance.state.seat }),
+      ...(instance.state.next && { next: instance.state.next }),
     });
     const changed = !sameView(instance.state, next);
     instance.state = next;
@@ -324,6 +432,9 @@ function sameView(a: WidgetState, b: WidgetState): boolean {
     a.grow === b.grow &&
     a.spotlight === b.spotlight &&
     a.takes === b.takes &&
+    a.turn === b.turn &&
+    a.next === b.next &&
+    JSON.stringify(a.seat) === JSON.stringify(b.seat) &&
     JSON.stringify(a.data) === JSON.stringify(b.data)
   );
 }

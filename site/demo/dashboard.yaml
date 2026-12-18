@@ -7,11 +7,12 @@ tiles: ivory
 # light, dark, or auto to follow the sun at the clock's place.
 theme: light
 # Ten times faster than the defaults (gap 20, hold 2), so you see the
-# director work in seconds. idle can go no lower than a minute.
+# director work in seconds. idle and stay can go no lower than a minute.
 director:
   gap: 2
   idle: 1
   hold: 0.5
+  stay: 1
 pages:
   - name: Home
     widgets:
@@ -81,25 +82,26 @@ pages:
         latitude: 39.1
         longitude: -94.6
         units: fahrenheit
-      # On standby: on the wall only for the Hawks' game, in place of Plex
-      # or the downloads when nothing is playing or downloading.
+      # The rest are on standby. They take turns in free room or an idle
+      # tile's place, and come up first for something new. This one stays up
+      # for the Hawks' game, in place of Plex or the downloads when nothing is
+      # playing or downloading.
       - type: sports
         size: wide
         teams: [nfl/HBR]
         replaces: [tautulli, qbittorrent]
         after: 3
-      # On standby: on the wall while a pull request is open.
+      # A pull request that opens is news.
       - type: github
         size: wide
         token: demo
         show: standby
-      # On standby: on the wall when the game draws a crowd.
+      # So is a crowd.
       - type: lunchspecial
         size: tall
         password: demo
         show: standby
-      # On standby too: on the wall when a meeting is near, in place of an
-      # idle tile.
+      # Up while a meeting is about to start.
       - type: calendar
         size: tall
         show: standby

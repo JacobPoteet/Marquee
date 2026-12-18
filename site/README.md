@@ -26,4 +26,4 @@ Every name, price and headline in `data.ts` is made up, apart from the Blender o
 
 ## The fitter comparison
 
-`page.ts` runs `fit` and `pack` from `src/client/layout.ts` on the demo's tiles. The left grid packs the sizes `fit` chose in listed order; the right grid is `fit` itself.
+`page.ts` runs `fit` and `pack` from `src/shared/layout.ts` on the demo's tiles. The left grid packs the sizes `fit` chose in listed order; the right grid is `fit` itself.

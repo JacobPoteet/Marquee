@@ -59,6 +59,8 @@ export const sportsProvider: Provider<Sports> = {
   },
   // No game on: a standby widget may have the tile.
   idle: (widget, data, now) => !(data as SportsData).games.some((game) => onNow(widget, game, now)),
+  // On standby, a team's next game or last result is worth a turn.
+  turn: (_widget, data) => (data as SportsData).games.length > 0,
   // A team logo from ESPN's image server, by a name the provider handed out.
   async asset(_widget, name, signal, memory) {
     const url = (memory.get("logos") as Map<string, string> | undefined)?.get(name);
