@@ -41,5 +41,6 @@ export type Plain = string | number | boolean | string[];
 export type Fields = Record<string, Plain>;
 export type FieldValue = Plain | Fields | Fields[] | null;
 
-// One change the widget menu makes to a widget.
-export type WidgetOp = { op: "show"; show: ShowMode } | { op: "set"; values: Record<string, FieldValue> } | { op: "move"; index: number };
+// One change the widget menu makes to a widget, or, with `stay`, to how long
+// every standby widget's turn lasts.
+export type WidgetOp = { op: "show"; show: ShowMode } | { op: "set"; values: Record<string, FieldValue> } | { op: "move"; index: number } | { op: "stay"; minutes: number };

@@ -2,7 +2,7 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "@fontsource-variable/instrument-sans/wght.css";
 import { parse } from "yaml";
-import { fit, homeLayout, pack, type Item, type Layout } from "../src/client/layout.ts";
+import { fit, homeLayout, pack, type Item, type Layout } from "../src/shared/layout.ts";
 import { configSchema } from "../src/shared/schema.ts";
 import { busySize, shapes, shrinkLast, span, type TileSize } from "../src/widgets/placement.ts";
 import type { EventName } from "./demo/data.ts";

@@ -1,3 +1,4 @@
+import type { Place } from "../shared/layout.ts";
 import type { TileSize } from "./placement.ts";
 import type { Widget, WidgetType, WidgetOf } from "./schemas.ts";
 
@@ -40,7 +41,20 @@ export type Provider<W extends Widget = Widget> = {
   // with nobody watching or markets that are shut, so a standby widget may
   // take its place. Widgets without it are never taken.
   idle?: (widget: W, data: unknown, now: number) => boolean;
+  // Whether a standby widget has something worth a turn on the wall, such as
+  // a calendar with an event coming up. Without it, a widget has unless `idle`.
+  turn?: (widget: W, data: unknown, now: number) => boolean;
+  // What is worth telling someone about, by keys that stay the same from one
+  // check to the next, such as a pull request's address. A key the runtime
+  // has not seen before puts a standby widget at the front of the line, for as
+  // long as the list still holds it. The first check only learns the keys, so
+  // a restart makes nothing new. `quiet` keys are learned and never news: an
+  // event next week that will one day be an event today. Null skips a check
+  // that saw only part of the picture, so the rest is not news a check later.
+  news?: (widget: W, data: unknown, now: number) => News[] | null;
 };
+
+export type News = { key: string; quiet?: boolean };
 
 // quiet: the tile keeps its configured size.
 // active: something is happening, such as a stream; the tile may grow.
@@ -61,11 +75,8 @@ export type Activity<W extends Widget = Widget> = {
   // The size the busy tile wants for this data, when it is not the usual
   // `busy: auto` size: one Plex stream wants a wide tile, not a large one.
   // Only `busy: auto` follows it, and only when it is larger than `size`,
-  // except on standby, where it is the size the tile comes onto the wall
-  // at: a calendar rests small with its next event. `spotlight` is set while
-  // the director shows the tile off; a standby widget that asks for another
-  // size then rests at the smaller one and may be shown off at the other.
-  grow?: (widget: W, data: unknown, spotlight?: boolean) => TileSize | undefined;
+  // except on standby, where it is the size the busy tile comes onto the wall at.
+  grow?: (widget: W, data: unknown) => TileSize | undefined;
 };
 
 // Something a widget can show off: the director grows its tile for a couple
@@ -109,4 +120,11 @@ export type WidgetState = {
   // For a standby widget on the wall: the id of the idle tile whose place it
   // takes. Absent while busy means it needs room of its own.
   takes?: string;
+  // Set while a standby widget is on the wall without being busy: `new` when
+  // it has news, `turn` when its turn came round. `seat` is the free cells it
+  // sits in, when it took no tile's place.
+  turn?: "new" | "turn";
+  seat?: Place;
+  // A standby widget's place in the line for the wall, from 1.
+  next?: number;
 };

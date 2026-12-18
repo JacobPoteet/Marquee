@@ -8,11 +8,13 @@ import { z } from "zod";
 // shrink while quiet to make room, unless `shrink` is false.
 //
 // `show` puts the widget on the wall always, on standby, or nowhere. A
-// standby widget keeps fetching but has no tile until its data makes it busy,
-// such as a tracked team's live game. It then takes the slot of an idle tile
+// standby widget keeps fetching and waits off the wall. It comes up while it
+// is busy, such as a tracked team's live game, when it has something new, and
+// otherwise when its turn comes round. Busy, it takes the slot of an idle tile
 // (Plex with no streams, markets shut), trying `replaces` in order: widget
 // types or titles. Without `replaces`, the last-listed idle tile goes first.
-// With no idle tile to take, quiet tiles shrink to make room.
+// With no idle tile to take, quiet tiles shrink to make room. For news or a
+// turn it sits in free cells, or an idle tile's slot, and shrinks nothing.
 
 export const tileSizes = ["small", "wide", "tall", "large"] as const;
 export type TileSize = (typeof tileSizes)[number];
@@ -31,9 +33,12 @@ export const placement = (size: TileSize) => ({
   // Whether the tile may give up room to a busy neighbour while it is quiet.
   shrink: z.boolean().default(true),
   show: z.enum(showModes).default("always"),
-  // For a standby widget: the tiles it may take while busy, in order, by
-  // widget type (tautulli) or title (Markets).
+  // For a standby widget: the idle tiles it may take the place of, in order,
+  // by widget type (tautulli) or title (Markets).
   replaces: z.array(z.string().min(1)).optional(),
+  // For a standby widget: whether it takes turns on the wall. Without turns it
+  // comes up only while it is busy or has something new.
+  rotate: z.boolean().default(true),
 });
 
 export const span: Record<TileSize, { w: number; h: number }> = {

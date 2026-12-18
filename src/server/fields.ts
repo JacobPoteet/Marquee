@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   busy: "Size when busy",
   shrink: "Shrinks to make room",
   replaces: "Takes the place of",
+  rotate: "Takes turns on the wall",
   verify_tls: "Check the TLS certificate",
   url: "Address",
   new_tab: "Open in a new tab",
@@ -194,6 +195,7 @@ export const widgetEdit = z.object({
     z.object({ op: z.literal("show"), show: z.enum(showModes) }),
     z.object({ op: z.literal("set"), values: z.record(z.string().regex(/^[a-z_]{1,40}$/), value) }),
     z.object({ op: z.literal("move"), index: z.number().int().min(0) }),
+    z.object({ op: z.literal("stay"), minutes: z.number().int().min(1).max(240) }),
   ]),
 });
 
@@ -205,6 +207,10 @@ export type WidgetEdit = z.infer<typeof widgetEdit>;
 export function applyWidgetEdit(text: string, edit: WidgetEdit): EditResult {
   const doc = parseDocument(text);
   if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
+  if (edit.op.op === "stay") {
+    doc.setIn(["director", "stay"], edit.op.minutes);
+    return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+  }
   const widgets = doc.getIn(["pages", edit.page, "widgets"], true);
   if (!isSeq(widgets)) return { ok: false, error: "Edit this page's widgets in dashboard.yaml" };
   const widget = widgets.items[edit.widget];

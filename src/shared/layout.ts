@@ -1,5 +1,6 @@
 import type { Level } from "../widgets/provider.ts";
-import { shrinkSteps, span, type TileSize } from "../widgets/placement.ts";
+import { area, busySize, isTicker, shapes, shrinkLast, shrinkSteps, span, type TileSize } from "../widgets/placement.ts";
+import type { Widget } from "../widgets/schemas.ts";
 
 // Space follows activity. Each widget has a home: where it sits when the
 // whole wall is quiet, packed in listed order the way CSS `row dense` would.
@@ -12,6 +13,11 @@ import { shrinkSteps, span, type TileSize } from "../widgets/placement.ts";
 // with no tile to take, it comes in like a tile that grows, at its busy size,
 // and quiet neighbours shrink to make room. A standby tile that finds no room
 // stays off the wall.
+//
+// A standby item up for a turn is a guest. It sits in cells no other tile
+// uses, or in an idle tile's place, and never moves or shrinks anything. The
+// server picks the guests and their seats; a screen whose layout differs finds
+// them the nearest thing to it. Both run this file.
 
 export const COLS = 6;
 export const ROWS = 4;
@@ -27,9 +33,46 @@ export type Item = {
   shapes?: readonly TileSize[];
   shrinkLast?: boolean;
   standby?: boolean;
-  // For a busy standby item: the id of the tile whose place it takes.
+  // For a standby item on the wall: the id of the tile whose place it takes.
   takes?: string;
+  // A standby item up for a turn, and the cells the server gave it.
+  turn?: boolean;
+  seat?: Place;
 };
+
+// What the fitter needs to know of a widget's state.
+export type Standing = { level?: Level; grow?: TileSize; takes?: string; turn?: unknown; seat?: Place };
+
+// The busy size, or the size the provider asks for under `busy: auto`. A
+// standby tile comes onto the wall at the size asked, smaller than its own or not.
+function busyFor(widget: Widget, grow: TileSize | undefined): TileSize | null {
+  if (!grow || widget.busy !== "auto") return busySize(widget);
+  if (widget.show === "standby") return grow;
+  return area(grow) > area(widget.size) ? grow : null;
+}
+
+// A page's widgets as the fitter takes them. Tickers and widgets switched off
+// have no tile in the grid.
+export function itemsOf(widgets: readonly Widget[], idOf: (index: number) => string, standing: (id: string) => Standing | undefined): Item[] {
+  return widgets.flatMap((widget, i): Item[] => {
+    if (isTicker(widget) || widget.show === "off") return [];
+    const id = idOf(i);
+    const { level = "quiet", grow, takes, turn, seat } = standing(id) ?? {};
+    const own = shapes[widget.type];
+    return [
+      {
+        id,
+        size: widget.size,
+        busy: busyFor(widget, grow),
+        level,
+        shrink: widget.shrink,
+        ...(own && { shapes: own }),
+        ...(shrinkLast.has(widget.type) && { shrinkLast: true }),
+        ...(widget.show === "standby" && { standby: true, ...(takes && { takes }), ...(turn ? { turn: true, ...(seat && { seat }) } : {}) }),
+      },
+    ];
+  });
+}
 
 type Spot = { col: number; row: number; mask: number };
 
@@ -106,10 +149,12 @@ export function fit(all: readonly Item[], previous?: Layout): Layout | null {
   const home = homeLayout(all);
   if (!home) return null;
 
-  // Each busy standby item that has a tile to take swaps into its place.
+  const up = (item: Item) => item.level !== "quiet" || item.turn === true;
+
+  // Each standby item on the wall that has a tile to take swaps into its place.
   const swaps = new Map<string, Item>();
   for (const item of all) {
-    if (item.standby && item.level !== "quiet" && item.takes && home[item.takes] && !swaps.has(item.takes)) swaps.set(item.takes, item);
+    if (item.standby && up(item) && item.takes && home[item.takes] && !swaps.has(item.takes)) swaps.set(item.takes, item);
   }
   const start: Layout = {};
   // From here on a tile's quiet size is its size at home, which an overfull
@@ -124,6 +169,9 @@ export function fit(all: readonly Item[], previous?: Layout): Layout | null {
   });
   const swapped = new Set([...swaps.values()].map((item) => item.id));
   const arriving = all.filter((item) => item.standby && item.level !== "quiet" && !swapped.has(item.id));
+  // Guests take what is left, so a busy tile keeps off their cells when it can.
+  const guests = all.filter((item) => item.standby && item.turn && item.level === "quiet" && !swapped.has(item.id));
+  const avoid = guests.reduce((mask, { id, seat }) => mask | maskOf(seat ?? previous?.[id]), 0);
   const arrives = new Set(arriving.map((item) => item.id));
   const pool = [...items, ...arriving];
   const listed = new Map(all.map((item, index) => [item.id, index]));
@@ -140,8 +188,8 @@ export function fit(all: readonly Item[], previous?: Layout): Layout | null {
     const present = pool.filter((item) => !arrives.has(item.id) || growing.has(item.id));
     // A standby tile is on the wall only while busy, so it arrives at its busy size.
     const options = present.map((item) => (growing.has(item.id) ? [item.busy ?? item.size] : [item.size]));
-    const first = solve(present, options, start, previous);
-    if (first) return first;
+    const first = solve(present, options, start, previous, avoid);
+    if (first) return seated(first, guests);
 
     const donors = donorOrder(present)
       .map((index) => ({ item: present[index]!, index }))
@@ -149,12 +197,41 @@ export function fit(all: readonly Item[], previous?: Layout): Layout | null {
     for (const { item, index } of donors) {
       for (const step of shrinkSteps(item.size, item.shapes)) {
         options[index] = step;
-        const found = solve(present, options, start, previous);
-        if (found) return found;
+        const found = solve(present, options, start, previous, avoid);
+        if (found) return seated(found, guests);
       }
     }
   }
-  return start;
+  return seated(start, guests);
+}
+
+const maskOf = (place: Place | undefined) => (place ? (spots[place.size].find((s) => s.col === place.col && s.row === place.row)?.mask ?? 0) : 0);
+
+// The layout with each guest in its seat, or, when that is taken or it has
+// none, the first free spot for its size or a smaller one. A guest with
+// nowhere to sit stays off the wall.
+function seated(layout: Layout, guests: readonly Item[]): Layout {
+  if (guests.length === 0) return layout;
+  const out = { ...layout };
+  let used = Object.values(layout).reduce((mask, place) => mask | maskOf(place), 0);
+  const sit = (id: string, place: Place) => {
+    out[id] = place;
+    used |= maskOf(place);
+  };
+  for (const { id, seat } of guests) {
+    const mask = maskOf(seat);
+    if (seat && mask && (mask & used) === 0) sit(id, seat);
+  }
+  for (const guest of guests) {
+    if (out[guest.id]) continue;
+    for (const size of [guest.size, ...shrinkSteps(guest.size, guest.shapes).flat()]) {
+      const spot = spots[size].find((s) => (s.mask & used) === 0);
+      if (!spot) continue;
+      sit(guest.id, { size, col: spot.col, row: spot.row });
+      break;
+    }
+  }
+  return out;
 }
 
 // A search stops after this many steps and keeps the best it found.
@@ -163,7 +240,7 @@ const BUDGET = 200_000;
 // Places every item at one of its sizes, at the lowest cost: how far each tile
 // moves from home, then how far from where it is now. An arriving standby
 // tile has no home, so it costs nothing wherever it lands the first time.
-function solve(items: readonly Item[], options: TileSize[][], home: Layout, previous: Layout | undefined): Layout | null {
+function solve(items: readonly Item[], options: TileSize[][], home: Layout, previous: Layout | undefined, avoid = 0): Layout | null {
   const candidates = items.map((item, i) => {
     const from = home[item.id];
     const now = previous?.[item.id] ?? from;
@@ -174,7 +251,7 @@ function solve(items: readonly Item[], options: TileSize[][], home: Layout, prev
         spots[size].map((spot) => ({
           size,
           spot,
-          cost: (from ? weight * distance(spot, from) : 0) + (now ? distance(spot, now) : 0),
+          cost: (from ? weight * distance(spot, from) : 0) + (now ? distance(spot, now) : 0) + count(spot.mask & avoid),
         })),
       )
       .sort((a, b) => a.cost - b.cost || a.spot.row - b.spot.row || a.spot.col - b.spot.col);
@@ -213,6 +290,13 @@ function solve(items: readonly Item[], options: TileSize[][], home: Layout, prev
     layout[item.id] = { size, col: spot.col, row: spot.row };
   });
   return layout;
+}
+
+// How many cells a mask covers.
+function count(mask: number): number {
+  let n = 0;
+  for (let rest = mask; rest; rest &= rest - 1) n++;
+  return n;
 }
 
 const distance = (a: { col: number; row: number }, b: { col: number; row: number }) => Math.abs(a.col - b.col) + Math.abs(a.row - b.row);

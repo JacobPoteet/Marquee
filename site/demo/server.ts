@@ -50,6 +50,8 @@ class DemoServer {
         next: undefined,
         asset: undefined,
         activity: activity && { ...activity, rise: faster(activity.rise), settle: faster(activity.settle) },
+        // Flicking a switch again is news again.
+        news: provider.news && ((widget, data, now) => provider.news!(widget, data, now)?.map((item) => ({ ...item, key: `${item.key} ${this.switches.pull} ${this.switches.crowd} ${this.switches.imported}` })) ?? null),
         listen: (_widget, { signal, wake }) => {
           this.#wakes.add(wake);
           signal.addEventListener("abort", () => this.#wakes.delete(wake));
@@ -129,15 +131,20 @@ class DemoServer {
     this.#write({ at: Date.now(), kind: "grant", text });
   }
 
-  // A standby widget comes onto the wall in an idle tile's place, or in room
-  // of its own, and leaves when it goes quiet.
+  // A standby widget comes onto the wall because it is busy, has news or its
+  // turn came round, in an idle tile's place or in free room.
   #noteStandby(id: string, index: number, state: WidgetState): void {
-    const where = state.level ? `on:${state.takes ?? ""}` : "off";
-    if ((this.#levels.get(id) ?? "off") === where) return;
+    const where = state.level || state.turn ? `${state.turn ?? "on"}:${state.takes ?? ""}` : "off";
+    const before = this.#levels.get(id) ?? "off";
+    if (before === where) return;
     this.#levels.set(id, where);
     const name = this.#names[index] ?? id;
     const taken = state.takes ? this.#names[Number(state.takes.split(".")[1])] : undefined;
-    const text = !state.level ? `${name} goes back on standby` : taken ? `${name} takes the idle ${taken} tile's place` : `${name} comes onto the wall, and quiet tiles shrink to make room`;
+    // News that has had its turn stays up as an ordinary one.
+    if (before.startsWith("new:") && state.turn === "turn") return;
+    const place = taken ? `in the idle ${taken} tile's place` : state.turn ? "in free room" : "and quiet tiles shrink to make room";
+    const text =
+      where === "off" ? `${name} goes back on standby` : state.turn === "new" ? `${name} has something new and comes up ${place}` : state.turn ? `${name} takes its turn ${place}` : `${name} comes onto the wall ${place}`;
     this.#write({ at: Date.now(), kind: "grant", text });
   }
 

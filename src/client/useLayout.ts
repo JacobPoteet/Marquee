@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
-import { area, busySize, isTicker, shapes, shrinkLast, type TileSize } from "../widgets/placement.ts";
-import { cellsAsked, COLS, fit, grewIn, homeLayout, ROWS, sameLayout, type Item, type Layout } from "./layout.ts";
+import { area, busySize, isTicker, type TileSize } from "../widgets/placement.ts";
+import { cellsAsked, COLS, fit, grewIn, homeLayout, itemsOf, ROWS, sameLayout, type Item, type Layout, type Standing } from "../shared/layout.ts";
 
 // At most one rearrangement this often; the rest wait in line. An alert
 // jumps the line. The server's director already spaces its changes by the
@@ -16,56 +16,37 @@ export const RING_MS = 10 * 60_000;
 // tile only switches to its busy view, in its place in the list.
 const PHONE = "(max-aspect-ratio: 1/1), (max-width: 700px)";
 
-// The busy size, or the size the provider asks for under `busy: auto`. A
-// standby tile comes onto the wall at the size asked, smaller than its own
-// or not: a calendar rests small with its next event.
-function busyFor(widget: Widget, grow: TileSize | undefined): TileSize | null {
-  if (!grow || widget.busy !== "auto") return busySize(widget);
-  if (widget.show === "standby") return grow;
-  return area(grow) > area(widget.size) ? grow : null;
-}
-
 export type Placement = { size: TileSize; col?: number; row?: number; ring: boolean };
 
 // `overfull` is set when the page asks for more cells than the grid has even
 // with every quiet tile at its smallest; the tiles then flow as CSS packs them.
 // `places` lines up with the page's widgets; a ticker has no place.
 // `hidden` holds the indexes of widgets with no tile now: switched off, on
-// standby with nothing to show, or giving up their place to a standby one.
+// standby and waiting, or giving up their place to a standby one.
 export type WallLayout = { places: Array<Placement | undefined>; hidden: ReadonlySet<number>; overfull: { asked: number; cells: number } | null };
 
 export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number, gapMs = REARRANGE_MS): WallLayout {
   const phone = useMedia(PHONE);
-  // Data arrives every few seconds, but the layout changes only with a level,
-  // so the fitter runs only when one does.
-  const levels = widgets.map((_, i) => states[widgetId(page, i)]?.level ?? "quiet").join(",");
-  // A tile in the spotlight grew to show off, not because something happened,
-  // so it gets no ring.
-  const shown = widgets.map((_, i) => (states[widgetId(page, i)]?.spotlight ? widgetId(page, i) : "")).join(",");
-  const grows = widgets.map((_, i) => states[widgetId(page, i)]?.grow ?? "").join(",");
-  const takes = widgets.map((_, i) => states[widgetId(page, i)]?.takes ?? "").join(",");
+  // Data arrives every few seconds, but the layout changes only with what
+  // the director granted, so the fitter runs only when that does.
+  const standings = JSON.stringify(
+    widgets.map((_, i): Standing => {
+      const { level, grow, takes, turn, seat } = states[widgetId(page, i)] ?? {};
+      return { level, grow, takes, turn: turn !== undefined, seat };
+    }),
+  );
+  // A tile in the spotlight grew to show off, and one up for its turn has
+  // nothing new, so neither gets a ring.
+  const shown = widgets
+    .map((_, i) => {
+      const state = states[widgetId(page, i)];
+      return state?.spotlight || state?.turn === "turn" ? widgetId(page, i) : "";
+    })
+    .join(",");
   const items = useMemo(() => {
-    const each = levels.split(",") as Item["level"][];
-    const wants = grows.split(",") as Array<TileSize | "">;
-    const taking = takes.split(",");
-    return widgets.flatMap((widget, i): Item[] =>
-      isTicker(widget) || widget.show === "off"
-        ? []
-        : [
-            {
-              id: widgetId(page, i),
-              size: widget.size,
-              busy: busyFor(widget, wants[i] || undefined),
-              level: each[i] ?? "quiet",
-              shrink: widget.shrink,
-              ...(shapes[widget.type] && { shapes: shapes[widget.type] }),
-              ...(shrinkLast.has(widget.type) && { shrinkLast: true }),
-              ...(widget.show === "standby" && { standby: true }),
-              ...(widget.show === "standby" && taking[i] && { takes: taking[i] }),
-            },
-          ],
-    );
-  }, [widgets, page, levels, grows, takes]);
+    const each = JSON.parse(standings) as Standing[];
+    return itemsOf(widgets, (i) => widgetId(page, i), (id) => each[Number(id.split(".")[1])]);
+  }, [widgets, page, standings]);
   // The wall's shape without levels: when it changes, the config did, and
   // the new layout applies at once.
   // A provider's `grow` changes with the data, so the shape reads the
@@ -139,15 +120,15 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     const found = new Map(items.map((item) => [item.id, place(item)]));
     return widgets.map((_, i) => found.get(widgetId(page, i)));
   };
-  // Without a grid to fit (a phone, or an overfull page), a busy standby
-  // tile shows in its place in the list and the tile it took steps aside.
+  // Without a grid to fit (a phone, or an overfull page), a standby tile that
+  // is up shows in its place in the list and the tile it took steps aside.
   const listHidden = () => {
     const out = new Set<number>();
-    const taken = new Set(items.flatMap((item) => (item.standby && item.level !== "quiet" && item.takes ? [item.takes] : [])));
+    const taken = new Set(items.flatMap((item) => (item.standby && (item.level !== "quiet" || item.turn) && item.takes ? [item.takes] : [])));
     widgets.forEach((widget, i) => {
       const id = widgetId(page, i);
       const item = items.find((it) => it.id === id);
-      if (widget.show === "off" || taken.has(id) || (item?.standby && item.level === "quiet")) out.add(i);
+      if (widget.show === "off" || taken.has(id) || (item?.standby && item.level === "quiet" && !item.turn)) out.add(i);
       if (isTicker(widget) && widget.show === "standby" && (states[id]?.level ?? "quiet") === "quiet") out.add(i);
     });
     return out;

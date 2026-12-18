@@ -23,8 +23,12 @@ export const lunchspecialProvider: Provider<Lunch> = {
   every: (widget) => widget.every * 1000,
   secret: ["password"],
   activity: {
-    level: (_widget, data) => ((data as LunchData).crowd ? "active" : "quiet"),
+    level: (widget, data) => (widget.show !== "standby" && (data as LunchData).crowd ? "active" : "quiet"),
   },
+  // On standby the week is worth a turn on any day, before the first game too,
+  // and a crowd is news once a day.
+  turn: () => true,
+  news: (_widget, data) => ((data as LunchData).crowd ? [{ key: `crowd after ${(data as LunchData).days.at(-1)?.date}` }] : []),
   // Nobody has played yet today, so a standby widget may have the tile.
   idle: (_widget, data) => (data as LunchData).started === 0,
   async fetch(widget, signal, memory) {

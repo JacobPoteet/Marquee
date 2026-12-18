@@ -72,7 +72,9 @@ export const configSchema = z.object({
   // spotlight for `hold` minutes. A tile that can show something else without
   // moving, such as the markets' movers or the clock's forecast, does so every
   // `turns` minutes for `hold`, whatever the rest of the wall is doing.
-  // `spotlight: false` keeps a still wall still and stops the turns.
+  // Standby widgets share the wall's free room in turns of `stay` minutes.
+  // `spotlight: false` keeps a still wall still and stops the turns; a standby
+  // widget then comes up only while it is busy or has something new.
   director: z
     .object({
       gap: z.number().min(0).default(20),
@@ -80,6 +82,7 @@ export const configSchema = z.object({
       idle: z.number().min(1).default(10),
       hold: z.number().min(0.5).default(2),
       turns: z.number().min(1).default(8),
+      stay: z.number().min(1).default(15),
     })
     .optional(),
 });

@@ -4829,6 +4829,17 @@ number-flow-react::part(number) {
   margin-top: 0.3rem;
 }
 
+.wm-stay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wm-stay .field {
+  width: auto;
+}
+
 .wm-label {
   padding: 0;
   font-size: 0.85rem;

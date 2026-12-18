@@ -14,9 +14,13 @@
 #   busy: large    the size while busy; auto (the default) is one step up,
 #                  none keeps the tile still
 #   shrink: false  never give up room to a busy neighbour
-#   show: standby  stay off the wall until busy, then take an idle tile's
-#                  place (Plex with nobody watching, markets shut); off
-#                  keeps the widget here with no tile
+#   show: standby  take turns on the wall with the other standby widgets, in
+#                  cells no tile uses or an idle tile's place (Plex with
+#                  nobody watching, markets shut), and come up first when
+#                  something happens or is new; off keeps the widget here
+#                  with no tile
+#   rotate: false  a standby widget that skips the turns, and comes up only
+#                  when something happens or is new
 #   replaces: [tautulli, Markets]  the tiles a standby widget may take, in
 #                  order, by type or title; unset, the last listed idle one
 
@@ -71,17 +75,18 @@ background:
 # seconds apart; a down service skips the line. After `idle` minutes with
 # nothing moving, a widget with something to show takes a turn in the
 # spotlight for `hold` minutes: what Sonarr and Radarr have coming, the
-# forecast when rain or snow is due, more headlines, the days ahead on a
-# calendar resting small. A tile that can show something else without
-# moving does so every `turns` minutes for `hold`, whatever else is going
-# on: the markets' movers or a fresh story, the clock's forecast, the next
-# camera. spotlight: false keeps a still wall still and stops the turns.
+# forecast when rain or snow is due, more headlines. A tile that can show
+# something else without moving does so every `turns` minutes for `hold`,
+# whatever else is going on: the markets' movers or a fresh story, the
+# clock's forecast, the next camera. Standby widgets share the wall's free room in turns of `stay`
+# minutes. spotlight: false keeps a still wall still and stops the turns.
 director:
   gap: 20
   spotlight: true
   idle: 10
   hold: 2
   turns: 8
+  stay: 15
 
 pages:
   - name: Home
@@ -245,12 +250,12 @@ pages:
       # address is under Settings, your calendar, Integrate calendar, "Secret
       # address in iCal format". Anyone with it can read the calendar, so it
       # goes in .env; the server never sends it to a screen. `name` labels a
-      # feed's events when there are several. The tile stands by until
-      # something is coming up in its days, then rests as a small tile with
-      # the next event, and now and then opens to `size` to show the days
-      # ahead; an event about to start opens it too. With nothing coming up
-      # the clock says "Nothing on" under its date. Uncomment once CAL_HOME
-      # is in .env.
+      # feed's events when there are several. The tile is on
+      # standby: it takes turns on the wall while something is coming up in
+      # its days, goes up first for an event added to the next 12 hours, and
+      # stays up while one is about to start. With nothing coming up the
+      # clock says "Nothing on" under its date. Uncomment once CAL_HOME is in
+      # .env.
       # - type: calendar
       #   size: tall
       #   days: 3
@@ -284,9 +289,10 @@ pages:
       # Scores from ESPN, which needs no key, for the teams you track. A team
       # is its league and ESPN's abbreviation: nfl/PIT, nhl/PIT, mlb/PIT,
       # nba/BOS, college-football/PSU (or ncaaf/PSU), epl/ARS, or any ESPN
-      # path such as soccer/ger.1/FCB. The tile waits on standby and comes
-      # onto the wall `before` minutes ahead of a game, in place of an idle
-      # tile, and leaves `after` minutes past the final. show: always keeps
+      # path such as soccer/ger.1/FCB. The tile is on standby: it takes turns
+      # with the next game and last result, and stays up from `before` minutes
+      # ahead of a game, in place of an idle tile, until `after` minutes past
+      # the final. show: always keeps
       # it up with each team's next game and last result. The Edit button
       # beside its name adds and removes teams once an edit code is set.
       # Commented out so the example makes no calls until you pick your teams.

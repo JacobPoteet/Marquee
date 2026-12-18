@@ -125,6 +125,16 @@ describe("summarise", () => {
     expect(summarise(empty).crowd).toBe(false);
   });
 
+  it("takes turns on standby, with a crowd as news once a day", () => {
+    const { widget: w } = widget("password: p, show: standby");
+    const crowd = summarise(report({ started: 30 }));
+    expect(lunchspecialProvider.activity!.level(w, crowd, 0)).toBe("quiet");
+    expect(lunchspecialProvider.news!(w, crowd, 0)).toEqual([{ key: "crowd after 2026-12-17" }]);
+    const none = summarise(report({ started: 0 }));
+    expect(lunchspecialProvider.news!(w, none, 0)).toEqual([]);
+    expect(lunchspecialProvider.turn!(w, none, 0)).toBe(true);
+  });
+
   it("is idle until the first game of the day", () => {
     const { widget: w } = widget("password: p");
     expect(lunchspecialProvider.idle!(w, summarise(report({ started: 0 })), 0)).toBe(true);

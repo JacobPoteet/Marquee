@@ -385,34 +385,84 @@ describe("standby", () => {
   });
 });
 
-describe("resting standby", () => {
-  // A calendar-like widget: on the wall while anything is coming up, small
-  // at rest and its own size when shown off.
-  const resting: Providers = {
-    tautulli: { every: () => 10_000, fetch: async () => ({}), idle: () => true },
-    clock: {
-      every: () => 10_000,
-      fetch: async () => ({}),
-      activity: { level: () => "active", grow: (widget, _d, spotlight) => (spotlight ? widget.size : "small") },
-      spotlight: { has: () => true },
-    },
-  };
-  const wall = `{ director: { gap: 0, idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [
-    { type: tautulli, url: "http://t", key: k },
-    { type: clock, size: tall, show: standby },
+describe("standby turns", () => {
+  const MIN = 60_000;
+  const items = (data: unknown) => (data as { items: string[] }).items;
+  // Four large tiles and a wide one leave two cells free, side by side.
+  const wall = (standby: string, director = "gap: 0") => `{ director: { ${director} }, pages: [{ name: Home, widgets: [
+    { type: bookmarks, size: large, groups: [] }, { type: bookmarks, size: large, groups: [] }, { type: bookmarks, size: large, groups: [] },
+    { type: bookmarks, size: large, groups: [] }, { type: bookmarks, size: large, groups: [] }, { type: bookmarks, size: wide, groups: [] },
+    ${standby}
   ] }] }`;
 
-  it("rests small without taking a tile, then is shown off at its own size, and rests again", async () => {
-    start(resting, wall);
+  it("seats widgets in free cells, waits with the rest, and swaps them in turn", async () => {
+    start({ clock: { every: () => 10_000, fetch: async () => ({}) } }, wall("{ type: clock, size: wide, show: standby }, { type: clock, size: small, show: standby }"));
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]).toMatchObject({ turn: "turn", seat: { size: "wide", col: 4, row: 3 } });
+    expect(runtime.states["0.6"]?.level).toBeUndefined();
+    expect(runtime.states["0.7"]).toMatchObject({ next: 1 });
+    await vi.advanceTimersByTimeAsync(15 * MIN);
+    expect(runtime.states["0.7"]).toMatchObject({ turn: "turn", seat: { size: "small" } });
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+  });
+
+  it("gives widgets with nothing to fetch a turn, and skips idle ones and rotate: false", async () => {
+    start(
+      { tautulli: { every: () => 10_000, fetch: async () => ({}), idle: () => true } },
+      wall('{ type: tautulli, size: small, show: standby, url: "http://t", key: k }, { type: search, size: small, show: standby, rotate: false }, { type: bookmarks, size: small, show: standby, groups: [] }'),
+    );
+    await vi.advanceTimersByTimeAsync(5 * MIN);
+    expect([6, 7, 8].map((i) => runtime.states[`0.${i}`]?.turn)).toEqual([undefined, undefined, "turn"]);
+  });
+
+  it("learns what is there on the first check, and treats only what comes later as news", async () => {
+    let list = ["old"];
+    start(
+      { clock: { every: () => 10_000, fetch: async () => ({ items: list }), news: (_w, d) => items(d).map((key) => ({ key, quiet: key.startsWith("later") })) } },
+      wall("{ type: clock, size: wide, show: standby, rotate: false }"),
+    );
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    list = ["old", "later"];
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    list = ["old", "later", "fresh"];
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.1"]).toMatchObject({ level: "active", grow: "small" });
-    expect(runtime.states["0.1"]?.takes).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(runtime.states["0.1"]).toMatchObject({ level: "active", grow: "tall", spotlight: true });
-    expect(runtime.states["0.1"]?.takes).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(runtime.states["0.1"]).toMatchObject({ level: "active", grow: "small" });
-    expect(runtime.states["0.1"]?.spotlight).toBeUndefined();
+    expect(runtime.states["0.6"]?.turn).toBe("new");
+    await vi.advanceTimersByTimeAsync(16 * MIN);
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    // Gone for a check and back again is not news.
+    list = ["old"];
+    await vi.advanceTimersByTimeAsync(10_000);
+    list = ["old", "fresh"];
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+  });
+
+  it("learns nothing from a check that saw only part of the picture", async () => {
+    let part = true;
+    start(
+      { clock: { every: () => 10_000, fetch: async () => ({ items: part ? null : ["a"] }), news: (_w, d) => items(d)?.map((key) => ({ key })) ?? null } },
+      wall("{ type: clock, size: wide, show: standby, rotate: false }"),
+    );
+    await vi.advanceTimersByTimeAsync(MIN);
+    part = false;
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+  });
+
+  it("keeps a still wall still with spotlight off, and a tile up through a failed check", async () => {
+    const still = { clock: { every: () => 10_000, fetch: async () => ({}) } };
+    start(still, wall("{ type: clock, size: wide, show: standby }", "gap: 0, spotlight: false"));
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    runtime.close();
+    let fails = false;
+    start({ clock: { every: () => 10_000, fetch: async () => { if (fails) throw new Error("down"); return {}; } } }, wall("{ type: clock, size: wide, show: standby }"));
+    await vi.advanceTimersByTimeAsync(MIN);
+    fails = true;
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(runtime.states["0.6"]).toMatchObject({ status: "stale", turn: "turn" });
   });
 });
 
