@@ -21,3 +21,9 @@ command = "Start-Process http://localhost:5173"
 [[task]]
 name = "open prod"
 command = "Start-Process http://localhost:3000"
+
+# Copies this checkout's keys into the installed app's .env. Ports, the open
+# edit gate and dashboard.yaml stay as each copy has them.
+[[task]]
+name = "sync keys to installed"
+command = "node tools/sync-env.ts"
