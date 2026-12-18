@@ -1976,6 +1976,16 @@
           "default": 15,
           "type": "number",
           "minimum": 1
+        },
+        "clutter": {
+          "default": "balanced",
+          "type": "string",
+          "enum": [
+            "minimal",
+            "light",
+            "balanced",
+            "full"
+          ]
         }
       },
       "additionalProperties": false

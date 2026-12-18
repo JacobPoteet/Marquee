@@ -23,13 +23,18 @@ import { levels, type Level } from "../widgets/provider.ts";
 // the standby widget takes another or, with none, the screens make room by
 // shrinking quiet tiles.
 //
-// News, or its turn: it comes up as a guest, for `stay`. Guests sit in cells
-// no tile uses, or borrow an idle tile's place, and nothing shrinks for them.
-// News goes to the front of the line and may cut another guest's turn short;
-// after that, whoever has been off the wall longest goes first. A guest whose
-// turn is over stays until someone needs its room, except in a borrowed
-// place, which goes back to its tile for as long again. One guest comes up at
-// a time, and turns that push another out are a fifth of `stay` apart.
+// News, or its turn: it comes up as a guest, for `stay` or longer. Guests sit
+// in cells no tile uses, or borrow an idle tile's place, and nothing shrinks
+// for them. A borrowed place goes back to its tile after `stay`, for as long
+// again.
+//
+// Guests drift rather than swap. A page makes one move at a time: the next in
+// line comes up, or the oldest guest whose turn is over leaves. After each
+// move it waits an uneven while, so a tile leaves some minutes before or after
+// another arrives, and the number up wanders between one and `atOnce`. The
+// rest of the wall stays empty. A busy standby widget counts towards the
+// number. News waits for none of this: it comes up at once, beside the others
+// where it fits, or else in place of the oldest.
 
 export type Want = {
   level: Level;
@@ -47,7 +52,7 @@ export type Want = {
   news?: number;
 };
 export type Grant = { level: Level; spotlight: boolean; takes?: string; turn?: "new" | "turn"; seat?: Place; next?: number };
-export type DirectorOptions = { gap: number; idle: number; hold: number; turns: number; stay?: number };
+export type DirectorOptions = { gap: number; idle: number; hold: number; turns: number; stay?: number; atOnce?: number; random?: () => number };
 
 // Where a page's guests would sit, given the levels granted now: a seat for
 // each one there is room for. A guest that has a seat keeps it while it can.
@@ -56,6 +61,9 @@ export type Room = (page: string, guests: Seats, granted: (id: string) => { leve
 
 const NO_ROOM: Room = () => new Map();
 const STAY = 15 * 60_000;
+const AT_ONCE = 3;
+// The wait between two moves of a page's guests, as shares of `stay`.
+const PAUSE = { least: 0.15, most: 0.5 };
 
 // A standby widget up without being busy. `news` is the piece it shows, until
 // it has had its whole turn.
@@ -85,8 +93,12 @@ export class Director {
   #guests = new Map<string, Guest>();
   #lastUp = new Map<string, number>();
   #told = new Map<string, number>();
-  // When each page last had a guest come up, and each borrowed tile came back.
+  // When each page last had a guest come or go, when it may next, and when
+  // each borrowed tile came back.
   #lastGuest = new Map<string, number>();
+  #nextMove = new Map<string, number>();
+  // Pages with more guests up than a lower `atOnce` allows.
+  #trim = new Set<string>();
   #back = new Map<string, number>();
   #line = new Map<string, string[]>();
   #started: number;
@@ -96,7 +108,13 @@ export class Director {
     this.#started = now;
   }
 
+  // A new `atOnce` shows at once: the next move comes straight away, and any
+  // guests too many leave without finishing their turns.
   set options(options: DirectorOptions) {
+    if (options.atOnce !== this.#options.atOnce) {
+      this.#nextMove.clear();
+      this.#trim = new Set(this.#line.keys());
+    }
     this.#options = options;
   }
 
@@ -162,21 +180,27 @@ export class Director {
     return new Set([...this.#takes.values(), ...[...this.#guests.values()].flatMap((guest) => guest.takes ?? [])]);
   }
 
-  // Ends turns, then lets at most one standby widget up.
+  // Takes down guests that cannot stay, then makes at most one move.
   #stepGuests(page: string, ids: string[], wants: ReadonlyMap<string, Want>, now: number, room: Room): void {
-    const { gap, stay = STAY } = this.#options;
+    const { gap, stay = STAY, atOnce = AT_ONCE, random = Math.random } = this.#options;
     const quiet = (id: string) => (this.#granted.get(id) ?? "quiet") === "quiet" && this.#spotlight.get(page)?.id !== id && !this.#turns.has(id);
     const seats = (guests: Seats) => room(page, guests, (id) => ({ level: this.#granted.get(id) ?? "quiet", takes: this.#takes.get(id) }));
     const hasNews = (id: string) => wants.get(id)!.news !== undefined && this.#told.get(id) !== wants.get(id)!.news;
     const up = () => new Map(ids.flatMap((id) => (this.#guests.has(id) ? [[id, this.#guests.get(id)!] as const] : [])));
     const busyTakes = new Set(this.#takes.values());
     const lends = (tile: string) => wants.get(tile)?.idle === true && quiet(tile) && !busyTakes.has(tile);
+    const pause = () => {
+      const { least, most } = PAUSE;
+      this.#lastGuest.set(page, now);
+      this.#nextMove.set(page, now + stay * (least + (most - least) * random()));
+    };
     // A guest sent off before its turn is over keeps its old place in line.
     const leave = (id: string) => {
       const guest = this.#guests.get(id)!;
       if (now - guest.since >= stay) this.#lastUp.set(id, now);
       if (guest.takes) this.#back.set(guest.takes, now);
       this.#guests.delete(id);
+      pause();
     };
 
     for (const id of ids) if (wants.get(id)!.standby && !quiet(id)) this.#lastUp.set(id, now);
@@ -209,71 +233,81 @@ export class Director {
         return want.standby && want.level === "quiet" && quiet(id) && !this.#guests.has(id) && (want.turn || hasNews(id));
       })
       .sort((a, b) => Number(hasNews(b)) - Number(hasNews(a)) || (this.#lastUp.get(a) ?? -1) - (this.#lastUp.get(b) ?? -1));
-    this.#admit(waiting(), { page, now, gap, stay, seats, hasNews, lends, up, leave, wants });
+    const enter = (id: string, place: Pick<Guest, "seat" | "takes">) => {
+      this.#guests.set(id, { since: now, ...(hasNews(id) && { news: wants.get(id)!.news! }), ...place });
+      pause();
+    };
+    // Where a widget would go beside these guests, if anywhere. It waits for
+    // the size it gets with the free room to itself, rather than squeezing
+    // into a smaller gap.
+    const placeFor = (id: string, guests: Map<string, Guest>): Pick<Guest, "seat" | "takes"> | undefined => {
+      const size = seats(new Map([[id, {}]])).get(id)?.size;
+      const seat = seats(new Map<string, { seat?: Place; takes?: string }>([...guests, [id, {}]])).get(id);
+      if (seat && seat.size === size) return { seat };
+      const taken = new Set([...guests.values()].flatMap((guest) => guest.takes ?? []));
+      const tile = wants.get(id)!.standby!.find((t) => t !== id && lends(t) && !taken.has(t) && (hasNews(id) || now - (this.#back.get(t) ?? -Infinity) >= stay));
+      return tile ? { takes: tile } : undefined;
+    };
+
+    const still = now - Math.max(this.#lastGuest.get(page) ?? -Infinity, this.#lastChange.get(page) ?? -Infinity) >= gap;
+    const busy = ids.filter((id) => wants.get(id)!.standby && !quiet(id)).length;
+    const line = waiting();
+    const news = line.filter(hasNews);
+    if (still && news.length > 0) this.#tell(news, { limit: Math.max(1, atOnce + 1 - busy), up, placeFor, enter, leave });
+    else if (still && (this.#trim.has(page) || now >= (this.#nextMove.get(page) ?? -Infinity))) {
+      const guests = up();
+      const limit = atOnce - busy;
+      const trim = this.#trim.has(page) && guests.size > Math.max(0, limit);
+      if (!trim) this.#trim.delete(page);
+      // Whoever is next keeps its claim when there is no room yet: a guest
+      // leaves for it, and nobody smaller slips in ahead.
+      const next = line.find((id) => placeFor(id, new Map()));
+      const place = next && placeFor(next, guests);
+      const oldest = [...guests].filter(([, guest]) => guest.news === undefined && (trim || now - guest.since >= stay)).sort((a, b) => a[1].since - b[1].since)[0]?.[0];
+      const mustLeave = guests.size > Math.max(0, limit) || (guests.size > 0 && next !== undefined && (!place || limit <= 1));
+      // With two or more up, the next move is as likely to be a tile leaving,
+      // except on a wall that takes as many as fit.
+      const leaves = mustLeave || (atOnce !== Infinity && guests.size > 1 && (guests.size >= limit || random() < 0.5));
+      if (leaves) {
+        if (oldest) leave(oldest);
+        else if (guests.size < limit && place) pause();
+      } else if (place && guests.size < limit) enter(next, place);
+    }
     // Asked again, since whoever came up may have sent others back to wait.
     this.#line.set(page, waiting());
   }
 
-  // The first in line there is room for. Only the one at the front, or one
-  // with news, may push others out, so a small widget never jumps the line by
-  // pushing, though it may fill a gap the first one is too big for.
-  #admit(
-    line: readonly string[],
+  // Brings up the first piece of news there is room for. One guest more than
+  // usual may be up for it; past that, or with no room, the oldest turns end.
+  #tell(
+    news: readonly string[],
     at: {
-      page: string;
-      now: number;
-      gap: number;
-      stay: number;
-      seats: (guests: Seats) => ReadonlyMap<string, Place>;
-      hasNews: (id: string) => boolean;
-      lends: (tile: string) => boolean;
+      limit: number;
       up: () => Map<string, Guest>;
+      placeFor: (id: string, guests: Map<string, Guest>) => Pick<Guest, "seat" | "takes"> | undefined;
+      enter: (id: string, place: Pick<Guest, "seat" | "takes">) => void;
       leave: (id: string) => void;
-      wants: ReadonlyMap<string, Want>;
     },
   ): void {
-    const { page, now, gap, stay, seats, hasNews, lends, up, leave, wants } = at;
-    const sinceGuest = now - (this.#lastGuest.get(page) ?? -Infinity);
-    if (Math.min(sinceGuest, now - (this.#lastChange.get(page) ?? -Infinity)) < gap) return;
-    const enter = (id: string, place: Pick<Guest, "seat" | "takes">) => {
-      this.#guests.set(id, { since: now, ...(hasNews(id) && { news: wants.get(id)!.news! }), ...place });
-      this.#lastGuest.set(page, now);
-    };
-
-    for (const [i, id] of line.entries()) {
-      const news = hasNews(id);
-      // The size it gets with the free room to itself, so it waits for that
-      // rather than squeezing into a smaller gap.
-      const size = seats(new Map([[id, {}]])).get(id)?.size;
-      const seatBeside = (guests: Map<string, Guest>) => {
-        const seat = seats(new Map<string, { seat?: Place; takes?: string }>([...guests, [id, {}]])).get(id);
-        return seat && seat.size === size ? seat : undefined;
+    const { limit, up, placeFor, enter, leave } = at;
+    const guests = up();
+    const out = [...guests].filter(([, guest]) => guest.news === undefined).sort((a, b) => a[1].since - b[1].since).map(([id]) => id);
+    for (const id of news) {
+      const without = (gone: readonly string[]) => {
+        const rest = new Map([...guests].filter(([other]) => !gone.includes(other)));
+        return rest.size < limit ? placeFor(id, rest) : undefined;
       };
-      const guests = up();
-      const free = seatBeside(guests);
-      if (free) return enter(id, { seat: free });
-
-      const taken = this.#takenTiles();
-      const tile = wants.get(id)!.standby!.find((t) => t !== id && lends(t) && !taken.has(t) && (news || now - (this.#back.get(t) ?? -Infinity) >= stay));
-      if (tile) return enter(id, { takes: tile });
-
-      if (!size || !(news || (i === 0 && sinceGuest >= stay / 5))) continue;
-      const out = [...guests]
-        .filter(([, guest]) => guest.seat && guest.news === undefined && (news || now - guest.since >= stay))
-        .sort((a, b) => a[1].since - b[1].since)
-        .map(([other]) => other);
-      const without = (gone: readonly string[]) => seatBeside(new Map([...guests].filter(([other]) => !gone.includes(other))));
-      const enough = out.findIndex((_, n) => without(out.slice(0, n + 1)));
-      if (enough < 0) continue;
-      // Spare any whose cells turn out not to be needed.
-      let gone = out.slice(0, enough + 1);
-      for (const other of [...gone]) {
+      const enough = Array.from({ length: out.length + 1 }, (_, n) => out.slice(0, n)).find(without);
+      if (!enough) continue;
+      // Spare any whose place turns out not to be needed.
+      let gone = enough;
+      for (const other of enough) {
         const fewer = gone.filter((g) => g !== other);
         if (without(fewer)) gone = fewer;
       }
-      const seat = without(gone)!;
+      const place = without(gone)!;
       for (const other of gone) leave(other);
-      return enter(id, { seat });
+      return enter(id, place);
     }
   }
 

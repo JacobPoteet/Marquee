@@ -61,7 +61,7 @@ export function App() {
   return (
     <>
       <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} place={place} edit={edit} />
-      {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} stay={config?.director?.spotlight === false ? null : (config?.director?.stay ?? 15)} edit={edit} />}
+      {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} turns={config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }} edit={edit} />}
       <SettingsButton state={desktop.state} asked={desktop.asked} />
       {config?.pages[0] && (
         <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>

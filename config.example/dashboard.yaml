@@ -78,8 +78,10 @@ background:
 # forecast when rain or snow is due, more headlines. A tile that can show
 # something else without moving does so every `turns` minutes for `hold`,
 # whatever else is going on: the markets' movers or a fresh story, the
-# clock's forecast, the next camera. Standby widgets share the wall's free room in turns of `stay`
-# minutes. spotlight: false keeps a still wall still and stops the turns.
+# clock's forecast, the next camera. Standby widgets come and go at uneven moments in
+# the wall's free room, each for `stay` minutes or longer. clutter: minimal,
+# light, balanced or full is how much of the room they fill.
+# spotlight: false keeps a still wall still and stops the turns.
 director:
   gap: 20
   spotlight: true
@@ -87,6 +89,7 @@ director:
   hold: 2
   turns: 8
   stay: 15
+  clutter: balanced
 
 pages:
   - name: Home

@@ -5,6 +5,7 @@ import { widgetSchema, type WidgetType } from "../widgets/schemas.ts";
 import type { EditResult } from "../widgets/bookmarks/edit.ts";
 import { showModes } from "../widgets/placement.ts";
 import type { Field, FieldValue, Fields, Plain, WidgetFields } from "../shared/fields.ts";
+import { CLUTTER } from "../shared/schema.ts";
 
 // The widget menu's settings forms, built from each widget type's schema, and
 // the edits the menu makes. A form never holds a secret: a field a provider
@@ -195,7 +196,7 @@ export const widgetEdit = z.object({
     z.object({ op: z.literal("show"), show: z.enum(showModes) }),
     z.object({ op: z.literal("set"), values: z.record(z.string().regex(/^[a-z_]{1,40}$/), value) }),
     z.object({ op: z.literal("move"), index: z.number().int().min(0) }),
-    z.object({ op: z.literal("stay"), minutes: z.number().int().min(1).max(240) }),
+    z.object({ op: z.literal("turns"), stay: z.number().int().min(1).max(240).optional(), clutter: z.enum(CLUTTER).optional() }),
   ]),
 });
 
@@ -207,8 +208,8 @@ export type WidgetEdit = z.infer<typeof widgetEdit>;
 export function applyWidgetEdit(text: string, edit: WidgetEdit): EditResult {
   const doc = parseDocument(text);
   if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  if (edit.op.op === "stay") {
-    doc.setIn(["director", "stay"], edit.op.minutes);
+  if (edit.op.op === "turns") {
+    for (const key of ["stay", "clutter"] as const) if (edit.op[key] !== undefined) doc.setIn(["director", key], edit.op[key]);
     return { ok: true, text: doc.toString({ lineWidth: 0 }) };
   }
   const widgets = doc.getIn(["pages", edit.page, "widgets"], true);

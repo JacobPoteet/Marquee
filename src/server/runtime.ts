@@ -1,4 +1,4 @@
-import { widgetId, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
+import { widgetId, type Clutter, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
 import { fit, itemsOf, type Layout, type Place } from "../shared/layout.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
 import { busySize, isTicker } from "../widgets/placement.ts";
@@ -43,7 +43,9 @@ const LEVEL_TICK_MS = 5_000;
 // A news key gone from the data this long is forgotten.
 const FORGET_MS = 7 * 24 * 60 * 60_000;
 
-export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000, turns: 8 * 60_000, stay: 15 * 60_000 };
+export const DIRECTOR_DEFAULTS: DirectorOptions = { gap: 20_000, idle: 10 * 60_000, hold: 2 * 60_000, turns: 8 * 60_000, stay: 15 * 60_000, atOnce: 3 };
+// The most standby widgets up together at each `clutter`.
+const AT_ONCE: Record<Clutter, number> = { minimal: 1, light: 2, balanced: 3, full: Infinity };
 
 // For a standby widget with nothing to fetch, such as bookmarks, so it takes
 // its turn like the others.
@@ -83,6 +85,7 @@ export class WidgetRuntime {
           hold: director.hold * 60_000,
           turns: director.spotlight ? director.turns * 60_000 : 0,
           stay: director.stay * 60_000,
+          atOnce: AT_ONCE[director.clutter],
         }
       : DIRECTOR_DEFAULTS;
     this.#rotate = director?.spotlight ?? true;
