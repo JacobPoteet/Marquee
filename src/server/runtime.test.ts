@@ -395,13 +395,13 @@ describe("standby turns", () => {
     ${standby}
   ] }] }`;
 
-  it("seats widgets in free cells, waits with the rest, and swaps them in turn", async () => {
+  it("seats widgets in free cells, waits with the rest, and brings the next up a while after one leaves", async () => {
     start({ clock: { every: () => 10_000, fetch: async () => ({}) } }, wall("{ type: clock, size: wide, show: standby }, { type: clock, size: small, show: standby }"));
     await vi.advanceTimersByTimeAsync(MIN);
     expect(runtime.states["0.6"]).toMatchObject({ turn: "turn", seat: { size: "wide", col: 4, row: 3 } });
     expect(runtime.states["0.6"]?.level).toBeUndefined();
     expect(runtime.states["0.7"]).toMatchObject({ next: 1 });
-    await vi.advanceTimersByTimeAsync(15 * MIN);
+    await vi.advanceTimersByTimeAsync(23 * MIN);
     expect(runtime.states["0.7"]).toMatchObject({ turn: "turn", seat: { size: "small" } });
     expect(runtime.states["0.6"]?.turn).toBeUndefined();
   });

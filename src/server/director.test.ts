@@ -177,7 +177,8 @@ describe("director", () => {
     };
     const guest = (more: Partial<Want> = {}): Want => ({ level: "quiet", spotlight: false, standby: [], turn: true, ...more });
     const upOf = (grants: Map<string, Grant>) => Object.fromEntries([...grants].flatMap(([id, g]) => (g.turn ? [[id, g.takes ?? `${g.turn}@${g.seat?.col}`]] : [])));
-    const make = () => new Director({ gap: 20 * S, idle: 0, hold: 0, turns: 0, stay: 15 * MIN }, 0);
+    // A fixed roll: the wait after each move is 15 * 0.325, just under 5 minutes.
+    const make = (atOnce = 3, random = () => 0.5) => new Director({ gap: 20 * S, idle: 0, hold: 0, turns: 0, stay: 15 * MIN, atOnce, random }, 0);
     // Steps every five seconds, as the runtime does, and returns the last grants.
     const run = (director: Director, wants: Map<string, Want>, room: Room, from: number, to: number) => {
       let grants = new Map<string, Grant>();
@@ -185,20 +186,85 @@ describe("director", () => {
       return grants;
     };
 
-    it("fills the free room one at a time, then swaps in whoever has waited longest", () => {
-      const director = make();
+    it("brings tiles up and takes the oldest down at separate moments, up to the number allowed", () => {
+      const director = make(2);
       const wants = new Map([["0.a", guest()], ["0.b", guest()], ["0.c", guest()]]);
-      expect(upOf(director.step(wants, 0, strip(2)))).toEqual({ "0.a": "turn@0" });
-      expect(upOf(run(director, wants, strip(2), 5 * S, 15 * S))).toEqual({ "0.a": "turn@0" });
-      const full = run(director, wants, strip(2), 20 * S, 14 * MIN);
-      expect(upOf(full)).toEqual({ "0.a": "turn@0", "0.b": "turn@1" });
-      expect(full.get("0.c")!.next).toBe(1);
-      const swapped = run(director, wants, strip(2), 14 * MIN, 15 * MIN);
-      expect(upOf(swapped)).toEqual({ "0.b": "turn@1", "0.c": "turn@0" });
-      expect(swapped.get("0.a")!.next).toBe(1);
-      // The next swap waits a fifth of a turn, though 0.b's is over.
-      expect(upOf(run(director, wants, strip(2), 15 * MIN + 5 * S, 17 * MIN))).toEqual({ "0.b": "turn@1", "0.c": "turn@0" });
-      expect(upOf(run(director, wants, strip(2), 17 * MIN, 18 * MIN))).toEqual({ "0.a": "turn@1", "0.c": "turn@0" });
+      const at = (from: number, to: number) => upOf(run(director, wants, strip(8), from * MIN, to * MIN));
+      expect(at(0, 4)).toEqual({ "0.a": "turn@0" });
+      expect(at(4, 14)).toEqual({ "0.a": "turn@0", "0.b": "turn@1" });
+      // The oldest leaves and nothing takes its place for a while.
+      expect(at(14, 15)).toEqual({ "0.b": "turn@1" });
+      expect(at(15, 19)).toEqual({ "0.b": "turn@1" });
+      expect(at(19, 20)).toEqual({ "0.b": "turn@1", "0.c": "turn@0" });
+      expect(at(20, 25)).toEqual({ "0.c": "turn@0" });
+      expect(at(25, 30)).toEqual({ "0.a": "turn@1", "0.c": "turn@0" });
+    });
+
+    it("makes one move at a time, wanders between one and the number allowed, and leaves room empty", () => {
+      // A small seeded generator, so a failure repeats.
+      let seed = 7;
+      const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+      const director = make(3, random);
+      const wants = new Map(["0.a", "0.b", "0.c", "0.d", "0.e"].map((id) => [id, guest()]));
+      let before: string[] = [];
+      let moved = 0;
+      const waits = new Set<number>();
+      const seen = new Map<number, number>();
+      for (let t = 0; t < 24 * 60 * MIN; t += 5 * S) {
+        const up = Object.keys(upOf(director.step(wants, t, strip(8))));
+        const changed = [...up.filter((id) => !before.includes(id)), ...before.filter((id) => !up.includes(id))];
+        expect(changed.length).toBeLessThanOrEqual(1);
+        if (changed.length && t > 0) {
+          expect(t - moved).toBeGreaterThanOrEqual(2 * MIN);
+          waits.add(t - moved);
+          moved = t;
+        }
+        seen.set(up.length, (seen.get(up.length) ?? 0) + 1);
+        before = up;
+      }
+      expect([...seen.keys()].sort()).toEqual([1, 2, 3]);
+      expect(waits.size).toBeGreaterThan(20);
+      expect(seen.get(3)!).toBeLessThan(seen.get(1)! + seen.get(2)!);
+    });
+
+    it("fills the room with no limit, and takes one down only for the next in line", () => {
+      const director = make(Infinity);
+      const wants = new Map(["0.a", "0.b", "0.c", "0.d"].map((id) => [id, guest()]));
+      expect(Object.keys(upOf(run(director, wants, strip(4), 0, 20 * MIN)))).toHaveLength(4);
+      expect(Object.keys(upOf(run(director, wants, strip(4), 20 * MIN, 3 * 60 * MIN)))).toHaveLength(4);
+    });
+
+    it("thins out soon after the number allowed goes down", () => {
+      const director = make(Infinity);
+      const wants = new Map(["0.a", "0.b", "0.c"].map((id) => [id, guest()]));
+      expect(Object.keys(upOf(run(director, wants, strip(3), 0, 11 * MIN)))).toHaveLength(3);
+      director.options = { gap: 20 * S, idle: 0, hold: 0, turns: 0, stay: 15 * MIN, atOnce: 1, random: () => 0.5 };
+      expect(Object.keys(upOf(run(director, wants, strip(3), 11 * MIN, 12 * MIN)))).toEqual(["0.c"]);
+    });
+
+    it("has a guest leave for a wide one next in line, and lets nobody smaller in first", () => {
+      const director = make(3);
+      const wants = new Map([["0.a", guest()], ["0.bw", guest()], ["0.c", guest()]]);
+      expect(upOf(run(director, wants, strip(2), 0, 14 * MIN))).toEqual({ "0.a": "turn@0" });
+      expect(upOf(run(director, wants, strip(2), 14 * MIN, 15 * MIN))).toEqual({});
+      expect(upOf(run(director, wants, strip(2), 15 * MIN, 20 * MIN))).toEqual({ "0.bw": "turn@0" });
+    });
+
+    it("counts a busy standby tile, and waits for a turn to end rather than cutting it short", () => {
+      const director = make(2);
+      const wants = (level: Level) => new Map([["0.a", guest()], ["0.b", guest()], ["0.c", guest({ level, turn: false })]]);
+      run(director, wants("quiet"), strip(8), 0, 6 * MIN);
+      expect(Object.keys(upOf(run(director, wants("active"), strip(8), 6 * MIN, 14 * MIN)))).toEqual(["0.a", "0.b"]);
+      expect(Object.keys(upOf(run(director, wants("active"), strip(8), 14 * MIN, 16 * MIN)))).toEqual(["0.b"]);
+    });
+
+    it("lets news up beside a full set, once", () => {
+      const director = make(1);
+      const wants = (...news: string[]) => new Map(["0.a", "0.b", "0.c"].map((id, i) => [id, guest(news.includes(id) ? { news: i + 1 } : {})]));
+      director.step(wants(), 0, strip(8));
+      expect(upOf(director.step(wants("0.b"), MIN, strip(8)))).toEqual({ "0.a": "turn@0", "0.b": "new@1" });
+      // A second piece takes the place of the turn, not of the first.
+      expect(upOf(director.step(wants("0.b", "0.c"), 2 * MIN, strip(8)))).toEqual({ "0.b": "new@1", "0.c": "new@0" });
     });
 
     it("leaves a tile up past its turn while nobody else needs the room, and takes one down that has nothing to show", () => {
@@ -226,8 +292,8 @@ describe("director", () => {
         }
       }
       for (const id of ids) {
-        expect(time.get(id)! / (12 * 60 * MIN)).toBeGreaterThan(0.3);
-        expect(away.get(id)!).toBeLessThanOrEqual(45 * MIN);
+        expect(time.get(id)! / (12 * 60 * MIN)).toBeGreaterThan(0.25);
+        expect(away.get(id)!).toBeLessThanOrEqual(60 * MIN);
       }
     });
 
@@ -238,7 +304,7 @@ describe("director", () => {
       expect(upOf(director.step(wants(1), 5 * MIN + 5 * S, strip(1)))).toEqual({ "0.b": "new@0" });
       // Nothing pushes it out early, and the one it cut short is next.
       expect(upOf(run(director, wants(1), strip(1), 5 * MIN + 10 * S, 20 * MIN))).toEqual({ "0.b": "new@0" });
-      expect(upOf(run(director, wants(1), strip(1), 20 * MIN, 21 * MIN))).toEqual({ "0.a": "turn@0" });
+      expect(upOf(run(director, wants(1), strip(1), 20 * MIN, 21 * MIN))).toEqual({});
       expect(upOf(run(director, wants(1), strip(1), 21 * MIN, 30 * MIN))).toEqual({ "0.a": "turn@0" });
       expect(upOf(director.step(wants(2), 31 * MIN, strip(1)))).toEqual({ "0.b": "new@0" });
     });
@@ -268,7 +334,7 @@ describe("director", () => {
       const wants = new Map([["0.a", guest()], ["0.b", guest()]]);
       run(director, wants, strip(1), 0, 5 * MIN);
       expect(upOf(director.step(wants, 6 * MIN, strip(0)))).toEqual({});
-      expect(upOf(director.step(wants, 7 * MIN, strip(1)))).toEqual({ "0.a": "turn@0" });
+      expect(upOf(run(director, wants, strip(1), 7 * MIN, 11 * MIN))).toEqual({ "0.a": "turn@0" });
     });
 
     it("becomes a busy tile when something happens on it, and goes to the back of the line after", () => {
@@ -278,7 +344,7 @@ describe("director", () => {
       const busy = director.step(wants("active"), 30 * S, strip(1));
       expect(busy.get("0.a")).toMatchObject({ level: "active" });
       expect(busy.get("0.a")!.turn).toBeUndefined();
-      expect(upOf(run(director, wants("quiet"), strip(1), 2 * MIN, 3 * MIN))).toEqual({ "0.b": "turn@0" });
+      expect(upOf(run(director, wants("quiet"), strip(1), 2 * MIN, 7 * MIN))).toEqual({ "0.b": "turn@0" });
     });
   });
 });

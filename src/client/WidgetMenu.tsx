@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type KeyboardEvent } from "react";
-import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
+import { CLUTTER, widgetId, type Clutter, type Widget, type WidgetStates } from "../shared/schema.ts";
 import type { Field, FieldValue, Fields, ShowMode, WidgetFields } from "../shared/fields.ts";
 import { views, type EditorProps } from "../widgets/views.ts";
 import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
@@ -16,9 +16,9 @@ type Props = {
   states: WidgetStates;
   // Tiles the wall is not showing now: off, standing by, or out of room.
   hidden: ReadonlySet<number>;
-  // How long a standby widget's turn lasts, in minutes, or null while the
-  // config has turns switched off.
-  stay: number | null;
+  // How long a standby widget stays up, in minutes, and how full they keep
+  // the wall, or null while the config has turns switched off.
+  turns: { stay: number; clutter: Clutter } | null;
   edit: EditApi;
 };
 
@@ -50,10 +50,16 @@ const MODES: { mode: ShowMode; label: string }[] = [
 
 // Turn lengths the menu offers, in minutes.
 const STAYS = [5, 10, 15, 20, 30, 60];
+const CLUTTERS: Record<Clutter, { label: string; about: string }> = {
+  minimal: { label: "Minimal", about: "One standby tile at a time, and sometimes none." },
+  light: { label: "Light", about: "One or two standby tiles, so plenty stays empty." },
+  balanced: { label: "Balanced", about: "One to three standby tiles, with some room left empty." },
+  full: { label: "Full", about: "As many standby tiles as fit." },
+};
 
 const nameOf = (widget: Widget) => widget.title ?? views[widget.type].title ?? `${widget.type.charAt(0).toUpperCase()}${widget.type.slice(1)}`;
 
-function WidgetMenu({ widgets, states, hidden, stay, edit, onClose }: Props & { onClose: () => void }) {
+function WidgetMenu({ widgets, states, hidden, turns, edit, onClose }: Props & { onClose: () => void }) {
   const [settings, setSettings] = useState<number | null>(null);
   const [forms, setForms] = useState<WidgetFields[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -191,17 +197,37 @@ function WidgetMenu({ widgets, states, hidden, stay, edit, onClose }: Props & { 
             );
           })}
         </ol>
-        {stay !== null && widgets.some((widget) => widget.show === "standby") && (
-          <label className="wm-stay">
-            <span className="wm-label">Each standby turn lasts</span>
-            <select className="field" value={stay} disabled={busy} onChange={(event) => void run(0, { op: "stay", minutes: Number(event.target.value) })}>
-              {[...new Set([...STAYS, stay])].sort((a, b) => a - b).map((minutes) => (
-                <option key={minutes} value={minutes}>
-                  {minutes === 1 ? "1 minute" : `${minutes} minutes`}
-                </option>
-              ))}
-            </select>
-          </label>
+        {turns && widgets.some((widget) => widget.show === "standby") && (
+          <div className="wm-turns">
+            <div className="wm-stay">
+              <span className="wm-label">Clutter</span>
+              <span className="wm-modes" role="group" aria-label="How cluttered the wall is">
+                {CLUTTER.map((level) => (
+                  <button
+                    key={level}
+                    type="button"
+                    className={`wm-mode${turns.clutter === level ? " is-on" : ""}`}
+                    aria-pressed={turns.clutter === level}
+                    disabled={busy}
+                    onClick={() => turns.clutter !== level && void run(0, { op: "turns", clutter: level })}
+                  >
+                    {CLUTTERS[level].label}
+                  </button>
+                ))}
+              </span>
+            </div>
+            <label className="wm-stay">
+              <span className="wm-label">Each stays at least</span>
+              <select className="field" value={turns.stay} disabled={busy} onChange={(event) => void run(0, { op: "turns", stay: Number(event.target.value) })}>
+                {[...new Set([...STAYS, turns.stay])].sort((a, b) => a - b).map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {minutes} min
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="wm-about">{CLUTTERS[turns.clutter].about}</p>
+          </div>
         )}
         {error && <p className="sheet-error">{error}</p>}
         <div className="sheet-actions">

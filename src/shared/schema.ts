@@ -30,6 +30,10 @@ export const wallpaperSchema = z
 
 export type Wallpaper = z.infer<typeof wallpaperSchema>;
 
+// How full standby widgets keep the wall: one at a time with gaps between,
+// up to two, up to three, or as many as there is room for.
+export const CLUTTER = ["minimal", "light", "balanced", "full"] as const;
+
 export const configSchema = z.object({
   title: z.string().default("Marquee"),
   // Ivory glass suits most daylight photos; slate suits dark ones.
@@ -72,7 +76,8 @@ export const configSchema = z.object({
   // spotlight for `hold` minutes. A tile that can show something else without
   // moving, such as the markets' movers or the clock's forecast, does so every
   // `turns` minutes for `hold`, whatever the rest of the wall is doing.
-  // Standby widgets share the wall's free room in turns of `stay` minutes.
+  // Standby widgets come and go in the wall's free room, each up for `stay`
+  // minutes or longer. `clutter` is how full they keep the wall.
   // `spotlight: false` keeps a still wall still and stops the turns; a standby
   // widget then comes up only while it is busy or has something new.
   director: z
@@ -83,10 +88,12 @@ export const configSchema = z.object({
       hold: z.number().min(0.5).default(2),
       turns: z.number().min(1).default(8),
       stay: z.number().min(1).default(15),
+      clutter: z.enum(CLUTTER).default("balanced"),
     })
     .optional(),
 });
 
+export type Clutter = (typeof CLUTTER)[number];
 export type DashboardConfig = z.infer<typeof configSchema>;
 
 // What GET /api/config returns and what the `config` SSE event carries.
