@@ -3,6 +3,7 @@ import type { CalendarData, CalendarEvent } from "../../src/widgets/calendar/sch
 import type { Accessory, HomebridgeData } from "../../src/widgets/homebridge/schema.ts";
 import type { GithubData } from "../../src/widgets/github/schema.ts";
 import type { HomelabData } from "../../src/widgets/homelab/schema.ts";
+import type { LunchData } from "../../src/widgets/lunchspecial/schema.ts";
 import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
 import type { PiholeData } from "../../src/widgets/pihole/schema.ts";
 import type { ProxmoxData } from "../../src/widgets/proxmox/schema.ts";
@@ -29,6 +30,7 @@ export const events = {
   game: "The Harbor Hawks kick off",
   meeting: "A meeting is ten minutes away",
   pull: "A pull request opens",
+  crowd: "Lunch Special draws a crowd",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -72,6 +74,8 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
       return calendarFeed(on, now);
     case "github":
       return github(on, now);
+    case "lunchspecial":
+      return lunch(on, now);
     default:
       return {};
   }
@@ -377,6 +381,25 @@ function github(on: Switches, now: number): GithubData {
     older: 0,
     broken: [],
     release: { repo: "garden-bot", tag: "v2.3.0", at: iso(started - 26 * HOUR) },
+  };
+}
+
+// A quiet day at the diner, until the switch sends a crowd in.
+function lunch(on: Switches, now: number): LunchData {
+  const back = (days: number) => new Date(now - days * 24 * HOUR).toLocaleDateString("en-CA");
+  const players = [9, 12, 8, 10, 14, 16, 11, 12, 13, 9, 14, 15, 19, 13];
+  const crowd = on.crowd !== null;
+  return {
+    today: crowd ? { new: 24, returning: 11 } : { new: 3, returning: 5 },
+    started: crowd ? 41 : 9,
+    ahead: crowd ? 31 : -1,
+    crowd,
+    last: iso(now - 4 * MIN),
+    days: players.map((count, i) => ({ date: back(players.length - i), players: count })),
+    weeks: [38, 41, 47, 52, 61].map((count, i) => ({ from: back(7 * (5 - i)), players: count })),
+    change: { delta: 9, clear: false },
+    won: { n: 71, of: 82 },
+    booked: 18,
   };
 }
 

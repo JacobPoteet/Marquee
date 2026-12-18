@@ -11,6 +11,7 @@ import { Github, GithubSummary } from "./github/View.tsx";
 import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
 import { Protect, ProtectSummary } from "./protect/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
+import { LunchSpecial, LunchSummary } from "./lunchspecial/View.tsx";
 import { News } from "./news/View.tsx";
 import { Search } from "./search/View.tsx";
 import { Pihole } from "./pihole/View.tsx";
@@ -77,4 +78,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   sports: { component: Sports, aside: SportsAside, title: "Scores", editor: { label: "Edit teams", key: "teams", component: SportsTeams } },
   calendar: { component: Calendar, aside: CalendarSummary, title: "Calendar" },
   github: { component: Github, aside: GithubSummary, title: "GitHub" },
+  lunchspecial: { component: LunchSpecial, aside: LunchSummary, title: "Lunch Special" },
 };

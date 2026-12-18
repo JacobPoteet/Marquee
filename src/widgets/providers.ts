@@ -5,6 +5,7 @@ import { githubProvider } from "./github/provider.ts";
 import { homebridgeProvider } from "./homebridge/provider.ts";
 import { protectProvider } from "./protect/provider.ts";
 import { homelabProvider } from "./homelab/provider.ts";
+import { lunchspecialProvider } from "./lunchspecial/provider.ts";
 import { newsProvider } from "./news/provider.ts";
 import { piholeProvider } from "./pihole/provider.ts";
 import { proxmoxProvider } from "./proxmox/provider.ts";
@@ -32,4 +33,5 @@ export const providers: Providers = {
   sports: sportsProvider,
   calendar: calendarProvider,
   github: githubProvider,
+  lunchspecial: lunchspecialProvider,
 };

@@ -1787,6 +1787,80 @@
                     "token"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "lunchspecial"
+                    },
+                    "size": {
+                      "default": "tall",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Lunch Special",
+                      "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "url": {
+                      "default": "https://lunchspecial.app",
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "password": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "every": {
+                      "default": 300,
+                      "type": "number",
+                      "minimum": 60
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "password"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }
