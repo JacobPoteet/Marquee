@@ -257,6 +257,20 @@ pages:
       #   calendars:
       #     - { name: Home, url: "${CAL_HOME}" }
 
+      # Your GitHub account: the contribution streak, what merged in the last
+      # seven days and a map of the last months. An open pull request or a
+      # failing default branch takes the map's place and grows the tile. Make a
+      # fine-grained personal access token at github.com/settings/tokens for
+      # all your repositories, with read access to Contents, Pull requests,
+      # Commit statuses and Actions. `hide` leaves repositories out by name.
+      # Pull requests and broken builds untouched for stale_days are counted
+      # as old, not listed. Uncomment once GITHUB_TOKEN is in .env.
+      # - type: github
+      #   size: large
+      #   token: "${GITHUB_TOKEN}"
+      #   hide: [secret-project]
+      #   stale_days: 14
+
       # Scores from ESPN, which needs no key, for the teams you track. A team
       # is its league and ESPN's abbreviation: nfl/PIT, nhl/PIT, mlb/PIT,
       # nba/BOS, college-football/PSU (or ncaaf/PSU), epl/ARS, or any ESPN

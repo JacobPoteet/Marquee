@@ -1700,6 +1700,93 @@
                     "calendars"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "github"
+                    },
+                    "size": {
+                      "default": "large",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "GitHub",
+                      "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "show": {
+                      "default": "always",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "token": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "hide": {
+                      "default": [],
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "stale_days": {
+                      "default": 14,
+                      "type": "number",
+                      "minimum": 1
+                    },
+                    "api": {
+                      "default": "https://api.github.com/graphql",
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "every": {
+                      "default": 120,
+                      "type": "number",
+                      "minimum": 30
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "token"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }

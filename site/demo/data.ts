@@ -1,6 +1,7 @@
 import type { ArrData, Upcoming } from "../../src/widgets/arr/schema.ts";
 import type { CalendarData, CalendarEvent } from "../../src/widgets/calendar/schema.ts";
 import type { Accessory, HomebridgeData } from "../../src/widgets/homebridge/schema.ts";
+import type { GithubData } from "../../src/widgets/github/schema.ts";
 import type { HomelabData } from "../../src/widgets/homelab/schema.ts";
 import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
 import type { PiholeData } from "../../src/widgets/pihole/schema.ts";
@@ -27,6 +28,7 @@ export const events = {
   hot: "Proxmox runs above 90%",
   game: "The Harbor Hawks kick off",
   meeting: "A meeting is ten minutes away",
+  pull: "A pull request opens",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -68,6 +70,8 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
       return sports(on, now, memory);
     case "calendar":
       return calendarFeed(on, now);
+    case "github":
+      return github(on, now);
     default:
       return {};
   }
@@ -353,6 +357,27 @@ function sports(on: Switches, now: number, memory: Map<string, unknown>): Sports
     ...(ended !== undefined && { endedAt: ended }),
   };
   return { games: [today, next] };
+}
+
+// A pull request whose checks run for twenty seconds and then pass.
+function github(on: Switches, now: number): GithubData {
+  const weekday = new Date(now).getDay();
+  const days = Array.from({ length: 16 * 7 + weekday + 1 }, (_, i) => Math.max(0, Math.round(14 * Math.sin(i * 1.3) + 10 * Math.sin(i / 9))));
+  const url = "https://github.com";
+  return {
+    url,
+    streak: 12,
+    best: 31,
+    today: 4,
+    year: 1_486,
+    days: [...days.slice(0, -1), 4],
+    until: new Date(now).toLocaleDateString("en-CA"),
+    merged: { total: 14, repos: [{ name: "garden-bot", count: 8 }, { name: "dotfiles", count: 3 }, { name: "recipes", count: 2 }], others: 1 },
+    pulls: on.pull === null ? [] : [{ repo: "garden-bot", title: "Water the tomatoes at dawn", url: `${url}/pulls`, state: now - on.pull < 20_000 ? "running" : "ready", updated: iso(on.pull) }],
+    older: 0,
+    broken: [],
+    release: { repo: "garden-bot", tag: "v2.3.0", at: iso(started - 26 * HOUR) },
+  };
 }
 
 // A family calendar and a work one. The meeting switch puts a call ten

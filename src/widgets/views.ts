@@ -7,6 +7,7 @@ import { Arr } from "./arr/View.tsx";
 import { Bookmarks, BookmarksEditor } from "./bookmarks/View.tsx";
 import { Calendar, CalendarSummary } from "./calendar/View.tsx";
 import { Clock } from "./clock/View.tsx";
+import { Github, GithubSummary } from "./github/View.tsx";
 import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
 import { Protect, ProtectSummary } from "./protect/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
@@ -75,4 +76,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   protect: { component: Protect, aside: ProtectSummary, title: "Cameras" },
   sports: { component: Sports, aside: SportsAside, title: "Scores", editor: { label: "Edit teams", key: "teams", component: SportsTeams } },
   calendar: { component: Calendar, aside: CalendarSummary, title: "Calendar" },
+  github: { component: Github, aside: GithubSummary, title: "GitHub" },
 };

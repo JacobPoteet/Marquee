@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, your Homebridge locks, doors and sensors, UniFi Protect camera snapshots and doorbell rings, stock quotes, and headlines from any news feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, your Homebridge locks, doors and sensors, UniFi Protect camera snapshots and doorbell rings, stock quotes, your GitHub streak and pull requests, and headlines from any news feeds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 The [project page](https://jacobpoteet.github.io/Marquee/) runs a live demo wall in your browser.
 
@@ -78,6 +78,7 @@ With two or more photos in the folder, moving the mouse shows a small button in 
 | `arr` | Sonarr or Radarr imported something, which it lists as Just added | 30 minutes after the import |
 | `news` | A top story holds the top slot, or two feeds carry the same story within 15 minutes, shown as Breaking | When the story leaves |
 | `homebridge` | A door, window or lock changes. It alerts when one stays open or unlocked for `alert` minutes (10 by default), or a sensor finds a leak, smoke or carbon monoxide | A minute after everything is closed and locked again |
+| `github` | A pull request is open, or a default branch fails its checks, and it changed in the last day. A failure is an alert | A minute after it is merged, closed or fixed |
 | `calendar` | A timed event is `soon` minutes (15) away, until ten minutes after it starts | Once it has started ten minutes ago |
 | `sports` | A tracked team's game is `before` minutes (15) from starting, on, or final for under `after` minutes (30) | When the game leaves that window |
 | `protect` | A camera sees a person, vehicle, animal or package (`motion: smart`), or any motion (`motion: all`). The doorbell ringing is an alert | A minute and a half after the detection ends, or two and a half minutes after a ring |
@@ -135,6 +136,12 @@ The `pihole` tile reads the Pi-hole v6 API: the share of queries blocked over th
 ### Proxmox
 
 The `proxmox` tile shows CPU, memory and the fullest storage as bars, with how many guests are running and stopped. A bar above 90% turns clay, and an offline node is named. Make an API token under Datacenter, Permissions, API Tokens, give it the PVEAuditor role on `/` so it can only read, and set `token_id` (such as `marquee@pve!wall`) and `token_secret` as `${PROXMOX_TOKEN_SECRET}`. Proxmox's own certificate is self-signed, so Marquee does not check it unless you set `verify_tls: true`. A cluster shows its nodes together, and a `large` tile lists each one.
+
+### GitHub
+
+The `github` tile shows your contribution streak, how many pull requests merged in the last seven days, and a map of the last 17 weeks with a square per day. A day with nothing yet does not end the streak, and the tile says so in clay until you add something. While a pull request is open, yours anywhere or anyone's on your repositories, a list takes the map's place with each one's state: ready to merge, checks running, checks failed, needs changes or draft. A repository whose default branch fails its checks joins the list. Anything untouched for `stale_days` (14) is only counted, so an abandoned one never crowds out the rest.
+
+Make a fine-grained personal access token under Settings, Developer settings on GitHub, for all your repositories, with read access to Contents, Pull requests, Commit statuses and Actions. Put it in `.env` and write `token: "${GITHUB_TOKEN}"`. `hide` takes repository names that should not be on a wall; their contributions still count. `api` points at a GitHub Enterprise server.
 
 ### Homebridge
 

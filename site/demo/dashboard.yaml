@@ -88,6 +88,11 @@ pages:
         teams: [nfl/HBR]
         replaces: [tautulli, qbittorrent]
         after: 3
+      # On standby: on the wall while a pull request is open.
+      - type: github
+        size: wide
+        token: demo
+        show: standby
       # On standby too: on the wall when a meeting is near, in place of an
       # idle tile.
       - type: calendar
