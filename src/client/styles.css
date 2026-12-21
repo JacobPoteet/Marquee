@@ -1633,14 +1633,42 @@ number-flow-react::part(number) {
   gap: 1rem;
 }
 
-.arr-tall .arr-added {
-  padding: 1rem 0 0;
-  border-left: 0;
-  border-top: 1px solid var(--tile-edge);
+/* Just added: the whole tile, for half an hour after an import. */
+.arr.arr-added {
+  flex-direction: column;
+  gap: min(1rem, 4cqh);
 }
 
-.arr-added .arr-coming-title {
+.arr-added-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
   color: var(--up);
+}
+
+/* Rows that do not fit wrap into a second column, which the tile clips, so
+   no row shows cut in half. */
+.arr-added-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 100vw;
+  row-gap: min(1rem, 5cqh);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+}
+
+.arr-added-list > li {
+  max-width: 100%;
+}
+
+.arr-added .arr-coming-name {
+  font-size: min(2.2rem, 13cqw, 14cqh);
 }
 
 .arr-coming-title {
