@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
-import type { AppResult, ArrData, Upcoming } from "./schema.ts";
+import { ADDED_MS, type AppResult, type ArrData, type Upcoming } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { Num } from "../Num.tsx";
 import { motion } from "motion/react";
@@ -15,10 +15,15 @@ function stat<T>(app: string, url: string, label: string, result: AppResult<T>, 
 
 // The library at a glance: one big number per app, each a link to it, and a
 // line underneath for what is missing or downloading. A large tile adds the
-// next episodes and releases from the Sonarr and Radarr calendars.
+// next episodes and releases from the Sonarr and Radarr calendars. For half an
+// hour after an import the whole tile becomes the list of what was added.
 export function Arr({ widget, state }: ViewProps<"arr">) {
   const data = state?.data as ArrData | undefined;
+  const now = useNow();
   if (!data) return null;
+
+  const added = (data.added ?? []).filter((item) => now - Date.parse(item.at) < ADDED_MS);
+  if (added.length > 0) return <JustAdded added={added} now={now} size={widget.size} />;
 
   const stats: Stat[] = [];
   if (widget.radarr && data.radarr) stats.push(stat("Radarr", widget.radarr.url, "Movies in Radarr", data.radarr, (r) => r.movies));
@@ -53,11 +58,7 @@ export function Arr({ widget, state }: ViewProps<"arr">) {
         </ul>
         <p className="arr-foot">{summary(data)}</p>
       </div>
-      {data.added?.length && widget.size !== "small" && widget.size !== "wide" ? (
-        <JustAdded added={data.added} />
-      ) : (
-        large && <Coming upcoming={data.upcoming} days={widget.days} />
-      )}
+      {large && <Coming upcoming={data.upcoming} days={widget.days} />}
     </div>
   );
 }
@@ -83,18 +84,25 @@ function summary(data: ArrData): string {
   return text[0]!.toUpperCase() + text.slice(1);
 }
 
-// What Sonarr and Radarr imported in the last half hour, while the tile is
-// grown for it.
-function JustAdded({ added }: { added: Upcoming[] }) {
+// The clock the tile reads, a minute at a time, so "4 min ago" moves on and
+// the list gives way to the numbers once its imports are half an hour old.
+function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
+  return now;
+}
+
+// What Sonarr and Radarr imported in the last half hour, in place of the
+// numbers. Rows that do not fit wrap into a column the tile clips, so none
+// shows cut in half.
+function JustAdded({ added, now, size }: { added: Upcoming[]; now: number; size: string }) {
   return (
-    <section className="arr-coming arr-added" aria-label="Just added">
-      <h3 className="arr-coming-title">Just added</h3>
-      <ul>
+    <section className={`arr arr-${size} arr-added`} aria-label="Just added">
+      <h3 className="arr-added-title">Just added</h3>
+      <ul className="arr-added-list">
         {added.map((item) => (
           <li key={`${item.app}${item.title}${item.detail}`} className="arr-coming-item">
             <ScrollText className="arr-coming-name">{item.title}</ScrollText>
