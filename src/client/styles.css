@@ -2340,18 +2340,29 @@ number-flow-react::part(number) {
   font-weight: 600;
 }
 
-/* A square per day, a column per week, darker with more contributions. */
+/* A square per day, a column per week, darker with more contributions. The
+   map fills the room left over, and each day takes the largest square that
+   lets every week fit across and all seven days fit down. */
 .gh-map {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 0.22rem;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.gh-map > span {
+.gh-days {
+  --gap: 0.22rem;
+  --cell: min((100cqw - (var(--weeks) - 1) * var(--gap)) / var(--weeks), (100cqh - 6 * var(--gap)) / 7);
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, var(--cell));
+  grid-auto-columns: var(--cell);
+  gap: var(--gap);
+}
+
+.gh-days > span {
   border-radius: 0.25rem;
   background: var(--tile-ink);
 }

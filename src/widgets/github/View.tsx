@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { ViewProps } from "../views.ts";
 import type { GithubData, PullState } from "./schema.ts";
 import { Num } from "../Num.tsx";
@@ -172,12 +173,15 @@ function List({ data, rows }: { data: GithubData; rows: number }) {
 
 function Map({ days: counts, until }: { days: number[]; until: string }) {
   const [year, month, date] = until.split("-").map(Number) as [number, number, number];
+  const weeks = Math.ceil(counts.length / 7);
   return (
-    <span className="gh-map" role="img" aria-label={`Contributions per day over the last ${Math.ceil(counts.length / 7)} weeks`}>
-      {counts.map((count, i) => {
-        const day = new Date(year, month - 1, date - (counts.length - 1 - i));
-        return <span key={i} style={{ opacity: shade(count) }} title={`${day.toLocaleDateString([], { month: "short", day: "numeric" })}: ${count}`} />;
-      })}
+    <span className="gh-map" role="img" aria-label={`Contributions per day over the last ${weeks} weeks`}>
+      <span className="gh-days" style={{ "--weeks": weeks } as CSSProperties}>
+        {counts.map((count, i) => {
+          const day = new Date(year, month - 1, date - (counts.length - 1 - i));
+          return <span key={i} style={{ opacity: shade(count) }} title={`${day.toLocaleDateString([], { month: "short", day: "numeric" })}: ${count}`} />;
+        })}
+      </span>
     </span>
   );
 }
