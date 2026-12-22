@@ -55,7 +55,8 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
 
   const [applied, setApplied] = useState<{ shape: string; layout: Layout | null } | null>(null);
   const [rings, setRings] = useState<ReadonlySet<string>>(new Set());
-  const last = useRef(0);
+  // Read from performance.now, so a clock set back never holds the wall still.
+  const last = useRef(-Infinity);
 
   useEffect(() => {
     if (phone) return;
@@ -76,7 +77,7 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     const grew = current && target ? [...grewIn(current, target).filter(busy), ...arrived].filter((id) => !spotlit.has(id)) : [];
 
     const apply = () => {
-      last.current = Date.now();
+      last.current = performance.now();
       const commit = () => setApplied({ shape, layout: target });
       // A view transition draws the tiles above everything, an open sheet
       // included, so while one is open the wall moves without the slide.
@@ -92,7 +93,7 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     };
 
     const alert = grew.some((id) => items.find((i) => i.id === id)?.level === "alert");
-    const wait = last.current + gapMs - Date.now();
+    const wait = last.current + gapMs - performance.now();
     if (applied?.shape !== shape || alert || wait <= 0) {
       apply();
       return;
