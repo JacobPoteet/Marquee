@@ -1,17 +1,12 @@
 # The project page's demo wall. Every address below is made up: the demo
 # answers each widget's checks itself, in the browser, with sample data.
-# Edit it on the page and the wall updates the way it does when you save
-# config/dashboard.yaml.
 title: Marquee demo
 tiles: ivory
-# light, dark, or auto to follow the sun at the clock's place.
-theme: light
-# Ten times faster than the defaults (gap 20, hold 2), so you see the
-# director work in seconds. idle and stay can go no lower than a minute.
+# No waiting between changes and no turns, so each moment on the page looks
+# the same every time. The page sets the theme as its day goes by.
 director:
-  gap: 2
-  idle: 1
-  hold: 0.5
+  gap: 0
+  spotlight: false
   stay: 1
 pages:
   - name: Home
@@ -19,18 +14,8 @@ pages:
       - type: clock
         size: large
         weather: { latitude: 39.1, longitude: -94.6, units: fahrenheit }
-      - type: homelab
-        size: wide
-        services:
-          - { name: Proxmox, url: "https://proxmox.lan:8006" }
-          - { name: Plex, url: "http://plex.lan:32400" }
-          - { name: NAS, url: "http://nas.lan:5000" }
-          - { name: Pi-hole, url: "http://pihole.lan" }
-          - { name: Home Assistant, url: "http://ha.lan:8123" }
       - type: stocks
         size: tall
-        movers: true
-        headlines: false
         symbols:
           - { symbol: ACME, label: Acme }
           - { symbol: GLBX, label: Globex }
@@ -45,66 +30,63 @@ pages:
         feeds:
           - { url: "https://news.example/rss", name: Valley Gazette }
           - { url: "https://wire.example/rss", name: Wire Service }
-      - type: qbittorrent
-        size: small
-        clients:
-          - { url: "http://qbit.lan:8080" }
-      - type: arr
-        size: wide
-        sonarr: { url: "http://sonarr.lan:8989", key: demo }
-        radarr: { url: "http://radarr.lan:7878", key: demo }
-        prowlarr: { url: "http://prowlarr.lan:9696", key: demo }
-      - type: homebridge
-        size: wide
-        url: "http://homebridge.lan:8581"
-      - type: bookmarks
-        size: wide
-        groups:
-          - name: Developer
-            links:
-              - { name: GitHub, abbr: GH, url: "https://github.com" }
-              - { name: MDN, abbr: MD, url: "https://developer.mozilla.org" }
-          - name: Reading
-            links:
-              - { name: Hacker News, abbr: HN, url: "https://news.ycombinator.com" }
-      - type: pihole
-        size: small
-        url: "http://pihole.lan"
       - type: proxmox
         size: small
         url: "https://proxmox.lan:8006"
         token_id: "marquee@pve!wall"
         token_secret: demo
-      - type: search
+      - type: homelab
         size: wide
+        services:
+          - { name: Proxmox, url: "https://proxmox.lan:8006" }
+          - { name: Plex, url: "http://plex.lan:32400" }
+          - { name: NAS, url: "http://nas.lan:5000" }
+          - { name: Pi-hole, url: "http://pihole.lan" }
+          - { name: Home Assistant, url: "http://ha.lan:8123" }
+          - { name: Router, url: "http://router.lan" }
+          - { name: Photos, url: "http://photos.lan:2283" }
+          - { name: Backups, url: "http://backups.lan:8007" }
+          - { name: Passwords, url: "http://vault.lan" }
+          - { name: Sonarr, url: "http://sonarr.lan:8989" }
+          - { name: Radarr, url: "http://radarr.lan:7878" }
+      - type: qbittorrent
+        size: small
+        clients:
+          - { url: "http://qbit.lan:8080" }
+      - type: homebridge
+        size: wide
+        url: "http://homebridge.lan:8581"
       - type: weather
         size: wide
         latitude: 39.1
         longitude: -94.6
         units: fahrenheit
-      # The rest are on standby. They take turns in free room or an idle
-      # tile's place, and come up first for something new. This one stays up
-      # for the Hawks' game, in place of Plex or the downloads when nothing is
-      # playing or downloading.
+      - type: arr
+        size: wide
+        sonarr: { url: "http://sonarr.lan:8989", key: demo }
+        radarr: { url: "http://radarr.lan:7878", key: demo }
+        prowlarr: { url: "http://prowlarr.lan:9696", key: demo }
+      - type: pihole
+        size: small
+        url: "http://pihole.lan"
+      # The rest wait off the wall. This one comes up for a game. It may only
+      # take the Markets tile, which is never idle here, so the quiet tiles
+      # move over and give it a large one.
       - type: sports
         size: wide
-        teams: [nfl/HBR]
-        replaces: [tautulli, qbittorrent]
-        after: 3
+        teams: [nfl/HBR, nba/TID]
+        replaces: [stocks]
+        after: 0
+      # Up while a meeting is about to start.
+      - type: calendar
+        size: tall
+        show: standby
+        replaces: [stocks]
+        calendars:
+          - { name: Home, url: "https://calendar.example/home.ics" }
+          - { name: Work, url: "https://calendar.example/work.ics" }
       # A pull request that opens is news.
       - type: github
         size: wide
         token: demo
         show: standby
-      # So is a crowd.
-      - type: lunchspecial
-        size: tall
-        password: demo
-        show: standby
-      # Up while a meeting is about to start.
-      - type: calendar
-        size: tall
-        show: standby
-        calendars:
-          - { name: Home, url: "https://calendar.example/home.ics" }
-          - { name: Work, url: "https://calendar.example/work.ics" }
