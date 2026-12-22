@@ -1,208 +1,141 @@
 import "@fontsource/instrument-serif/400.css";
 import "@fontsource/instrument-serif/400-italic.css";
 import "@fontsource-variable/instrument-sans/wght.css";
-import { parse } from "yaml";
-import { fit, homeLayout, pack, type Item, type Layout } from "../src/shared/layout.ts";
-import { configSchema } from "../src/shared/schema.ts";
-import { busySize, shapes, shrinkLast, span, type TileSize } from "../src/widgets/placement.ts";
+import type { Demo } from "./demo/bridge.ts";
 import type { EventName } from "./demo/data.ts";
-import type { FromDemo, ToDemo } from "./demo/bridge.ts";
-import type { LogEntry } from "./demo/server.ts";
-import demoYaml from "./demo/dashboard.yaml?raw";
 import "./page.css";
 
-// ---- The demo wall: a 1600 by 900 screen, scaled to fit its frame. ----
+// The wall in the frame behind the page is the real Marquee. Scrolling moves it
+// through a day, one section at a time, and a click on the page pokes the tile
+// under it.
 
 const frame = document.querySelector<HTMLIFrameElement>("#wall")!;
-const screen = frame.parentElement!;
-const send = (message: ToDemo) => frame.contentWindow?.postMessage(message, window.location.origin);
+const cursor = document.querySelector<HTMLElement>("#cursor")!;
+const sections = [...document.querySelectorAll<HTMLElement>("[data-time]")];
+const hero = sections[0]!;
+const lede = document.querySelector<HTMLElement>(".lede")!;
+const end = document.querySelector<HTMLElement>("#get")!;
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const BAND = 0.18;
 
-new ResizeObserver(([entry]) => {
-  frame.style.transform = `scale(${entry!.contentRect.width / 1600})`;
-}).observe(screen);
+let demo: Demo | undefined;
+let shown: HTMLElement | null = null;
 
-const switches = document.querySelectorAll<HTMLButtonElement>("[data-event]");
-const autoplay = document.querySelector<HTMLButtonElement>("#autoplay")!;
-const log = document.querySelector<HTMLOListElement>("#log")!;
-const editor = document.querySelector<HTMLTextAreaElement>("#yaml")!;
-let startedAt = Date.now();
+// ---- Scrolling ----
 
-for (const button of switches) {
-  button.addEventListener("click", () => {
-    const on = button.getAttribute("aria-pressed") !== "true";
-    send({ marquee: "event", name: button.dataset.event as EventName, on });
+function follow(): void {
+  const height = window.innerHeight;
+  // The section across the middle of the screen has the wall.
+  const now = sections.findLast((section) => section.getBoundingClientRect().top <= height * 0.5) ?? hero;
+  if (now !== shown) {
+    shown = now;
+    for (const section of sections) section.classList.toggle("is-on", section === now);
+    demo?.scene({
+      time: now.dataset.time!,
+      dark: now.dataset.dark !== undefined,
+      events: (now.dataset.events?.split(" ") ?? []) as EventName[],
+    });
+    if (!now.dataset.events) pan("clock");
+    if (now === hero) demo?.play(!still.matches);
+  }
+  // The wall starts under the hero's words, rides up with them to its place,
+  // and leaves ahead of the last section.
+  const under = lede.getBoundingClientRect().bottom + height * 0.035 - height * BAND;
+  const leaving = Math.min(0, end.getBoundingClientRect().top - height);
+  frame.contentDocument?.documentElement?.style.setProperty("--lift", `${Math.max(0, under) + leaving}px`);
+}
+
+let queued = false;
+function queue(): void {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    follow();
+    if (pointer) label(pointer);
   });
 }
-autoplay.addEventListener("click", () => send({ marquee: "autoplay", on: autoplay.getAttribute("aria-pressed") !== "true" }));
+window.addEventListener("scroll", queue, { passive: true });
+window.addEventListener("resize", queue);
 
-function showSwitches(state: Record<EventName, boolean>): void {
-  for (const button of switches) button.setAttribute("aria-pressed", String(state[button.dataset.event as EventName]));
+// ---- Panning, where the screen is narrower than the wall ----
+
+let offset = 0;
+let drag: { x: number; from: number } | null = null;
+function panTo(x: number): void {
+  offset = Math.min(0, Math.max(window.innerWidth - frame.offsetWidth, x));
+  frame.style.setProperty("--pan", `${offset}px`);
+}
+// Centres a widget's tile, and looks again until the wall has settled.
+let looks: number[] = [];
+function pan(type: string): void {
+  looks.forEach(clearTimeout);
+  looks = [150, 600, 1200].map((wait) =>
+    window.setTimeout(() => {
+      const tile = frame.contentDocument?.querySelector(`.tile-${type}`)?.getBoundingClientRect();
+      if (tile && !drag) panTo(window.innerWidth / 2 - (tile.left + tile.width / 2));
+    }, wait),
+  );
 }
 
-function addLine(entry: LogEntry): void {
-  const item = document.createElement("li");
-  item.className = `log-${entry.kind}`;
-  const seconds = Math.max(0, Math.round((entry.at - startedAt) / 1000));
-  const time = document.createElement("time");
-  time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  item.append(time, document.createTextNode(entry.text));
-  log.prepend(item);
-  while (log.children.length > 40) log.lastElementChild!.remove();
+// ---- Poking ----
+
+// Whether the wall is what the pointer sees. Asked by place, since the page
+// scrolls under a pointer that holds still.
+const onWall = ({ clientX, clientY }: PointerEvent | MouseEvent) => !document.elementFromPoint(clientX, clientY)?.closest("a, button, .get");
+
+let pointer: PointerEvent | MouseEvent | null = null;
+function label(event: PointerEvent | MouseEvent): void {
+  pointer = event;
+  const text = demo && onWall(event) ? demo.label(event.clientX - offset, event.clientY) : null;
+  cursor.classList.toggle("is-on", text !== null);
+  document.body.style.cursor = text === null ? "" : "pointer";
+  if (text === null) return;
+  cursor.textContent = text;
+  // Beside the pointer, or on its other side near the right edge.
+  const left = event.clientX + 18 + cursor.offsetWidth > window.innerWidth ? event.clientX - 14 - cursor.offsetWidth : event.clientX + 18;
+  cursor.style.transform = `translate(${left}px, ${event.clientY + 16}px)`;
 }
 
-window.addEventListener("message", (event: MessageEvent<FromDemo>) => {
-  if (event.origin !== window.location.origin || event.source !== frame.contentWindow) return;
-  const message = event.data;
-  if (message.marquee === "ready") {
-    startedAt = Date.now();
-    log.replaceChildren();
-    message.log.forEach(addLine);
-    showSwitches(message.switches);
-    if (!editor.dataset.touched) editor.value = message.yaml;
-    showTheme();
-  } else if (message.marquee === "log") {
-    addLine(message.entry);
-  } else if (message.marquee === "switches") {
-    showSwitches(message.switches);
-    autoplay.setAttribute("aria-pressed", String(message.autoplay));
+document.addEventListener("pointerdown", (event) => {
+  if (event.pointerType !== "mouse") drag = { x: event.clientX, from: offset };
+});
+document.addEventListener("pointermove", (event) => {
+  if (event.pointerType === "mouse") label(event);
+  else if (drag && Math.abs(event.clientX - drag.x) > 6) {
+    looks.forEach(clearTimeout);
+    frame.classList.add("is-dragged");
+    panTo(drag.from + event.clientX - drag.x);
   }
 });
-
-// Editing the YAML here is a save of dashboard.yaml on a real wall.
-let typing: number | undefined;
-editor.value = demoYaml;
-editor.addEventListener("input", () => {
-  editor.dataset.touched = "true";
-  clearTimeout(typing);
-  typing = window.setTimeout(() => send({ marquee: "yaml", text: editor.value }), 500);
-});
-document.querySelector("#yaml-reset")!.addEventListener("click", () => {
-  editor.value = demoYaml;
-  delete editor.dataset.touched;
-  send({ marquee: "yaml", text: demoYaml });
-});
-// The theme switch writes `theme:` into the YAML, as you would on a real wall.
-const themes = document.querySelectorAll<HTMLButtonElement>("[data-theme]");
-function showTheme(): void {
-  const current = /^theme:\s*(\w+)/m.exec(editor.value)?.[1] ?? "light";
-  for (const button of themes) button.setAttribute("aria-pressed", String(button.dataset.theme === current));
-}
-for (const button of themes) {
-  button.addEventListener("click", () => {
-    const line = `theme: ${button.dataset.theme}`;
-    editor.value = /^theme:.*$/m.test(editor.value) ? editor.value.replace(/^theme:.*$/m, line) : `${line}\n${editor.value}`;
-    editor.dataset.touched = "true";
-    showTheme();
-    send({ marquee: "yaml", text: editor.value });
+for (const done of ["pointerup", "pointercancel"]) {
+  document.addEventListener(done, () => {
+    drag = null;
+    frame.classList.remove("is-dragged");
   });
 }
-editor.addEventListener("input", showTheme);
-document.querySelector("#yaml-reset")!.addEventListener("click", showTheme);
-
-document.querySelector("#yaml-break")!.addEventListener("click", () => {
-  editor.value = editor.value.replace(/size: large/, "size: huge");
-  editor.dataset.touched = "true";
-  send({ marquee: "yaml", text: editor.value });
+document.documentElement.addEventListener("pointerleave", () => {
+  pointer = null;
+  cursor.classList.remove("is-on");
+});
+document.addEventListener("click", (event) => {
+  if (!demo || !onWall(event)) return;
+  demo.poke(event.clientX - offset, event.clientY);
+  if ((event as PointerEvent).pointerType === "mouse") label(event);
 });
 
-// ---- The fitter beside packing from scratch, on the demo's own tiles. ----
+// ---- The wall is up ----
 
-const config = configSchema.parse(parse(demoYaml));
-const widgets = config.pages[0]!.widgets;
-const names: Record<string, string> = {
-  clock: "Clock", homelab: "Homelab", stocks: "Markets", tautulli: "Plex", news: "News", qbittorrent: "Downloads",
-  arr: "Library", homebridge: "Home", bookmarks: "Bookmarks", pihole: "Pi-hole", proxmox: "Proxmox", search: "Search", weather: "Weather",
-};
-// Widgets whose trouble is an alert rather than activity.
-const alerts = new Set(["homelab", "proxmox", "homebridge"]);
-// Standby widgets have no home on the wall, so the comparison leaves them out.
-const tiles = widgets.flatMap((widget, i) =>
-  widget.show !== "always"
-    ? []
-    : [
-        {
-          id: String(i),
-          name: widget.title ?? names[widget.type] ?? widget.type,
-          type: widget.type,
-          size: widget.size as TileSize,
-          busy: busySize(widget),
-          shrink: widget.shrink,
-        },
-      ],
-);
-
-const busy = new Set<string>(tiles.filter((t) => t.type === "tautulli" || t.type === "qbittorrent").map((t) => t.id));
-const items = (): Item[] =>
-  tiles.map((t) => ({
-    id: t.id,
-    size: t.size,
-    busy: t.busy,
-    level: busy.has(t.id) ? (alerts.has(t.type) ? "alert" : "active") : "quiet",
-    shrink: t.shrink,
-    shrinkLast: shrinkLast.has(t.type),
-    ...(shapes[t.type] && { shapes: shapes[t.type] }),
-  }));
-
-const home = homeLayout(items())!;
-const chips = document.querySelector("#busy-chips")!;
-// The widgets whose data can make them busy. Weather and Markets grow only
-// for the director's spotlight, which this comparison leaves out.
-const reports = new Set(["homelab", "tautulli", "qbittorrent", "news", "arr", "homebridge", "proxmox"]);
-for (const tile of tiles.filter((t) => t.busy && reports.has(t.type))) {
-  const chip = document.createElement("button");
-  chip.type = "button";
-  chip.className = "chip";
-  chip.textContent = tile.name;
-  chip.setAttribute("aria-pressed", String(busy.has(tile.id)));
-  chip.addEventListener("click", () => {
-    if (busy.has(tile.id)) busy.delete(tile.id);
-    else busy.add(tile.id);
-    chip.setAttribute("aria-pressed", String(busy.has(tile.id)));
-    compare();
-  });
-  chips.append(chip);
+function start(): void {
+  if (demo || !frame.contentWindow?.marqueeDemo) return;
+  demo = frame.contentWindow.marqueeDemo;
+  demo.onDark((dark) => document.documentElement.toggleAttribute("data-dark", dark));
+  demo.onEvent(pan);
+  shown = null;
+  follow();
 }
-
-function draw(target: HTMLElement, layout: Layout | null, stats: HTMLElement): void {
-  target.replaceChildren();
-  if (!layout) {
-    stats.textContent = "These sizes don't pack in listed order. Tiles spill off the bottom.";
-    target.classList.add("is-broken");
-    return;
-  }
-  target.classList.remove("is-broken");
-  let moved = 0;
-  let cells = 0;
-  for (const tile of tiles) {
-    const place = layout[tile.id]!;
-    const from = home[tile.id]!;
-    const distance = Math.abs(place.col - from.col) + Math.abs(place.row - from.row);
-    const grew = span[place.size].w * span[place.size].h > span[tile.size].w * span[tile.size].h;
-    if (distance > 0) moved++;
-    cells += distance;
-    const cell = document.createElement("div");
-    cell.className = `mini-tile${grew ? " is-grown" : ""}${distance > 0 ? " is-moved" : ""}`;
-    cell.style.gridColumn = `${place.col + 1} / span ${span[place.size].w}`;
-    cell.style.gridRow = `${place.row + 1} / span ${span[place.size].h}`;
-    cell.style.viewTransitionName = `${target.id}-${tile.id}`;
-    cell.innerHTML = `<span class="mini-name"></span>${distance > 0 ? `<span class="mini-moved">moved ${distance}</span>` : ""}`;
-    cell.firstElementChild!.textContent = tile.name;
-    target.append(cell);
-  }
-  stats.innerHTML = `<b>${moved}</b> of ${tiles.length} tiles moved, <b>${cells}</b> cells of travel`;
-}
-
-function compare(): void {
-  const update = () => {
-    const fitted = fit(items());
-    // The same sizes the fitter chose, packed again in listed order, the way a
-    // CSS grid with dense flow would place them.
-    const repacked = fitted && pack(tiles.map((t) => ({ id: t.id, size: fitted[t.id]!.size })));
-    draw(document.querySelector("#grid-pack")!, repacked, document.querySelector("#stats-pack")!);
-    draw(document.querySelector("#grid-fit")!, fitted, document.querySelector("#stats-fit")!);
-  };
-  // A click mid-transition skips the one running, which rejects its promise.
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(update).ready.catch(() => undefined);
-  else update();
-}
-compare();
+window.addEventListener("marquee-demo", start);
+frame.addEventListener("load", start);
+void document.fonts.ready.then(follow);
+follow();
+start();

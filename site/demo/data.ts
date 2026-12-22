@@ -27,10 +27,11 @@ export const events = {
   imported: "Sonarr imports an episode",
   leak: "The leak sensor gets wet",
   hot: "Proxmox runs above 90%",
-  game: "The Harbor Hawks kick off",
+  game: "The Hawks are on",
   meeting: "A meeting is ten minutes away",
   pull: "A pull request opens",
   crowd: "Lunch Special draws a crowd",
+  rally: "A stock jumps on the news",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -53,7 +54,7 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
     case "homelab":
       return homelab(widget.services.map((s) => s.name), on, now);
     case "stocks":
-      return stocks(widget.symbols, now);
+      return stocks(widget.symbols, on, now);
     case "tautulli":
       return tautulli(on, now);
     case "news":
@@ -69,7 +70,7 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
     case "proxmox":
       return proxmox(on, now);
     case "sports":
-      return sports(on, now, memory);
+      return sports(on, now);
     case "calendar":
       return calendarFeed(on, now);
     case "github":
@@ -114,16 +115,12 @@ function homelab(names: string[], on: Switches, now: number): HomelabData {
   return {
     services: names.map((name, i) => {
       // The wall counts a service as down once it has failed for a minute.
-      // The demo starts the NAS's failure 54 seconds back so you wait six.
-      if (name === "NAS" && on.outage !== null) return { up: false, reason: "Refused the connection", since: iso(on.outage - 54_000) };
-      const since = name === "NAS" && lastOutageEnd ? lastOutageEnd : started - (i + 2) * 26 * HOUR;
+      // The demo starts the NAS's failure a minute back, so the tile grows at once.
+      if (name === "NAS" && on.outage !== null) return { up: false, reason: "Refused the connection", since: iso(on.outage - 60_000) };
+      const since = started - (i + 2) * 26 * HOUR;
       return { up: true, ms: Math.round(14 + 9 * i + 6 * wave(now, 17_000, i)), since: iso(since) };
     }),
   };
-}
-let lastOutageEnd: number | null = null;
-export function outageEnded(at: number) {
-  lastOutageEnd = at;
 }
 
 const companies: Record<string, { name: string; close: number; drift: number }> = {
@@ -133,7 +130,7 @@ const companies: Record<string, { name: string; close: number; drift: number }> 
   UMBR: { name: "Umbrella Biotech", close: 27.9, drift: -0.006 },
 };
 
-function stocks(symbols: Array<{ symbol: string; label?: string | undefined }>, now: number): StocksData {
+function stocks(symbols: Array<{ symbol: string; label?: string | undefined }>, on: Switches, now: number): StocksData {
   const quotes = symbols.map(({ symbol, label }, s): Quote => {
     const company = companies[symbol] ?? { name: symbol, close: 100, drift: 0.01 };
     // A day of five-minute prices: a trend, a slower swell and some chop.
@@ -142,6 +139,8 @@ function stocks(symbols: Array<{ symbol: string; label?: string | undefined }>, 
       const value = company.close * (1 + company.drift * t + 0.006 * Math.sin(t * 9 + s) + 0.002 * Math.sin(t * 41 + s * 3));
       return Math.round(value * 100) / 100;
     });
+    // A rally lifts the first symbol's last hour.
+    if (on.rally !== null && s === 0) for (let i = 50; i < 64; i++) spark[i] = Math.round(spark[i]! * (1 + 0.011 * (i - 49)) * 100) / 100;
     const price = Math.round(spark[63]! * (1 + 0.0015 * wave(now, 23_000, s)) * 100) / 100;
     spark[63] = price;
     const change = Math.round((price - company.close) * 100) / 100;
@@ -162,7 +161,7 @@ function stocks(symbols: Array<{ symbol: string; label?: string | undefined }>, 
   return {
     session: "open",
     quotes,
-    story: null,
+    story: on.rally === null ? null : { title: "Acme jumps after its rocket skates finally work", link: null, published: on.rally, until: Infinity },
     movers: {
       trending: [mover("HOOLI", "Hooli", 142.1, 3.4), mover("STRK", "Stark Dynamics", 88.6, -1.2), mover("WAYN", "Wayne Holdings", 205.3, 0.8), mover("CYBD", "Cyberdyne", 61.4, 5.9), mover("SOYL", "Soylent Foods", 12.7, -2.6)],
       gainers: [mover("CYBD", "Cyberdyne", 61.4, 5.9), mover("TYRL", "Tyrell", 34.2, 4.8), mover("HOOLI", "Hooli", 142.1, 3.4), mover("OSCP", "Oscorp", 77.9, 3.1), mover("VAND", "Vandelay Imports", 19.5, 2.7)],
@@ -289,7 +288,8 @@ function homebridge(on: Switches, now: number): HomebridgeData {
 
 function pihole(now: number): PiholeData {
   const hourly = Array.from({ length: 24 }, (_, i) => Math.round(420 + 260 * Math.sin(((i - 6) / 24) * 2 * Math.PI) + 40 * Math.sin(i * 1.7)));
-  const total = 48_210 + Math.round((now - started) / 900);
+  // Counts up through the day, whichever way the page moves the clock.
+  const total = 48_210 + Math.round((now % (24 * HOUR)) / 9_000);
   const blocked = Math.round(total * 0.183);
   return { total, blocked, percent: Math.round((blocked / total) * 1000) / 10, domains: 162_448, blocking: true, hourly };
 }
@@ -306,11 +306,9 @@ function proxmox(on: Switches, now: number): ProxmoxData {
   };
 }
 
-// The tracked team's game, on while the switch is. Each quarter takes 90
-// seconds, ten times a real one, and the score climbs as it goes. Once the
-// switch goes off the game is final, and it stays on the wall `after`
-// minutes before the tile steps aside again.
-function sports(on: Switches, now: number, memory: Map<string, unknown>): SportsData {
+// The tracked teams' games, on while the switch is. Each quarter takes 90
+// seconds, ten times faster than a real one, and the score climbs as it goes.
+function sports(on: Switches, now: number): SportsData {
   const side = (abbr: string, name: string, tracked: boolean, score: string | null, record: string, winner = false): Side => ({ abbr, name, score, logo: null, record, winner, tracked });
   const day = 24 * HOUR;
   const last: Game = {
@@ -334,16 +332,10 @@ function sports(on: Switches, now: number, memory: Map<string, unknown>): Sports
     home: side("FRN", "Foundry", false, null, "7-7"),
     broadcast: "CBS",
   };
-  if (on.game !== null) {
-    memory.set("kickoff", on.game);
-    memory.delete("final");
-  } else if (memory.has("kickoff") && !memory.has("final")) {
-    memory.set("final", now);
-  }
-  const kickoff = memory.get("kickoff") as number | undefined;
-  if (kickoff === undefined) return { games: [next, last] };
-  const ended = memory.get("final") as number | undefined;
-  const played = Math.min(((ended ?? now) - kickoff) / 1000, 359);
+  if (on.game === null) return { games: [next, last] };
+  // Joined late in the fourth quarter, with the Hawks behind and about to score.
+  const kickoff = on.game - 291_000;
+  const played = Math.min((now - kickoff) / 1000, 359);
   const quarter = Math.min(4, Math.floor(played / 90) + 1);
   const left = 90 - (played % 90);
   const clock = `${Math.floor((left / 90) * 15)}:${String(Math.floor(((left / 90) * 900) % 60)).padStart(2, "0")}`;
@@ -353,14 +345,24 @@ function sports(on: Switches, now: number, memory: Map<string, unknown>): Sports
     id: "today",
     league: "nfl",
     start: iso(kickoff),
-    state: ended === undefined ? "in" : "post",
-    detail: ended === undefined ? `${clock} - ${["1st", "2nd", "3rd", "4th"][quarter - 1]}` : "Final",
-    away: side("LKS", "Loons", false, String(lake), "8-6", ended !== undefined && lake > hawks),
-    home: side("HBR", "Hawks", true, String(hawks), "10-4", ended !== undefined && hawks > lake),
+    state: "in",
+    detail: `${clock} - ${["1st", "2nd", "3rd", "4th"][quarter - 1]}`,
+    away: side("LKS", "Loons", false, String(lake), "8-6"),
+    home: side("HBR", "Hawks", true, String(hawks), "10-4"),
     broadcast: "FOX",
-    ...(ended !== undefined && { endedAt: ended }),
   };
-  return { games: [today, next] };
+  // The other tracked team plays too: two games at once fill a large tile.
+  const early: Game = {
+    id: "early",
+    league: "nba",
+    start: iso(kickoff),
+    state: "in",
+    detail: "2:41 - 3rd",
+    away: side("TID", "Tide", true, "71", "17-9"),
+    home: side("SMT", "Summit", false, "68", "14-12"),
+    broadcast: "ESPN",
+  };
+  return { games: [today, early] };
 }
 
 // A pull request whose checks run for twenty seconds and then pass.
