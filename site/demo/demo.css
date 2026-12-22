@@ -23,16 +23,73 @@ html.embedded {
   gap: 1rem;
 }
 
+.vista {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 700ms ease;
+}
+
+.vista.is-up {
+  opacity: 1;
+}
+
+/* Dawn's colours, until the landscape is up. */
+html.has-sky {
+  background: linear-gradient(#a99fc9, #e9b9ab 50%, #3a3b42 72%, #23262c);
+}
+
+.has-sky .backdrop {
+  display: none;
+}
+
+/* The landscape moves, and blurring it again behind each tile for every frame
+   costs more than it shows through glass this close to solid. */
+.has-sky .tile {
+  backdrop-filter: none;
+}
+
 .tile {
   transition:
     background-color 900ms ease,
     color 900ms ease,
+    opacity 500ms ease,
     scale 260ms cubic-bezier(0.2, 1.6, 0.4, 1);
 }
 
 .tile[data-hover] {
   scale: 1.025;
   cursor: pointer;
+}
+
+/* The scene's widget steps forward; the rest of the wall falls back. */
+.has-focus .tile {
+  opacity: 0.22;
+}
+
+.has-focus .tile[data-focus] {
+  opacity: 1;
+  scale: 1.5;
+  z-index: 2;
+  background: color-mix(in srgb, var(--tile-bg) 40%, #faf9f5);
+  box-shadow: 0 2.5rem 6rem rgb(10 14 20 / 0.45);
+  animation: none;
+  transition-duration: 900ms, 900ms, 500ms, 700ms;
+}
+
+/* On a phone a large tile already fills the screen. */
+@media (max-aspect-ratio: 14/10) {
+  .has-focus .tile[data-focus] {
+    scale: 1.04;
+  }
+}
+
+:root[data-theme="dark"].has-focus .tile[data-focus] {
+  background: #1b1b1a;
+  box-shadow: 0 2.5rem 7rem rgb(0 0 0 / 0.8);
 }
 
 .backdrop svg * {
@@ -65,6 +122,8 @@ html.embedded {
 
 @media (prefers-reduced-motion: reduce) {
   .tile,
+  .has-focus .tile[data-focus],
+  .vista,
   .backdrop svg * {
     transition: none;
   }

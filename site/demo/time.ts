@@ -44,3 +44,9 @@ export function setTime(time: string): void {
 export function lookAgain(): void {
   for (const look of looks.values()) look();
 }
+
+// The wall's time as hours, 20.5 for half past eight in the evening.
+export function hourNow(): number {
+  const now = new Date();
+  return now.getHours() + now.getMinutes() / 60;
+}

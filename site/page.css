@@ -120,13 +120,14 @@ main {
 }
 
 h1 {
-  font-size: min(14.6vw, 34vh);
-  white-space: nowrap;
+  font-size: min(10.2vw, 18.5vh);
+  text-wrap: balance;
   margin-left: -0.03em;
 }
 
 .lede {
-  margin-top: 3.2vh;
+  margin-top: 2.6vh;
+  font-weight: 500;
 }
 
 /* Each scene holds the screen for one height of scrolling while its line sits
@@ -272,9 +273,7 @@ h1 {
 
 @media (max-aspect-ratio: 1/1) {
   h1 {
-    font-size: 23vw;
-    white-space: normal;
-    text-wrap: balance;
+    font-size: 16.5vw;
   }
 }
 

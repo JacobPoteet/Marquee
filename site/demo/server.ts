@@ -22,7 +22,7 @@ type Listener = {
 };
 
 // The widget each event happens to.
-const widgetOf: Record<EventName, Widget["type"]> = {
+export const widgetOf: Record<EventName, Widget["type"]> = {
   outage: "homelab",
   watch: "tautulli",
   watch2: "tautulli",
