@@ -61,7 +61,8 @@ html {
   /* 16px on a 1080-pixel-tall screen, growing and shrinking with it, times
      the Windows app's text size (Settings.tsx). */
   font-size: calc(clamp(11px, calc(100vmin / 67.5), 28px) * var(--text-scale, 1));
-  background: #2f3a2c;
+  /* The Windows app's own window colour, so nothing flashes as it opens. */
+  background: var(--color-slate);
 }
 
 body {
@@ -752,6 +753,8 @@ number-flow-react::part(number) {
   font-style: italic;
   font-size: 2.5rem;
   color: var(--color-ivory);
+  /* Most opens are over before there is anything to say. */
+  animation: backdrop-in 0.8s ease 1.5s backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

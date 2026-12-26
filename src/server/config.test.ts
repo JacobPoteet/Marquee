@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dailySchema } from "../shared/daily.ts";
 import { readFileSync } from "node:fs";
 import { yamlProblem, parseConfig, substituteEnv } from "./config.ts";
 
@@ -43,6 +44,15 @@ describe("parseConfig", () => {
     expect(parseConfig(text, { DASH_TITLE: "Office" })).toMatchObject({ ok: true, config: { title: "Office" } });
     const result = parseConfig(text, {});
     expect(result).toEqual({ ok: false, errors: ["${DASH_TITLE} is not set in the environment or .env"] });
+  });
+
+  it("accepts the example's daily page once it is turned on, and shows its defaults", () => {
+    const text = readFileSync(new URL("../../config.example/dashboard.yaml", import.meta.url), "utf8").split(/\r?\n/);
+    const start = text.indexOf("# daily:");
+    for (let i = start; text[i]!.startsWith("# "); i++) text[i] = text[i]!.slice(2);
+    const result = parseConfig(text.join("\n"), {});
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    expect(result.config.daily).toEqual({ ...dailySchema.parse({}), book: "books/readings.epub" });
   });
 
   it("accepts the example config", () => {

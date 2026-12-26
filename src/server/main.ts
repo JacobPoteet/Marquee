@@ -3,6 +3,7 @@ import { createServer } from "node:net";
 import { join, relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
+import { Daily } from "./daily.ts";
 import { EditGate, MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
 import { WidgetRuntime } from "./runtime.ts";
@@ -65,7 +66,8 @@ const runtime = new WidgetRuntime(providers);
 runtime.apply(store.config);
 store.subscribe((_, next) => runtime.apply(next));
 
-const app = createApp({ store, gate, runtime, version, clientRoot });
+const daily = new Daily(store, !config.example);
+const app = createApp({ store, gate, runtime, daily, version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

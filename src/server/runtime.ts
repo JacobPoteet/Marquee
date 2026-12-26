@@ -1,4 +1,5 @@
 import { widgetId, type Clutter, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
+import type { Recap } from "../shared/daily.ts";
 import { fit, itemsOf, type Layout, type Place } from "../shared/layout.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
 import { busySize, isTicker } from "../widgets/placement.ts";
@@ -37,6 +38,8 @@ type Instance = {
 
 // A fetch gets its interval to finish, but never more than 15 s.
 const MAX_FETCH_MS = 15_000;
+// The daily page waits this long for the night's recap.
+const RECAP_MS = 8_000;
 // How often levels are looked at again between fetches.
 const LEVEL_TICK_MS = 5_000;
 
@@ -124,6 +127,22 @@ export class WidgetRuntime {
     const instance = this.#instances.get(id);
     if (!instance?.provider.asset) return null;
     return instance.provider.asset(instance.widget, name, AbortSignal.timeout(MAX_FETCH_MS), instance.memory);
+  }
+
+  // What every widget says happened between two times. A widget that fails or
+  // takes too long has nothing to say.
+  async recap(since: number, until: number): Promise<Recap[]> {
+    const signal = AbortSignal.timeout(RECAP_MS);
+    const said = await Promise.all(
+      [...this.#instances.values()].map(async ({ provider, widget, state, memory }) => {
+        try {
+          return (await provider.recap?.(widget, { since, until, data: state.data, memory, signal })) ?? [];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    return said.flat();
   }
 
   subscribe(listener: Listener): () => void {

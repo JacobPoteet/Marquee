@@ -37,6 +37,12 @@ export const protectProvider: Provider<Protect> = {
     inPlace: true,
   },
 
+  recap(_widget, { since, until, data, memory }) {
+    const names = new Map((data as ProtectData | undefined)?.cameras.map((c) => [c.id, c.name]));
+    const rings = (memory.get("feed") as Feed | undefined)?.rings(since, until) ?? [];
+    return rings.map(({ camera, at }) => ({ kind: "ring", camera: names.get(camera) ?? "The doorbell", at: new Date(at).toISOString() }));
+  },
+
   listen(widget, { signal, memory, wake }) {
     const feed = new Feed();
     memory.set("feed", feed);

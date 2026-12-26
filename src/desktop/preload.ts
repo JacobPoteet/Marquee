@@ -2,8 +2,8 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { DesktopBridge, UpdateState } from "../shared/updates.ts";
 import type { DesktopState } from "../shared/desktop.ts";
 
-// The wall window's preload: the page gets the updater and the app's own
-// settings, and nothing else.
+// The wall window's preload: the page gets the updater, the app's own
+// settings and what the daily page asks, and nothing else.
 // Sandboxed, so it is bundled on its own as CommonJS (vite.preload.config.ts).
 
 const bridge: DesktopBridge = {
@@ -15,6 +15,10 @@ const bridge: DesktopBridge = {
       ipcRenderer.on("updates:state", forward);
       return () => void ipcRenderer.off("updates:state", forward);
     },
+  },
+  daily: {
+    opened: () => ipcRenderer.invoke("daily:opened") as Promise<boolean>,
+    hold: () => ipcRenderer.invoke("daily:hold") as Promise<void>,
   },
   settings: {
     state: () => ipcRenderer.invoke("settings:state") as Promise<DesktopState | null>,

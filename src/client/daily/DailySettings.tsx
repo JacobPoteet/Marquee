@@ -1,0 +1,152 @@
+import { useEffect, useState } from "react";
+import { dailySchema, dayOf, type DailyInfo, type DailySettings as Change } from "../../shared/daily.ts";
+import type { DashboardConfig } from "../../shared/schema.ts";
+import { useUnlock } from "../../widgets/EditSheet.tsx";
+import { Choice } from "../Choice.tsx";
+import type { EditApi } from "../useEdit.ts";
+import { BookButton } from "./BookButton.tsx";
+
+// The settings sheet's section for the daily page. These settings belong to
+// the wall rather than this PC, so they go into dashboard.yaml.
+
+const DEFAULTS = dailySchema.parse({ enabled: false });
+const UNTOUCHED = [15, 30, 0];
+const MINUTES = [5, 10, 15, 20];
+
+export function DailySettings({ config, edit, onBook }: { config: DashboardConfig; edit: EditApi; onBook: () => void }) {
+  const daily = config.daily ?? DEFAULTS;
+  const [problem, setProblem] = useState<string | null>(null);
+  const { gated, dialog } = useUnlock(edit);
+  const [asked, setAsked] = useState(0);
+  const about = useAbout(daily.book, asked);
+  // The first change writes the `daily:` block, which on its own would turn
+  // the page on; choosing an opening is not asking for that.
+  const set = (change: Change) => gated(() => void edit.sendDaily(config.daily ? change : { enabled: false, ...change }).then(setProblem));
+  const check = (key: "enabled" | "bell" | "calendar" | "weather" | "overnight", label: string) => (
+    <label className="check">
+      <input type="checkbox" checked={daily[key]} disabled={!edit.enabled} onChange={(event) => set({ [key]: event.target.checked })} />
+      {label}
+    </label>
+  );
+  // A value from dashboard.yaml that the sheet has no button for gets one.
+  const with_ = (values: number[], value: number) => [...new Set([...values, value])].sort((a, b) => (a || Infinity) - (b || Infinity));
+
+  return (
+    <section className="st-section" aria-labelledby="st-daily">
+      <h3 className="st-head" id="st-daily">
+        Daily page
+      </h3>
+      <p className="sheet-text">A passage to read, the day ahead and a timer to write by, the first time you open Marquee each day.</p>
+      {check("enabled", "Show a daily page")}
+      {daily.enabled && (
+        <>
+          <div className="st-row">
+            <span className="st-label">
+              {about?.book?.title ?? "No book yet"}
+              <span className="sheet-text dp-about">{bookLine(about)}</span>
+            </span>
+            <BookButton
+              edit={edit}
+              label={daily.book ? "Choose another" : "Choose a book"}
+              className="pill st-small"
+              onBook={() => {
+                setAsked((n) => n + 1);
+                onBook();
+              }}
+            />
+          </div>
+          <div className="st-row">
+            <label className="st-label" htmlFor="st-day-start">
+              A new day starts at
+            </label>
+            <input id="st-day-start" className="field field-small st-time" type="time" max="11:59" value={daily.day_start} disabled={!edit.enabled} onChange={(event) => event.target.value && set({ day_start: event.target.value })} />
+          </div>
+          <div className="st-row">
+            <span className="st-label">First open of the day</span>
+            <Choice
+              options={[
+                { key: "page", label: "Show the page" },
+                { key: "button", label: "Show the button" },
+              ]}
+              value={daily.open}
+              label="First open of the day"
+              onPick={(open) => set({ open })}
+            />
+          </div>
+          <div className="st-row">
+            <span className="st-label">
+              If nobody touches it
+              <span className="sheet-text dp-about">The wall comes back and the button waits.</span>
+            </span>
+            <Choice options={with_(UNTOUCHED, daily.untouched).map((key) => ({ key, label: key ? `${key} min` : "Stay" }))} value={daily.untouched} label="If nobody touches it" onPick={(untouched) => set({ untouched })} />
+          </div>
+          <div className="st-row">
+            <span className="st-label">Writing time</span>
+            <Choice options={with_(MINUTES, daily.minutes).map((key) => ({ key, label: `${key} min` }))} value={daily.minutes} label="Writing time" onPick={(minutes) => set({ minutes })} />
+          </div>
+          {check("bell", "Ring a soft bell when the time is up")}
+          <div className="st-row">
+            <span className="st-label">Beside the passage</span>
+            <span className="dp-checks">
+              {check("calendar", "Calendar")}
+              {check("weather", "Weather and sunset")}
+              {check("overnight", "Overnight")}
+            </span>
+          </div>
+        </>
+      )}
+      <div className="st-row">
+        <span className="st-label">
+          Opening
+          <span className="sheet-text dp-about">{OPENINGS[daily.opening]}</span>
+        </span>
+        <Choice
+          options={[
+            { key: "full", label: "Full" },
+            { key: "short", label: "Short" },
+            { key: "off", label: "Off" },
+          ]}
+          value={daily.opening}
+          label="Opening"
+          onPick={(opening) => set({ opening })}
+        />
+      </div>
+      {!edit.enabled && <p className="sheet-text">Changing these takes MARQUEE_EDIT_CODE in .env.</p>}
+      {problem && (
+        <p className="sheet-error" role="alert">
+          {problem}
+        </p>
+      )}
+      {dialog}
+    </section>
+  );
+}
+
+const OPENINGS = {
+  full: "The wallpaper goes from night to day before the first page, and fades up after that.",
+  short: "The wallpaper fades up and the tiles follow.",
+  off: "The wall is there at once.",
+};
+
+function bookLine(about: DailyInfo | null): string {
+  if (!about) return "";
+  if (!about.book) return about.problem ?? "Any EPUB with an entry under each date, such as a daily meditation.";
+  const { count } = about.book;
+  const found = `${count} ${count === 1 ? "passage" : "passages"} found`;
+  return about.passage ? `${found}. Today’s is there.` : `${found}, but none for today.`;
+}
+
+function useAbout(book: string | undefined, asked: number): DailyInfo | null {
+  const [about, setAbout] = useState<DailyInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/daily?day=${dayOf(Date.now(), "00:00")}`)
+      .then((response) => (response.ok ? (response.json() as Promise<DailyInfo>) : null))
+      .then((next) => live && next && setAbout(next))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [book, asked]);
+  return about;
+}

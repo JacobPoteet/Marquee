@@ -1,3 +1,4 @@
+import type { Recap } from "../shared/daily.ts";
 import type { Place } from "../shared/layout.ts";
 import type { TileSize } from "./placement.ts";
 import type { Widget, WidgetType, WidgetOf } from "./schemas.ts";
@@ -52,6 +53,10 @@ export type Provider<W extends Widget = Widget> = {
   // event next week that will one day be an event today. Null skips a check
   // that saw only part of the picture, so the rest is not news a check later.
   news?: (widget: W, data: unknown, now: number) => News[] | null;
+  // What happened between two times, in ms, for the daily page's look back at
+  // the night. Asked only as the page opens, so it may call upstream, or read
+  // what `memory` kept.
+  recap?: (widget: W, night: { since: number; until: number; data: unknown; memory: Map<string, unknown>; signal: AbortSignal }) => Recap[] | Promise<Recap[]>;
 };
 
 export type News = { key: string; quiet?: boolean };

@@ -26,6 +26,13 @@ export type DesktopBridge = {
     onChange: (listener: (state: UpdateState) => void) => () => void;
   };
   settings: SettingsBridge;
+  daily: {
+    // Whether someone opened Marquee, asked by the first page of a run. False
+    // after a restart for an update, and to every page after the first.
+    opened: () => Promise<boolean>;
+    // Someone is reading or writing: no update for the next few minutes.
+    hold: () => Promise<void>;
+  };
 };
 
 declare global {

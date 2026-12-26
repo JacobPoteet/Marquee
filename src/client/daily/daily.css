@@ -1,0 +1,579 @@
+/*
+  The daily page and the opening (DailyPage.tsx, useOpening.ts). Sizes are in
+  rem, which follows the screen's height, so the page keeps its proportions
+  from a laptop to a 4K monitor.
+*/
+
+:root {
+  --calm: cubic-bezier(0.22, 0.7, 0.2, 1);
+}
+
+/* The opening. The cover hides the wallpaper until it is ready to be seen. */
+
+.opening-cover {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-slate);
+}
+
+:root:is([data-act="night"], [data-act="dawn"], [data-act="settled"]) .opening-cover {
+  opacity: 0;
+  transition: opacity 1.4s ease;
+}
+
+/* Night to day. A wallpaper with frames fades from one to the next by itself;
+   a single photo brightens, and the painted valley changes colour. */
+:root[data-act] .backdrop > img {
+  transition: filter 3.6s ease;
+}
+
+:root[data-act] .backdrop > .valley * {
+  transition: fill 3.6s ease, stop-color 3.6s ease, opacity 3.6s ease;
+}
+
+:root[data-act] .valley-stars { display: inline; opacity: 0; }
+:root[data-act] .valley-night .valley-stars { opacity: 1; }
+
+.screen.is-arriving .tile {
+  animation: tile-arrive 1.1s var(--calm) calc(var(--at, 0) * 70ms + 200ms) backwards;
+}
+
+@keyframes tile-arrive {
+  from { opacity: 0; transform: translateY(1.2rem) scale(0.985); }
+}
+
+/* The wall's controls belong to the wall. */
+:root[data-daily] .backdrop-next { display: none; }
+
+/* The page */
+
+.dp {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  color: var(--color-ivory);
+  --page: rgb(250 249 245 / 0.95);
+  --page-ink: var(--color-slate);
+  --page-sub: var(--color-grey-600);
+}
+
+:root[data-theme="dark"] .dp {
+  --page: rgb(29 28 26 / 0.95);
+  --page-ink: var(--night-ink);
+  --page-sub: var(--night-sub);
+}
+
+.dp :focus-visible {
+  outline: 2px solid var(--color-ivory);
+  outline-offset: 3px;
+}
+
+.dp h1,
+.dp h2,
+.dp p,
+.dp ul,
+.dp blockquote {
+  margin: 0;
+  padding: 0;
+}
+
+.dp-page {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+}
+
+.dp-page:focus { outline: none; }
+
+/* Shade under the words that sit straight on the wallpaper. */
+.dp-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(20 20 19 / 0.12) 30%, rgb(20 20 19 / 0.68) 66%);
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+
+.dp-page.is-here::before { opacity: 1; }
+
+/* Before the page is here, a softer one behind the time, for a pale sky. */
+.dp-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(48rem 26rem at 50% 47%, rgb(20 20 19 / 0.42), transparent);
+  pointer-events: none;
+  animation: dp-fade 3s ease backwards;
+}
+
+.dp-page.is-here::after {
+  opacity: 0;
+  transition: opacity 1.2s ease;
+}
+
+.dp-grid {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  max-width: 124rem;
+  margin: 0 auto;
+  /* Capped to the screen, so a larger text size gives its room to the words. */
+  padding: min(4.5rem, 6.7vh) min(5rem, 4.2vw);
+  display: grid;
+  grid-template-columns: minmax(0, 66fr) minmax(0, 38fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: min(6rem, 5vw);
+}
+
+/* The parts rise into place one after another as the page settles in. */
+.dp-part { opacity: 0; }
+
+.dp-page:not(.is-here) :is(button, .dp-sheet) { pointer-events: none; }
+
+.dp-page.is-here .dp-part {
+  opacity: 1;
+  animation: dp-rise 1.6s var(--calm) calc(var(--i, 0) * 0.16s + 0.2s) backwards;
+}
+
+@keyframes dp-rise {
+  from { opacity: 0; transform: translateY(1.4rem); }
+}
+
+/* The passage */
+
+.dp-sheet {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  border-radius: 2rem;
+  padding: 3.5rem 7rem;
+  background: var(--page);
+  color: var(--page-ink);
+  box-shadow: 0 2rem 6rem rgb(20 20 19 / 0.28);
+}
+
+.dp .dp-sheet:focus-visible,
+.dp-sheet :focus-visible { outline-color: var(--page-ink); }
+.dp .dp-sheet:focus-visible { outline-offset: -6px; }
+
+/* Centred, but never cut off at the top when it is taller than its page. */
+.dp-passage {
+  width: 100%;
+  max-width: 54rem;
+  margin: auto;
+}
+
+.dp-passage h1 {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: calc(4.3rem * var(--fs, 1));
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.dp .dp-epigraph {
+  margin-top: calc(1.7rem * var(--fs, 1));
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: calc(1.85rem * var(--fs, 1));
+  line-height: 1.32;
+  text-wrap: pretty;
+}
+
+/* Italics inside italics stand upright. */
+.dp-epigraph em { font-style: normal; }
+
+.dp-epigraph cite {
+  display: block;
+  padding-top: 0.6rem;
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: calc(1.15rem * max(var(--fs, 1), 0.86));
+  line-height: 1.4;
+  color: var(--page-sub);
+}
+
+.dp-epigraph cite em { font-style: italic; }
+
+.dp-body {
+  margin-top: calc(1.9rem * var(--fs, 1));
+  font-family: var(--font-serif);
+  font-size: calc(1.72rem * var(--fs, 1));
+  line-height: 1.48;
+  letter-spacing: 0.005em;
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.dp .dp-body p + p { margin-top: calc(1.05rem * var(--fs, 1)); }
+.dp .dp-body .dp-quote { padding-inline: 2.4rem; }
+.dp .dp-body .dp-quote + .dp-quote { margin-top: calc(0.4rem * var(--fs, 1)); }
+.dp .dp-body .dp-item { padding-left: 1.6rem; text-indent: -1.1rem; }
+.dp .dp-body .dp-item::before { content: "•"; display: inline-block; width: 1.1rem; text-indent: 0; }
+.dp-body .dp-book { margin-top: 2rem; font-family: var(--font-sans); line-height: 1.4; }
+.dp-body .dp-book .pill { min-height: 3.2rem; padding-inline: 1.6rem; font: 600 1.2rem/1 var(--font-sans); }
+.dp-body .dp-book .sheet-error { font-size: 1.15rem; }
+
+/* Beside it */
+
+.dp-side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.dp-clock {
+  width: max-content;
+  transform-origin: 0 0;
+  font-family: var(--font-serif);
+  white-space: nowrap;
+  text-shadow: 0 0 3rem rgb(20 20 19 / 0.4);
+  transform: translate(var(--dx, 0), var(--dy, 0)) scale(1.7);
+  animation: dp-fade 1.6s ease 0.7s backwards;
+}
+
+.dp-page.is-here .dp-clock {
+  transform: none;
+  transition: transform 1.9s var(--calm);
+}
+
+@keyframes dp-fade {
+  from { opacity: 0; }
+}
+
+.dp-clock time {
+  display: block;
+  font-size: min(11.1rem, 43cqw, 16.5vh);
+  line-height: 0.8;
+  padding-top: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp :is(.dp-clock, .dp-small-time) i {
+  font-size: 0.22em;
+  padding-left: 0.12em;
+}
+
+/* Centred under the time in the middle of the screen, and in line with the
+   column once it is there. */
+.dp-clock > span {
+  display: block;
+  width: max-content;
+  padding-top: 1.7rem;
+  font-size: min(2.3rem, 9cqw);
+  line-height: 1.1;
+  margin-left: 50%;
+  transform: translateX(-50%);
+}
+
+.dp-page.is-here .dp-clock > span {
+  margin-left: 0;
+  transform: none;
+  transition: margin 1.9s var(--calm), transform 1.9s var(--calm);
+}
+
+.dp-lists {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  margin-top: min(3rem, 4.5vh);
+  display: flex;
+  flex-direction: column;
+  gap: calc(2.3rem * var(--fs, 1));
+}
+
+/* --fs steps down on a full day, so the night is still in sight. */
+.dp-lines {
+  flex: none;
+  zoom: var(--fs, 1);
+  font-size: 1.35rem;
+  line-height: 1.55;
+}
+
+.dp .dp-lines h2 {
+  margin-bottom: 0.8rem;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.dp-events { list-style: none; }
+
+.dp-events li {
+  display: grid;
+  grid-template-columns: 7.2rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.3rem 0;
+  font-weight: 500;
+  font-size: 1.4rem;
+  line-height: 1.35;
+}
+
+.dp-events li > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.dp-events .dp-when {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.dp-events .is-past { opacity: 0.6; }
+
+.dp-acts {
+  flex: none;
+  margin-top: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.1rem;
+}
+
+.dp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.dp-hint { font-size: 1.15rem; font-weight: 500; opacity: 0.85; }
+
+.dp-go,
+.dp-mins {
+  border: 0;
+  border-radius: 99rem;
+  background: rgb(250 249 245 / 0.16);
+  color: var(--color-ivory);
+}
+
+.dp-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 3.7rem;
+  padding: 0.6rem 1.7rem;
+  font: 600 1.25rem/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.dp-go:hover { background: rgb(250 249 245 / 0.28); }
+.dp-go-light { background: var(--color-ivory); color: var(--color-slate); }
+.dp-go-light:hover { background: #fff; }
+
+.dp-go svg {
+  width: 1.7rem;
+  height: 1.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+.dp-mins { display: inline-flex; padding: 0.35rem; }
+
+.dp-mins button {
+  min-width: 3.4rem;
+  min-height: 3rem;
+  border: 0;
+  border-radius: 99rem;
+  background: none;
+  color: inherit;
+  font: 600 1.2rem/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.dp-mins button:hover { background: rgb(250 249 245 / 0.14); }
+.dp-mins button[aria-pressed="true"] { background: rgb(250 249 245 / 0.9); color: var(--color-slate); }
+
+/* Writing */
+
+.dp-writing {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 3.6rem 2rem 6rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: rgb(20 20 19 / 0.5);
+  backdrop-filter: blur(0.5rem);
+  -webkit-backdrop-filter: blur(0.5rem);
+  overflow: hidden auto;
+}
+
+.dp-small-time {
+  font-family: var(--font-serif);
+  font-size: 4.6rem;
+  line-height: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-small-time i { font-size: 0.4em; }
+
+.dp-sky {
+  position: relative;
+  flex: none;
+  width: min(76rem, 100%);
+  margin: auto 0 0;
+}
+
+.dp-sky svg { display: block; width: 100%; overflow: visible; }
+.dp-sky :is(path, line) { fill: none; stroke: var(--color-ivory); stroke-linecap: round; }
+.dp-sky .dp-track { stroke-width: 1.6; stroke-dasharray: 1 9; opacity: 0.4; }
+.dp-sky .dp-gone { stroke-width: 2.6; opacity: 0.95; }
+.dp-sky line { stroke-width: 1.6; opacity: 0.75; }
+
+.dp-prompt {
+  position: absolute;
+  inset: auto 17% 14%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.dp-prompt em {
+  font-family: var(--font-serif);
+  font-size: 2.9rem;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.dp-prompt span { font-size: 1.15rem; font-weight: 500; opacity: 0.85; }
+
+.dp .dp-left {
+  margin: 1.4rem 0 auto;
+  font-family: var(--font-serif);
+  font-size: 5.6rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.dp-writing .dp-row { justify-content: center; flex: none; }
+
+/* On the wall */
+
+.dp-note {
+  position: fixed;
+  left: 50%;
+  bottom: 2.6rem;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  border-radius: 99rem;
+  background: var(--color-ivory);
+  color: var(--color-slate);
+  box-shadow: 0 1rem 3rem rgb(20 20 19 / 0.45);
+  view-transition-name: daily-note;
+}
+
+/* Clear of the headlines along the bottom. */
+.dp-note.is-raised { bottom: 7.6rem; }
+
+.dp-note button {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 3.9rem;
+  padding: 0.5rem 0.9rem 0.5rem 1.5rem;
+  border: 0;
+  border-radius: 99rem;
+  background: none;
+  color: inherit;
+  font: 600 1.25rem/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dp-note button:hover { background: rgb(20 20 19 / 0.07); }
+.dp-note :focus-visible { outline: 2px solid var(--color-slate); outline-offset: -4px; }
+.dp-note .dp-note-x { width: 3.9rem; padding: 0; justify-content: center; }
+.dp-note .dp-note-x svg { width: 1.5rem; height: 1.5rem; }
+
+.dp-note svg {
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.dp-note .dp-disc { animation: dp-sunrise 2.6s var(--calm) 2.6s backwards; }
+
+@keyframes dp-sunrise {
+  from { transform: translateY(8px); }
+}
+
+:root[data-theme="dark"] .dp-note {
+  background: var(--night-ink);
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.6);
+}
+
+/* Last in the row of controls, where the Windows app has one more. */
+.backdrop-next.dp-button { left: 4.5rem; }
+.backdrop-next.dp-button.is-beside { left: 6.5rem; }
+.backdrop-next.dp-button svg { width: 1.05rem; height: 1.05rem; stroke-width: 1.9; }
+
+/* Settings */
+
+.sheet-text.dp-about { display: block; font-size: 0.85rem; }
+.dp-checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; justify-content: flex-end; }
+.st-label:has(+ .dp-checks) { flex: none; }
+.dp-book { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.st-row .dp-book { align-items: flex-end; max-width: 16rem; text-align: right; }
+
+/* A phone or a tall screen: one column that scrolls, the time first. */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  .dp-page::before { background: rgb(20 20 19 / 0.5); }
+
+  .dp-grid {
+    height: auto;
+    min-height: 100%;
+    padding: 2.5rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+
+  .dp-side { display: contents; }
+  .dp-clock { order: -1; }
+  .dp-clock time { font-size: min(11.1rem, 30vw); }
+  .dp-clock > span { font-size: min(2.3rem, 7vw); }
+  .dp-sheet { height: auto; overflow: visible; padding: 3rem min(7rem, 7vw); }
+  .dp-lists { flex: none; margin: 0; }
+  .dp-acts { margin: 0; }
+  .dp-prompt { position: static; padding: 1.5rem 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.is-arriving .tile,
+  .dp-page.is-here .dp-part,
+  .dp-clock { animation: dp-fade 0.4s ease; }
+
+  .dp-note .dp-disc { animation: none; }
+
+  .dp-page::before,
+  .dp-page::after,
+  .dp-page.is-here .dp-clock,
+  .dp-page.is-here .dp-clock > span,
+  :root[data-act] .backdrop > *,
+  :root[data-act] .backdrop > .valley * { transition: none; }
+}

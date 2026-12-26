@@ -212,6 +212,19 @@ describe("protect events", () => {
     expect(feed.latest("smart", t + 31 * 60_000).size).toBe(0);
   });
 
+  it("keeps the night's rings long after the tile has let them go", () => {
+    const feed = new Feed();
+    const ring = Date.UTC(2026, 0, 12, 2);
+    feed.take(JSON.stringify({ type: "add", item: { id: "r1", modelKey: "event", type: "ring", device: "door", start: ring, end: ring } }), "off", ring);
+    feed.take(JSON.stringify({ type: "add", item: { id: "m1", modelKey: "event", type: "motion", device: "door", start: ring, end: ring } }), "all", ring);
+    const morning = ring + 6 * 3_600_000;
+    expect(feed.latest("smart", morning).size).toBe(0);
+    expect(feed.rings(ring - 1, morning)).toEqual([{ camera: "door", at: ring }]);
+    expect(feed.rings(ring + 1, morning)).toEqual([]);
+    feed.latest("smart", ring + 25 * 3_600_000);
+    expect(feed.rings(0, Infinity)).toEqual([]);
+  });
+
   it("reports a refused socket and closes cleanly when stopped", async () => {
     const reasons: string[] = [];
     openSocket(new URL(`${base}${API}subscribe/events`), { headers: { "x-api-key": "no" }, rejectUnauthorized: false, signal: new AbortController().signal, onMessage: () => {}, onClose: (r) => reasons.push(r) });

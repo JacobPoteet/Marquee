@@ -19,6 +19,10 @@ type Props = {
   // Where the wall is, for a dynamic wallpaper's schedule.
   place: Place | null;
   edit: EditApi;
+  // Called once there is something to see, and whether the first picture
+  // should simply be there, since the opening's own fade uncovers it.
+  onShown?: () => void;
+  covered?: boolean;
 };
 
 // The full-screen picture behind the tiles: a dynamic wallpaper, a folder of
@@ -26,10 +30,10 @@ type Props = {
 // so the wall never sits on a flat colour. Each new picture fades in over the
 // last, so a dynamic wallpaper's next frame, or a switch to dark, fades too.
 // A button in the bottom-left margin opens the wallpaper sheet.
-export function Backdrop({ known, background, theme, dark, phase, place, edit }: Props) {
+export function Backdrop({ known, background, theme, dark, phase, place, edit, onShown, covered = false }: Props) {
   const { dynamics, settled } = useDynamics(background);
   const source = sourceOf(background, dark, phase, dynamics, settled);
-  const { current, previous, count, ready, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000);
+  const { current, previous, instant, count, ready, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000, covered);
   const [open, setOpen] = useState(false);
   const shade = background?.dim ?? 0;
   const blur = background?.blur ?? 0;
@@ -42,6 +46,11 @@ export function Backdrop({ known, background, theme, dark, phase, place, edit }:
   // flashing up first on every load.
   const valley = known && (source.key === "valley" || (!source.waiting && ready && !current));
 
+  const showing = known && (valley || current !== null);
+  useEffect(() => {
+    if (showing) onShown?.();
+  }, [showing, onShown]);
+
   // Only the photo on screen and the one fading out are in the page, so a
   // folder of hundreds of photos costs two decoded images, not hundreds.
   return (
@@ -50,7 +59,7 @@ export function Backdrop({ known, background, theme, dark, phase, place, edit }:
         {valley && <Valley night={dark} />}
         {source.thumb && <img key={source.thumb} src={source.thumb} alt="" className={`backdrop-thumb ${dimmed}`.trim()} />}
         {previous && <img key={previous} src={previous} alt="" className={dimmed} />}
-        {current && <img key={current} src={current} alt="" className={`backdrop-in ${dimmed}`.trim()} />}
+        {current && <img key={current} src={current} alt="" className={`${current === instant ? "" : "backdrop-in"} ${dimmed}`.trim()} />}
         {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
       </div>
       <WallpaperButton onOpen={() => setOpen(true)} />
@@ -171,13 +180,19 @@ export function nextPhoto(photos: readonly string[], current: string | null): st
 // A single image, or a folder listed again before each change, so a photo
 // dropped into the folder joins the rotation on screens already open.
 // `ready` turns true once the first look for a picture has finished.
-function usePhotoCycle(folder: string | undefined, image: string | undefined, everyMs: number): { current: string | null; previous: string | null; count: number; ready: boolean; skip: () => void } {
+function usePhotoCycle(folder: string | undefined, image: string | undefined, everyMs: number, covered: boolean): { current: string | null; previous: string | null; instant: string | null; count: number; ready: boolean; skip: () => void } {
   const [current, setCurrent] = useState<string | null>(null);
   // Which picture the last finished look was for; ready while it is this one.
   const wanted = `${folder ?? ""}|${image ?? ""}`;
   const [lookedFor, setLookedFor] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
   const [count, setCount] = useState(0);
+  // The first picture, when it came up behind the opening's cover.
+  const [instant, setInstant] = useState<string | null>(null);
+  const under = useRef(covered);
+  useEffect(() => {
+    under.current = covered;
+  }, [covered]);
   // Moves to the next photo now and restarts the wait, so a skipped-to photo
   // gets its full `every` minutes.
   const skipRef = useRef<() => void>(() => {});
@@ -211,6 +226,7 @@ function usePhotoCycle(folder: string | undefined, image: string | undefined, ev
       if (!live) return;
       const last = shown.current;
       shown.current = next;
+      setInstant(last === null && under.current ? next : null);
       setPrevious(last);
       setCurrent(next);
       setLookedFor(wanted);
@@ -232,7 +248,7 @@ function usePhotoCycle(folder: string | undefined, image: string | undefined, ev
   }, [folder, image, everyMs, wanted]);
 
   const skip = useCallback(() => skipRef.current(), []);
-  return { current, previous, count, ready: lookedFor === wanted, skip };
+  return { current, previous, instant, count, ready: lookedFor === wanted, skip };
 }
 
 function preload(src: string): Promise<void> {
