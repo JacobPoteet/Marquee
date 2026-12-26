@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // A stand-in for electron-updater's autoUpdater and the bits of Electron the
 // updater reads, so the update-now flow runs without an installed app.
-const fake = vi.hoisted(() => ({ updater: null as unknown as EventEmitter & Record<string, unknown>, packaged: true }));
+const fake = vi.hoisted(() => ({ updater: null as unknown as EventEmitter & Record<string, unknown>, packaged: true, idle: 0 }));
 
 vi.mock("electron", () => ({
   app: {
@@ -12,7 +12,7 @@ vi.mock("electron", () => ({
       return fake.packaged;
     },
   },
-  powerMonitor: { getSystemIdleTime: () => 0, on: () => {} },
+  powerMonitor: { getSystemIdleTime: () => fake.idle, on: () => {} },
 }));
 
 vi.mock("electron-updater", async () => {
@@ -109,4 +109,28 @@ describe("Updates.now", () => {
     updates.now();
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
   });
+});
+
+it("waits to install by itself while the daily page is in use", () => {
+  fake.packaged = true;
+  fake.idle = 600;
+  vi.useFakeTimers();
+  try {
+    const updates = new Updates(log, () => {}, () => {});
+    const updater = fake.updater as unknown as EventEmitter & { quitAndInstall: ReturnType<typeof vi.fn> };
+    updater.quitAndInstall.mockClear();
+    updates.start();
+    updater.emit("update-downloaded", { version: "9.9.9" });
+    // The page asks every quarter of a minute.
+    for (let i = 0; i < 40; i++) {
+      updates.hold();
+      vi.advanceTimersByTime(15_000);
+    }
+    expect(updater.quitAndInstall).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(updater.quitAndInstall).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+    fake.idle = 0;
+  }
 });

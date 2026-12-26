@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { clean, holdsAwake, loadSettings, shown, withinHours } from "./settings.ts";
+import { cameBack, clean, holdsAwake, loadSettings, shown, withinHours } from "./settings.ts";
 
 const at = (time: string) => {
   const date = new Date(2026, 11, 17);
@@ -40,6 +40,24 @@ describe("holdsAwake", () => {
     const hours = { ...base, keepAwake: true, awakeHours: { from: "07:00", to: "23:00" } };
     expect(holdsAwake(hours, at("12:00"))).toBe(true);
     expect(holdsAwake(hours, at("03:00"))).toBe(false);
+  });
+});
+
+describe("cameBack", () => {
+  it("tells a restart for an update from someone opening the app", () => {
+    const now = Date.UTC(2026, 0, 12, 9);
+    expect(cameBack({}, now)).toBe(false);
+    expect(cameBack({ restarting: now - 60_000 }, now)).toBe(true);
+    // The installer never brought it back, and it was opened by hand later.
+    expect(cameBack({ restarting: now - 3_600_000 }, now)).toBe(false);
+    expect(cameBack({ restarting: now + 60_000 }, now)).toBe(false);
+  });
+
+  it("is kept in settings.json, and out of the page's sight", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "marquee-settings-")), "settings.json");
+    writeFileSync(file, JSON.stringify({ restarting: 5 }));
+    expect(loadSettings(file).restarting).toBe(5);
+    expect(shown(loadSettings(file))).not.toHaveProperty("restarting");
   });
 });
 

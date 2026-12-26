@@ -3,7 +3,7 @@ import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { linkTarget, monitorsOf, pickDisplay } from "./display.ts";
 import { Engine } from "./engine.ts";
-import { clean, holdsAwake, loadSettings, saveSettings, shown, type Settings } from "./settings.ts";
+import { cameBack, clean, holdsAwake, loadSettings, saveSettings, shown, type Settings } from "./settings.ts";
 import type { DesktopState, Openable } from "../shared/desktop.ts";
 import { Updates, type UpdateState } from "./updates.ts";
 
@@ -56,6 +56,10 @@ function run(): void {
   if (settings.lastVersion && updated && Notification.isSupported()) {
     new Notification({ title: "Marquee updated", body: `Now running ${version}`, icon: join(root, "desktop", "icon.png") }).show();
   }
+  // Whether someone opened the app, for the daily page: the first page of the
+  // run learns it once, and a page that loads later is a reload.
+  let opened = !cameBack(settings, Date.now());
+  delete settings.restarting;
   save({ lastVersion: version });
   // A new version empties the window's cache before the wall loads, so the
   // page can never be the old version's: 0.3.0 and before served it with no
@@ -97,7 +101,10 @@ function run(): void {
       refreshTray();
       window?.webContents.send("updates:state", state);
     },
-    () => engine.stop(),
+    () => {
+      save({ restarting: Date.now() });
+      engine.stop();
+    },
   );
 
   // The widget menu's refresh button, through the preload. Only the wall's
@@ -107,6 +114,17 @@ function run(): void {
   ipcMain.handle("updates:state", (event) => (fromWall(event) ? updates.state : null));
   ipcMain.handle("updates:now", (event) => {
     if (fromWall(event)) updates.now();
+  });
+
+  // The daily page, through the same preload and the same check.
+  ipcMain.handle("daily:opened", (event) => {
+    if (!fromWall(event)) return false;
+    const answer = opened;
+    opened = false;
+    return answer;
+  });
+  ipcMain.handle("daily:hold", (event) => {
+    if (fromWall(event)) updates.hold();
   });
 
   // The settings sheet, through the same preload and the same check.
@@ -155,7 +173,8 @@ function run(): void {
       backgroundColor: BACKGROUND,
       icon: join(root, "desktop", "icon.png"),
       autoHideMenuBar: true,
-      // The preload gives the page the updater and the settings, and nothing else.
+      // The preload gives the page the updater, the settings and what the daily
+      // page asks, and nothing else.
       webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false, preload: join(root, "dist", "desktop", "preload.cjs") },
     });
     // Show without stealing focus from whatever you are doing on the main screen.

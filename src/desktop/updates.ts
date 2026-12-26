@@ -18,6 +18,7 @@ const { autoUpdater } = updater;
 const CHECK_EVERY_MS = 30 * 60_000;
 const FIRST_CHECK_MS = 10_000;
 const IDLE_SECONDS = 120;
+const HOLD_MS = 2 * 60_000;
 
 export class Updates {
   state: UpdateState = { kind: "idle" };
@@ -26,6 +27,8 @@ export class Updates {
   #installing = false;
   // Someone asked to update now: install once the download lands.
   #eager = false;
+  // No install by itself before this time: someone is at the daily page.
+  #held = 0;
 
   constructor(log: WriteStream, onChange: (state: UpdateState) => void, beforeInstall: () => void) {
     this.#onChange = onChange;
@@ -74,11 +77,17 @@ export class Updates {
     if (feed) return;
     // Install while nobody is looking: idle for a while, or the screen locked.
     setInterval(() => {
-      if (this.state.kind === "ready" && powerMonitor.getSystemIdleTime() >= IDLE_SECONDS) this.install();
+      if (this.state.kind === "ready" && Date.now() >= this.#held && powerMonitor.getSystemIdleTime() >= IDLE_SECONDS) this.install();
     }, 30_000);
     powerMonitor.on("lock-screen", () => {
-      if (this.state.kind === "ready") this.install();
+      if (this.state.kind === "ready" && Date.now() >= this.#held) this.install();
     });
+  }
+
+  // Writing a journal by hand looks like an idle PC. The page asks again
+  // while it is in use, so a page that is gone holds nothing for long.
+  hold(): void {
+    this.#held = Date.now() + HOLD_MS;
   }
 
   check(): void {
