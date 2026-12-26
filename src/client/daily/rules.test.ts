@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import type { CalendarEvent } from "../../widgets/calendar/schema.ts";
+import type { WeatherData } from "../../widgets/weather/location.ts";
+import { agendaOf, doneShare, extendTimer, isDone, leftOf, newTimer, opensPage, outsideLines, pauseTimer, timeOf, timerWords } from "./rules.ts";
+
+const at = (hour: number, minute = 0, day = 12) => new Date(2026, 0, day, hour, minute).getTime();
+const MIN = 60_000;
+
+describe("opensPage", () => {
+  const daily = { open: "page", day_start: "04:00" } as const;
+  it("opens on the day's first open", () => {
+    expect(opensPage({ daily, seen: false, opened: true, now: at(4) })).toBe(true);
+    expect(opensPage({ daily, seen: false, opened: true, now: at(23) })).toBe(true);
+  });
+  it("leaves the wall up after a read, a reload, in the small hours, or when asked to", () => {
+    expect(opensPage({ daily, seen: true, opened: true, now: at(8) })).toBe(false);
+    expect(opensPage({ daily, seen: false, opened: false, now: at(8) })).toBe(false);
+    expect(opensPage({ daily, seen: false, opened: true, now: at(1) })).toBe(false);
+    expect(opensPage({ daily: { ...daily, open: "button" }, seen: false, opened: true, now: at(8) })).toBe(false);
+  });
+});
+
+describe("the writing timer", () => {
+  it("counts in whole minutes and says when it is done", () => {
+    const timer = newTimer(10, 0);
+    expect(timerWords(timer, 0)).toBe("10 minutes left");
+    expect(timerWords(timer, 1)).toBe("10 minutes left");
+    expect(timerWords(timer, 9 * MIN)).toBe("Last minute");
+    expect(timerWords(timer, 10 * MIN)).toBe("That’s 10 minutes");
+    expect(isDone(timer, 10 * MIN - 1)).toBe(false);
+    expect(doneShare(timer, 5 * MIN)).toBe(0.5);
+    // Long after, say once the PC wakes.
+    expect(isDone(timer, 500 * MIN)).toBe(true);
+    expect(doneShare(timer, 500 * MIN)).toBe(1);
+  });
+
+  it("holds while paused, and goes on from there", () => {
+    const paused = pauseTimer(newTimer(10, 0), 4 * MIN);
+    expect(leftOf(paused, 99 * MIN)).toBe(6 * MIN);
+    const on = pauseTimer(paused, 100 * MIN);
+    expect(leftOf(on, 101 * MIN)).toBe(5 * MIN);
+  });
+
+  it("takes five more, running, paused or done", () => {
+    const timer = newTimer(10, 0);
+    expect(extendTimer(timer, 5, 4 * MIN)).toMatchObject({ minutes: 15, endsAt: 15 * MIN });
+    expect(leftOf(extendTimer(pauseTimer(timer, 4 * MIN), 5, 50 * MIN), 60 * MIN)).toBe(11 * MIN);
+    expect(extendTimer({ ...timer, rung: true }, 5, 20 * MIN)).toMatchObject({ minutes: 15, endsAt: 25 * MIN, rung: false });
+  });
+});
+
+describe("agendaOf", () => {
+  const event = (title: string, from: number, to: number, more: Partial<CalendarEvent> = {}): CalendarEvent => ({ id: title, title, start: new Date(from).toISOString(), end: new Date(to).toISOString(), allDay: false, calendar: "Home", location: null, ...more });
+  const day = "2026-01-12";
+  it("lists the day only, all-day events first, and one in two calendars once", () => {
+    const events = [event("Dentist", at(13, 30), at(14)), event("Dentist", at(13, 30), at(14), { id: "other", calendar: "Work" }), event("Yesterday", at(9, 0, 11), at(10, 0, 11)), event("Tomorrow", at(0, 0, 13), at(1, 0, 13)), event("Birthday", 0, 0, { allDay: true, start: day, end: "2026-01-13" })];
+    expect(agendaOf(events, day, at(8), true).events.map((e) => [e.when, e.title])).toEqual([["All day", "Birthday"], ["1:30 pm", "Dentist"]]);
+  });
+
+  it("drops what is over before what is to come when there is too much", () => {
+    const events = [7, 8, 9, 10, 11, 12, 13].map((hour) => event(`At ${hour}`, at(hour), at(hour, 30)));
+    const { events: shown, more } = agendaOf(events, day, at(9), false, 5);
+    expect(shown.map((e) => e.title)).toEqual(["At 9", "At 10", "At 11", "At 12", "At 13"]);
+    expect(more).toBe(2);
+    expect(agendaOf(events, day, at(20), false, 5).events).toHaveLength(5);
+  });
+});
+
+describe("outsideLines", () => {
+  const hour = (h: number, temp: number, rain = 0, code = 0) => ({ at: new Date(at(h)).toISOString(), temp, code, day: true, rain });
+  const weather = (hours: WeatherData["hours"], code = 0) => ({ now: { temp: 34, feels: 30, code, day: true, wind: 0, humidity: 0 }, today: { high: 41, low: 28, rain: 0 }, hours, days: [], units: "F", wind: "mph" }) as WeatherData;
+  it("says now, the day's peak and what is on its way", () => {
+    expect(outsideLines(weather([hour(9, 35), hour(15, 41), hour(16, 40)]), null, at(8), true)).toEqual(["34° and clear, 41° by 3 pm."]);
+    expect(outsideLines(weather([hour(9, 33), hour(14, 34, 70, 61)]), null, at(8), true)).toEqual(["34° and clear.", "Rain likely from 2 pm."]);
+    expect(outsideLines(weather([hour(14, 30, 70, 73)]), null, at(8), false)[1]).toBe("Snow likely from 14:00.");
+    // It is snowing already.
+    expect(outsideLines(weather([hour(14, 30, 70, 73)], 73), null, at(8), true)).toHaveLength(1);
+  });
+
+  it("gives only the sun's times still to come", () => {
+    // On this machine's own meridian, so the test holds in any time zone.
+    const place = { latitude: 40, longitude: -new Date(at(12)).getTimezoneOffset() / 4 };
+    expect(outsideLines(null, place, at(4), true)[0]).toMatch(/^Sunrise at .* am, sunset at .* pm\.$/);
+    expect(outsideLines(null, place, at(12), true)[0]).toMatch(/^Sunset at .* pm\.$/);
+    expect(outsideLines(null, place, at(22), true)).toEqual([]);
+  });
+});
+
+it("writes the time the way the wall does", () => {
+  expect(timeOf(at(16, 5), true)).toBe("4:05 pm");
+  expect(timeOf(at(16, 5), false)).toBe("16:05");
+});

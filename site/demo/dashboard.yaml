@@ -8,6 +8,10 @@ director:
   gap: 0
   spotlight: false
   stay: 1
+# The page has its own entrance for the tiles.
+daily:
+  enabled: false
+  opening: off
 pages:
   - name: Home
     widgets:

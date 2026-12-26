@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { widgetId, type Widget, type WidgetState, type WidgetStates } from "../shared/schema.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
@@ -9,6 +9,9 @@ import { isNight } from "../shared/sun.ts";
 import { followedPhase, placeOf } from "../shared/wallpaper.ts";
 import { pretend } from "./pretend.ts";
 import { useAwake } from "./useAwake.ts";
+import { DailyButton, DailyLayer, DailyNote } from "./daily/DailyPage.tsx";
+import { useDaily } from "./daily/useDaily.ts";
+import { openingOf, useOpening } from "./daily/useOpening.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
@@ -21,7 +24,17 @@ export function App() {
   const config = state?.config ?? null;
   useAwake();
 
-  const pageWidgets = config?.pages[0]?.widgets;
+  // The daily page and the opening come before the wall, which waits off the
+  // page until they are done.
+  const daily = useDaily(config, state !== null);
+  const [picture, setPicture] = useState(false);
+  const onShown = useCallback(() => setPicture(true), []);
+  const decided = daily.stage !== "deciding";
+  const opening = openingOf(config?.daily?.opening ?? "full");
+  const act = useOpening({ decided, first: daily.first, mode: opening, picture });
+  const onWall = daily.stage === "wall" && (act === "settled" || act === "over");
+
+  const pageWidgets = onWall ? config?.pages[0]?.widgets : undefined;
   const { places, hidden, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
   // News or stocks shown as a ticker, in a band under the grid.
   const tickers = (pageWidgets ?? NONE).flatMap((widget, index) => (isTicker(widget) && !hidden.has(index) ? [{ widget, index }] : []));
@@ -49,22 +62,47 @@ export function App() {
 
   const theme = useTheme(config?.theme ?? "light");
   const place = config ? placeOf(config) : null;
-  const phase = useSunPhase(theme, place?.latitude, place?.longitude);
-  const dark = useDark(theme, phase);
+  const sun = useSunPhase(theme, place?.latitude, place?.longitude);
+  const dusk = useDark(theme, sun);
+  // The day's first page opens on the wallpaper's night.
+  const before = decided && daily.first && opening === "full" && (act === "dark" || act === "night");
+  const phase = before && sun !== null ? 0 : sun;
+  const dark = before || dusk;
   // The Windows app's own settings, in its own window only.
   const desktop = useDesktop();
   const veil = useDesktopEffects(desktop.state?.settings ?? null, place);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (act === "over") delete root.dataset.act;
+    else root.dataset.act = act;
+    if (onWall) delete root.dataset.daily;
+    else root.dataset.daily = "";
+  }, [act, onWall]);
 
   return (
     <>
-      <Backdrop known={config !== null} background={config?.background} theme={theme} dark={dark} phase={phase} place={place} edit={edit} />
+      <Backdrop
+        known={config !== null && decided}
+        background={decided ? config?.background : undefined}
+        theme={theme}
+        dark={dark}
+        phase={phase}
+        place={place}
+        edit={edit}
+        onShown={onShown}
+        covered={act === "dark" && opening !== "off"}
+      />
+      {act !== "over" && <div className="opening-cover" aria-hidden="true" />}
       {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} turns={config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }} edit={edit} />}
-      <SettingsButton state={desktop.state} asked={desktop.asked} />
-      {config?.pages[0] && (
-        <div className={tickers.length > 0 ? "screen screen-ticker" : "screen"}>
+      <SettingsButton state={desktop.state} asked={desktop.asked} config={config} edit={edit} onBook={daily.refresh} />
+      <DailyButton daily={daily} beside={desktop.state !== null} />
+      <DailyNote daily={daily} raised={tickers.length > 0} />
+      {config?.daily && <DailyLayer daily={daily} config={config} states={widgets} place={place} act={act} edit={edit} />}
+      {onWall && config?.pages[0] && (
+        <Screen ticker={tickers.length > 0} arrives={opening !== "off"}>
           <main className="wall">
             {config.pages[0].widgets.map((widget, index) =>
               isTicker(widget) || hidden.has(index) ? null : (
@@ -88,7 +126,7 @@ export function App() {
               ))}
             </footer>
           )}
-        </div>
+        </Screen>
       )}
       {floating !== null && pageWidgets && (
         <div className="search-floating">
@@ -114,6 +152,17 @@ export function App() {
 }
 
 const NONE: readonly Widget[] = [];
+
+// The wall's own box. Its tiles rise one after another as it first appears,
+// and only then: one that joins later has its own way in.
+function Screen({ ticker, arrives, children }: { ticker: boolean; arrives: boolean; children: ReactNode }) {
+  const [arriving, setArriving] = useState(arrives);
+  useEffect(() => {
+    const id = setTimeout(() => setArriving(false), 2600);
+    return () => clearTimeout(id);
+  }, []);
+  return <div className={`screen${ticker ? " screen-ticker" : ""}${arriving ? " is-arriving" : ""}`}>{children}</div>;
+}
 
 // The config's theme, unless `?theme=dark` (or light, auto) in the address
 // overrides it on this screen alone.
@@ -170,7 +219,8 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
         gridColumn: place?.col === undefined ? undefined : `${place.col + 1} / span ${span[widget.size].w}`,
         gridRow: place?.row === undefined ? undefined : `${place.row + 1} / span ${span[widget.size].h}`,
         viewTransitionName: `tile-${index}`,
-      }}
+        "--at": index,
+      } as CSSProperties}
       aria-label={title ?? widget.type.charAt(0).toUpperCase() + widget.type.slice(1)}
       aria-busy={waiting || undefined}
     >

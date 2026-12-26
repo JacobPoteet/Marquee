@@ -4,11 +4,16 @@ import { clockPhase, isNight, sunPhase, type Place } from "../shared/sun.ts";
 import { Sheet } from "../widgets/EditSheet.tsx";
 import { pretend } from "./pretend.ts";
 import { BuildInfo } from "./BuildInfo.tsx";
+import { Choice } from "./Choice.tsx";
+import { DailySettings } from "./daily/DailySettings.tsx";
+import type { DashboardConfig } from "../shared/schema.ts";
+import type { EditApi } from "./useEdit.ts";
 
 // The Windows app's settings: which monitor the wall is on, the window, the
 // pointer, text size, night dimming, the screen's hours, and where its files
 // are. Only the app's own window has them, through its preload; they belong to
 // this PC, so they live in the app's settings.json and never in dashboard.yaml.
+// The daily page's section is the exception (daily/DailySettings.tsx).
 // The window sits on the PC's own desk, beside the tray that holds the same
 // switches, so the sheet asks for no edit code.
 
@@ -65,7 +70,10 @@ export function nightNow(now: number, place: Place | null): boolean {
   return isNight(place ? sunPhase(now, place) : clockPhase(now));
 }
 
-export function SettingsButton({ state, asked }: { state: DesktopState | null; asked: number }) {
+// What the sheet needs for the settings that live in dashboard.yaml.
+type Wall = { config: DashboardConfig | null; edit: EditApi; onBook: () => void };
+
+export function SettingsButton({ state, asked, ...wall }: { state: DesktopState | null; asked: number } & Wall) {
   const [pressed, setPressed] = useState(false);
   // Each ask from the tray opens the sheet once: closing it marks the asks seen.
   const [seen, setSeen] = useState(0);
@@ -82,6 +90,7 @@ export function SettingsButton({ state, asked }: { state: DesktopState | null; a
       {open && (
         <SettingsSheet
           state={state}
+          {...wall}
           onClose={() => {
             setPressed(false);
             setSeen(asked);
@@ -107,7 +116,7 @@ const STRENGTHS = [
 
 const DAY_HOURS = { from: "07:00", to: "23:00" };
 
-function SettingsSheet({ state, onClose }: { state: DesktopState; onClose: () => void }) {
+function SettingsSheet({ state, config, edit, onBook, onClose }: { state: DesktopState; onClose: () => void } & Wall) {
   const settings = bridge();
   if (!settings) return null;
   const { settings: current, monitors, packaged } = state;
@@ -162,6 +171,8 @@ function SettingsSheet({ state, onClose }: { state: DesktopState; onClose: () =>
             </div>
           )}
         </section>
+
+        {config && <DailySettings config={config} edit={edit} onBook={onBook} />}
 
         <section className="st-section" aria-labelledby="st-power">
           <h3 className="st-head" id="st-power">
@@ -233,18 +244,6 @@ function SettingsSheet({ state, onClose }: { state: DesktopState; onClose: () =>
         </div>
       </div>
     </Sheet>
-  );
-}
-
-function Choice<K extends string | number>({ options, value, label, onPick }: { options: { key: K; label: string }[]; value: K; label: string; onPick: (key: K) => void }) {
-  return (
-    <span className="wm-modes" role="group" aria-label={label}>
-      {options.map((option) => (
-        <button key={option.key} type="button" className={`wm-mode${option.key === value ? " is-on" : ""}`} aria-pressed={option.key === value} onClick={() => option.key !== value && onPick(option.key)}>
-          {option.label}
-        </button>
-      ))}
-    </span>
   );
 }
 

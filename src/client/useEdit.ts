@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ListOp } from "../widgets/EditList.tsx";
+import type { DailySettings } from "../shared/daily.ts";
 import type { WidgetFields, WidgetOp } from "../shared/fields.ts";
 
 export type { WidgetFields, WidgetOp } from "../shared/fields.ts";
@@ -39,6 +40,9 @@ export type EditApi = {
   sendWidget: (widget: number, op: WidgetOp) => Promise<string | null>;
   fields: () => Promise<WidgetFields[] | null>;
   preview: (url: string) => Promise<Preview | null>;
+  // The daily page: its settings, and the EPUB its passages come from.
+  sendDaily: (change: DailySettings) => Promise<string | null>;
+  sendBook: (file: File) => Promise<string | null>;
 };
 
 // `changed` runs after every successful edit.
@@ -61,8 +65,7 @@ export function useEdit(changed: () => void): EditApi {
     return errorOf(response);
   }, []);
 
-  const change = useCallback(async (url: string, body: unknown) => {
-    const response = await post(url, body);
+  const settle = useCallback(async (response: Response) => {
     if (response.ok) {
       changed();
       return null;
@@ -70,6 +73,7 @@ export function useEdit(changed: () => void): EditApi {
     if (response.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
     return errorOf(response);
   }, [changed]);
+  const change = useCallback(async (url: string, body: unknown) => settle(await post(url, body)), [settle]);
 
   const send = useCallback((page: number, widget: number, op: BookmarkOp) => change("/api/bookmarks", { page, widget, op }), [change]);
   const sendStock = useCallback((page: number, widget: number, op: StockOp) => change("/api/stocks", { page, widget, op }), [change]);
@@ -88,7 +92,19 @@ export function useEdit(changed: () => void): EditApi {
     return response.ok ? ((await response.json()) as Preview) : null;
   }, []);
 
-  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview };
+  const sendDaily = useCallback((op: DailySettings) => change("/api/daily", op), [change]);
+  const sendBook = useCallback(
+    async (file: File) => {
+      try {
+        return await settle(await fetch("/api/daily/book", { method: "POST", headers: { "content-type": "application/epub+zip" }, body: file }));
+      } catch {
+        return "The book did not reach Marquee";
+      }
+    },
+    [settle],
+  );
+
+  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook };
 }
 
 function post(url: string, body: unknown): Promise<Response> {
