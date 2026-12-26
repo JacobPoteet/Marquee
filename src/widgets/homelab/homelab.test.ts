@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { createServer as createTcpServer, type Server as TcpServer } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { parseConfig } from "../../server/config.ts";
 import { IconCache } from "../../server/icons.ts";
 import { checkService } from "./check.ts";
@@ -64,6 +64,37 @@ describe("homelab provider", () => {
 
     const again = (await homelabProvider.fetch(lab, signal(), memory)) as HomelabData;
     expect(again.services[1]!.since).toBe(firstSince);
+  });
+
+  it("remembers the night's outages for the daily page", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      let code = 500;
+      const flaky = createServer((_request, response) => void response.writeHead(code).end());
+      await new Promise<void>((resolve) => flaky.listen(0, "127.0.0.1", resolve));
+      const lab = widget(`[{ name: NAS, url: "http://127.0.0.1:${(flaky.address() as { port: number }).port}" }]`);
+      const memory = new Map<string, unknown>();
+      const at = (hour: number, minute = 0) => new Date(2026, 0, 12, hour, minute).getTime();
+      const check = async (time: number, answer: number) => {
+        vi.setSystemTime(time);
+        code = answer;
+        await homelabProvider.fetch(lab, signal(), memory);
+      };
+      const recap = (until: number) => homelabProvider.recap!(lab, { since: at(-4), until, data: undefined, memory, signal: signal() });
+
+      await check(at(1), 200);
+      // One failed check is a blip.
+      await check(at(1, 30), 500);
+      await check(at(1, 30) + 30_000, 200);
+      expect(await recap(at(2))).toEqual([]);
+      await check(at(3), 500);
+      expect(await recap(at(4))).toEqual([{ kind: "down", name: "NAS", from: new Date(at(3)).toISOString(), to: null }]);
+      await check(at(5), 200);
+      expect(await recap(at(7))).toEqual([{ kind: "down", name: "NAS", from: new Date(at(3)).toISOString(), to: new Date(at(5)).toISOString() }]);
+      flaky.close();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("never sends the check target to the screen", async () => {

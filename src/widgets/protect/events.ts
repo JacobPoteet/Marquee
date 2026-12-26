@@ -24,6 +24,9 @@ export const AFTER_MS = 60_000;
 const OPEN_MS = 10 * 60_000;
 const KEEP_MS = 30 * 60_000;
 const KEEP_COUNT = 200;
+// Rings are few, and the daily page looks back over the whole night.
+const KEEP_RINGS_MS = 24 * 60 * 60_000;
+const KEEP_RINGS = 100;
 
 const SMART: Record<string, EventKind> = {
   person: "person",
@@ -36,6 +39,8 @@ const SMART: Record<string, EventKind> = {
 
 export class Feed {
   #events = new Map<string, Stored>();
+  // Each ring by its event id: its camera and when.
+  #rings = new Map<string, { camera: string; at: number }>();
   connected = false;
 
   // Takes one message. True when it begins something that counts under
@@ -63,6 +68,7 @@ export class Feed {
     else if (item.end === null) next.end = null;
     if (!next.camera) return false;
     this.#events.set(item.id, next);
+    if (next.type === "ring") this.#rings.set(item.id, { camera: next.camera, at: next.start });
     this.#prune(now);
     const kind = kindOf(next, motion);
     return kind !== null && kind !== (known ? kindOf(known, motion) : null) && next.end === null;
@@ -84,7 +90,13 @@ export class Feed {
     return new Map([...latest].map(([camera, { event }]) => [camera, event]));
   }
 
+  // The rings between two times, oldest first.
+  rings(since: number, until: number): { camera: string; at: number }[] {
+    return [...this.#rings.values()].filter(({ at }) => at >= since && at < until).sort((a, b) => a.at - b.at);
+  }
+
   #prune(now: number): void {
+    for (const [id, { at }] of this.#rings) if (now - at > KEEP_RINGS_MS || this.#rings.size > KEEP_RINGS) this.#rings.delete(id);
     for (const [id, stored] of this.#events) {
       if (now - (stored.end ?? stored.start) > KEEP_MS) this.#events.delete(id);
     }

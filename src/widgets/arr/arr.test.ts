@@ -133,3 +133,17 @@ describe("arr provider", () => {
     expect(parseConfig(`pages: [{ name: Home, widgets: [{ type: arr }] }]`, {}).ok).toBe(false);
   });
 });
+
+describe("the daily page's look back", () => {
+  it("counts what each title brought in, inside the night only", async () => {
+    const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: arr, sonarr: { url: "${base}/sonarr", key: sonarr-key }, radarr: { url: "${base}/radarr", key: radarr-key } }] }]`, {});
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const widget = result.config.pages[0]!.widgets[0] as WidgetOf<"arr">;
+    const ask = (until: number) => arrProvider.recap!(widget, { since: Date.now() - 3_600_000, until, data: undefined, memory: new Map(), signal: new AbortController().signal });
+    expect(await ask(Date.now())).toEqual([
+      { kind: "added", title: "New Show", app: "sonarr", count: 1 },
+      { kind: "added", title: "Fresh Film", app: "radarr", count: 1 },
+    ]);
+    expect(await ask(Date.now() - 30 * 60_000)).toEqual([]);
+  });
+});

@@ -1,3 +1,4 @@
+import type { Recap } from "../../shared/daily.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { ADDED_MS, type AppResult, type ArrData, type Upcoming } from "./schema.ts";
@@ -24,6 +25,22 @@ export const arrProvider: Provider<Arr> = {
   news: (_widget, data, now) => justAdded(data, now).map((a) => ({ key: `${a.title} ${a.at}` })),
   // On a still wall, a large tile shows what Sonarr and Radarr have coming.
   spotlight: { has: (_widget, data) => (data as ArrData).upcoming.length > 0 },
+  async recap(widget, { since, until, signal }) {
+    const from = new Date(since);
+    const [episodes, films] = await Promise.all([
+      widget.sonarr ? sonarrImports(widget.sonarr, signal, from).catch(() => []) : [],
+      widget.radarr ? radarrImports(widget.radarr, signal, from).catch(() => []) : [],
+    ]);
+    const titles = new Map<string, Extract<Recap, { kind: "added" }>>();
+    for (const { app, title, at } of [...episodes, ...films]) {
+      if (Date.parse(at) >= until) continue;
+      const key = `${app} ${title}`;
+      const known = titles.get(key);
+      if (known) known.count += 1;
+      else titles.set(key, { kind: "added", title, app, count: 1 });
+    }
+    return [...titles.values()];
+  },
   async fetch(widget, signal, memory): Promise<ArrData> {
     const now = new Date();
     const end = new Date(now.getTime() + widget.days * 86_400_000);

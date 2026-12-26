@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { WidgetState } from "../widgets/provider.ts";
 import { widgetSchema } from "../widgets/schemas.ts";
+import { dailySchema } from "./daily.ts";
 
 // The shape of dashboard.yaml. The server validates the file against it, and
 // the client renders the result, so both import the types from here. Each
@@ -69,6 +70,9 @@ export const configSchema = z.object({
       dim: z.number().min(0).max(1).default(0),
     })
     .optional(),
+  // The daily page: a passage, the day ahead and a writing timer, on the first
+  // open of each day (src/shared/daily.ts). Left out, there is none.
+  daily: dailySchema.optional(),
   pages: z.array(page).min(1),
   // How the wall paces its changes. One tile grows or shrinks at a time,
   // `gap` seconds apart (an alert skips the line). After `idle` minutes with

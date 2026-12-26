@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { getConnInfo } from "@hono/node-server/conninfo";
@@ -10,6 +11,7 @@ import { getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { listPhotos, readManifest, readPhoto } from "./backgrounds.ts";
 import { applyWallpaperEdit, wallpaperEdit } from "./wallpapers.ts";
+import { applyDailyEdit, Daily, MAX_BOOK } from "./daily.ts";
 import { applyWidgetEdit, pageFields, widgetEdit } from "./fields.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
@@ -21,6 +23,7 @@ import type { WidgetRuntime } from "./runtime.ts";
 import { FaviconCache } from "./favicons.ts";
 import { IconCache } from "./icons.ts";
 import { fetchPreview } from "./preview.ts";
+import { dailySettings, isDay } from "../shared/daily.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
@@ -29,12 +32,13 @@ export type AppOptions = {
   runtime: WidgetRuntime;
   icons?: IconCache;
   favicons?: FaviconCache;
+  daily?: Daily;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -276,6 +280,47 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
     const result = await store.edit((text) => applyWallpaperEdit(text, body.data));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  // The daily page. The screen says which day it is, since the server may sit
+  // in another time zone.
+  const day = z.string().refine(isDay);
+  app.get("/api/daily", async (c) => {
+    const asked = day.safeParse(c.req.query("day"));
+    if (!asked.success) return c.json({ error: "Give a day as YYYY-MM-DD" }, 400);
+    return c.json(await daily.info(asked.data));
+  });
+
+  // What happened between two times, asked of the widgets that keep track.
+  const night = z.object({ since: z.coerce.number().int().positive(), until: z.coerce.number().int().positive() });
+  app.get("/api/daily/overnight", async (c) => {
+    const asked = night.safeParse({ since: c.req.query("since"), until: c.req.query("until") });
+    const DAY = 24 * 60 * 60_000;
+    if (!asked.success || asked.data.until - asked.data.since > DAY || Math.abs(Date.now() - asked.data.until) > 4 * DAY) return c.json({ error: "Give since and until, up to a day apart" }, 400);
+    return c.json(await runtime.recap(asked.data.since, asked.data.until));
+  });
+
+  app.post("/api/daily/seen", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = z.object({ day }).safeParse(await c.req.json().catch(() => null));
+    // A day further off than a time zone would hide the page until it came.
+    if (!body.success || Date.parse(body.data.day) > Date.now() + 2 * 24 * 60 * 60_000) return c.json({ error: "Give a day as YYYY-MM-DD" }, 400);
+    await daily.markSeen(body.data.day);
+    return c.json({ ok: true });
+  });
+
+  app.post("/api/daily", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = dailySettings.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    const result = await store.edit((text) => applyDailyEdit(text, body.data));
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  app.post("/api/daily/book", bodyLimit({ maxSize: MAX_BOOK, onError: (c) => c.json({ error: "That book is too big" }, 413) }), async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const result = await daily.addBook(Buffer.from(await c.req.arrayBuffer()));
+    return result.ok ? c.json(result.book) : c.json({ error: result.error }, 409);
   });
 
   // An API path nothing above matched is a 404, not the page.
