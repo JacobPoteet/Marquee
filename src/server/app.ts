@@ -39,6 +39,15 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
 
+  // The desktop app lets this machine edit with no code, and a page from any
+  // other site open here sends its requests from this machine too. Browsers
+  // say where a request came from, so a change from another site stops here.
+  app.use("/api/*", async (c, next) => {
+    const site = c.req.header("sec-fetch-site");
+    if (c.req.method !== "GET" && c.req.method !== "HEAD" && site !== undefined && site !== "same-origin" && site !== "none") return c.json({ error: "Changes only come from the wall's own page" }, 403);
+    await next();
+  });
+
   app.get("/api/health", (c) => c.json({ ok: true, version, build, built }));
 
   app.get("/api/config", (c) => c.json(store.state));

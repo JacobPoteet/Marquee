@@ -40,6 +40,19 @@ describe("routes", () => {
     expect(await there.json()).toEqual({ enabled: true, unlocked: false });
   });
 
+  it("turns away a change posted by another website open on this machine", async () => {
+    const { app, path } = await setup(new EditGate(undefined, Date.now, { local: true }));
+    const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const post = (site?: string) =>
+      app.request("/api/wallpapers", { method: "POST", headers: { "content-type": "text/plain", ...(site && { "sec-fetch-site": site }) }, body: JSON.stringify({ op: "theme", theme: "dark" }) }, env);
+    expect((await post("cross-site")).status).toBe(403);
+    expect((await post("same-site")).status).toBe(403);
+    expect(readFileSync(path, "utf8")).toBe(yaml);
+    expect((await post("same-origin")).status).toBe(200);
+    // A script or an old browser sends no such header, and still needs the gate.
+    expect((await post()).status).toBe(200);
+  });
+
   it("answers 404 for an API path it does not know, and the page for any other", async () => {
     const { app } = await setup();
     const api = await app.request("/api/nope");
