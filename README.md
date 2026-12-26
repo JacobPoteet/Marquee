@@ -10,13 +10,14 @@ Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milest
 
 Download `Marquee-Setup-<version>.exe` from the [latest release](https://github.com/JacobPoteet/Marquee/releases/latest) and run it. It installs for your user only, with no admin prompt, and opens the wall full screen on your spare monitor. Windows warns once that the publisher is unknown, because the installer is not code-signed: choose **More info**, then **Run anyway**.
 
-Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. There you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, stop Marquee starting with Windows, and open your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
+Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. There you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, stop Marquee starting with Windows, set up the [daily page](#the-daily-page), and open your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
 
 Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them alone:
 
 | File | Holds |
 |---|---|
 | `config\dashboard.yaml` | Your dashboard. The first run copies the example here |
+| `config\books`, `config\daily.json` | The book for the daily page, and the last day you read it |
 | `.env` | Your secrets, as in the server setup below |
 | `app\logs\engine.log` | What the server printed since the app started |
 
@@ -101,6 +102,19 @@ Tiles come and go one at a time, with an uneven wait of a few minutes after each
 A widget where something is happening may do more: it takes an idle tile's place, or with none to take, quiet tiles shrink to make room. `replaces: [tautulli, Markets]` names the tiles a standby widget may take, in order, by widget type or title; without it, the last-listed idle tile goes first. `rotate: false` skips the turns, so the widget comes up only when something happens or is new, and `director: { spotlight: false }` does that for all of them. Marquee learns what is there on its first check, so nothing counts as new after a restart. `show: off` keeps a widget in the file with no tile and no calls.
 
 A page whose tiles ask for more than the grid's 24 cells shrinks its quiet tiles, the last listed first, until they fit. If they don't fit even at `small`, a notice on the wall says so and the extra tiles spill off the bottom.
+
+### The daily page
+
+The first time you open Marquee each day, it can greet you with one page before the wall: a passage to read, the time and date, your calendar, the weather and sunset, and what happened overnight (library additions, doorbell rings, services that went down). Pick 5 to 20 minutes and a sun crosses the screen while you write in your journal; a soft bell ends it.
+
+Turn it on under **Daily page** in the Windows app's settings and choose a book there. On a server, uncomment the `daily` block in `config/dashboard.yaml`. Marquee reads any EPUB, without copy protection, that has an entry under each date, as books of daily meditations do. It keeps the book in `config/books` and sends each screen one day's passage at a time.
+
+- A new day starts at `day_start`, 4 am unless you change it, so a late night still counts as the day before.
+- If the wall was left open overnight, a button at the bottom offers the page instead.
+- If you leave the page untouched for `untouched` minutes, the wall comes back and the button waits.
+- The sun button in the bottom-left corner opens the page again at any time.
+
+`opening` sets how Marquee starts, with or without the daily page: `full`, `short` or `off`.
 
 ### Weather
 

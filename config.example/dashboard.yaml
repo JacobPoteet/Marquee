@@ -91,6 +91,29 @@ director:
   stay: 15
   clutter: balanced
 
+# The daily page: the first time you open Marquee each day it shows a passage
+# to read, your calendar, the weather and the night's news, and a timer to
+# write by. Left open overnight, the wall offers it with a button instead. The
+# Windows app has all of this in its settings, and copies in the book you
+# choose; elsewhere, put an EPUB with an entry under each date, such as a
+# daily meditation, beside this file and name it here.
+#   day_start  when a new day begins, so a late night counts as the day before
+#   open       page, or button to keep the wall up and offer the page
+#   untouched  minutes before a page nobody touches gives the wall back; 0 never
+#   opening    how Marquee starts: full, short or off
+#   minutes    where the writing timer starts, and bell rings when it ends
+# daily:
+#   book: books/readings.epub
+#   day_start: "04:00"
+#   open: page
+#   untouched: 30
+#   opening: full
+#   minutes: 10
+#   bell: true
+#   calendar: true
+#   weather: true
+#   overnight: true
+
 pages:
   - name: Home
     widgets:
