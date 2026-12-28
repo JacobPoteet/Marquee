@@ -1,0 +1,356 @@
+/*
+  Habits: the tile, its history sheet and the list on the daily page. Olive
+  means done, as it means healthy elsewhere; nothing here is ever clay except
+  a change that failed to save. A day missed is not trouble.
+*/
+
+.hb {
+  --hb-done: var(--color-olive-light);
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+:root[data-theme="dark"] :is(.hb, .hb-sheet),
+:root[data-tiles="slate"] .hb { --hb-done: #a9bf8a; }
+
+.hb-aside {
+  border: 0;
+  padding: 0.2rem 0.1rem;
+  background: none;
+  color: var(--tile-sub);
+  font: 600 0.95rem/1.2 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hb-aside:hover { color: var(--tile-ink); }
+
+/* The list */
+
+.hb-list,
+.hb-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hb-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+}
+
+.hb-list > li { zoom: var(--fit, 1); }
+
+.hb-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  border: 0;
+  border-radius: 0.8rem;
+  padding: 0.3rem 0.5rem;
+  margin-inline: -0.5rem;
+  width: calc(100% + 1rem);
+  background: none;
+  color: inherit;
+  font: 600 1.15rem/1.2 var(--font-sans);
+  text-align: left;
+}
+
+button.hb-row { cursor: pointer; }
+button.hb-row:hover { background: var(--tile-well); }
+.hb-row:focus-visible { outline-offset: -2px; }
+
+.hb-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  border: 0.14rem solid currentColor;
+  display: grid;
+  place-items: center;
+}
+
+.hb-mark.is-done { border-color: transparent; }
+.hb-mark svg { flex: none; width: 1.6rem; height: 1.6rem; overflow: visible; }
+.hb-mark circle { fill: var(--hb-done); }
+.hb-mark path { fill: none; stroke: var(--color-ivory); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="dark"] :is(.hb, .hb-sheet) .hb-mark path,
+:root[data-tiles="slate"] .hb .hb-mark path { stroke: var(--color-slate); }
+
+.hb-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hb-row.is-done .hb-name { color: var(--tile-sub); }
+
+.hb-streak {
+  flex: none;
+  min-width: 4.4rem;
+  text-align: right;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--tile-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.hb-streak:empty { min-width: 0; }
+
+.hb-dots {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--n), 0.55rem);
+  gap: 0.24rem;
+}
+
+:is(.hb-dots, .hb-weeks, .hb-key) i {
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+:is(.hb-dots, .hb-weeks, .hb-key) .is-done { background: var(--hb-done, var(--color-olive-light)); }
+:is(.hb-dots, .hb-weeks, .hb-key) .is-missed { border: 0.1rem solid var(--tile-sub); transform: scale(0.72); }
+:is(.hb-dots, .hb-weeks) .is-before { background: var(--tile-sub); transform: scale(0.28); opacity: 0.6; }
+:is(.hb-dots, .hb-weeks) .is-today { border: 0.1rem dashed var(--tile-ink); }
+
+/* A tall tile is narrow and a large one shows four weeks, so there the days
+   go under the name. */
+:is(.hb-tall, .hb-large) .hb-row { flex-wrap: wrap; row-gap: 0.45rem; }
+:is(.hb-tall, .hb-large) .hb-name { flex-basis: 40%; }
+:is(.hb-tall, .hb-large) .hb-streak { min-width: 0; }
+:is(.hb-tall, .hb-large) .hb-dots { order: 5; margin-left: 2.45rem; grid-template-columns: repeat(var(--n), minmax(0, 0.55rem)); }
+.hb-large .hb-row { min-height: 3.6rem; font-size: 1.35rem; }
+.hb-large .hb-dots { grid-template-columns: repeat(var(--n), minmax(0, 0.7rem)); gap: 0.3rem; }
+.hb-small .hb-streak { display: none; }
+
+.hb-plan {
+  flex: none;
+  margin: 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--tile-edge);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.hb-large .hb-plan { font-size: 1.2rem; padding-top: 0.9rem; }
+
+.hb-problem { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--down); }
+
+/* One thing at a time */
+
+.hb-one {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.hb-head {
+  font-family: var(--font-serif);
+  font-size: min(3.1rem, 11cqw);
+  line-height: 1;
+  padding-bottom: 0.2rem;
+  text-wrap: balance;
+}
+
+.hb-large .hb-head { font-size: min(5rem, 11cqw); padding-bottom: 0.6rem; }
+.hb-tall .hb-head { font-size: min(3.1rem, 15cqw); }
+.hb-small .hb-head { font-size: min(2.2rem, 13cqw); }
+
+.hb-line { font-size: 1.1rem; font-weight: 500; line-height: 1.35; text-wrap: pretty; }
+.hb-large .hb-line { font-size: 1.45rem; }
+
+.hb-acts {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hb-act {
+  border: 0;
+  border-radius: 99rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 1.1rem;
+  background: var(--tile-well);
+  color: inherit;
+  font: 600 1rem/1 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hb-act:hover { background: var(--tile-well-hover); }
+.hb-act.is-main { background: var(--tile-mark); color: var(--tile-mark-ink); }
+.hb-act.is-main:hover { opacity: 0.88; }
+.hb-act.is-quiet { background: none; color: var(--tile-sub); }
+.hb-act.is-quiet:hover { color: var(--tile-ink); }
+.hb-small .hb-line { font-size: 0.92rem; line-height: 1.25; }
+.hb-small .hb-act { min-height: 2.1rem; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
+
+/* A wide tile is the short one, and the buttons have to fit whatever is said. */
+.hb-wide { gap: 0.3rem; }
+.hb-wide .hb-row { min-height: 2.15rem; padding-block: 0.1rem; }
+.hb-wide .hb-list.is-many { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; align-content: space-evenly; }
+.hb-wide .hb-one { gap: 0.2rem; }
+.hb-wide .hb-head { font-size: 2.3rem; padding-bottom: 0.1rem; }
+.hb-wide .hb-line { font-size: 1.02rem; line-height: 1.3; }
+.hb-wide .hb-acts { padding-top: 0.3rem; }
+.hb-wide .hb-act { min-height: 2.2rem; padding: 0.3rem 1rem; font-size: 0.95rem; }
+.hb-wide .hb-plan { padding-top: 0.35rem; font-size: 0.95rem; line-height: 1.3; }
+
+/* The bow */
+
+.hb-bow {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+}
+
+.hb-sun {
+  flex: none;
+  width: min(13rem, 40cqw);
+  overflow: visible;
+}
+
+.hb-disc { fill: #d9b26a; }
+.hb-rays line { stroke: #d9b26a; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; }
+.hb-ground { stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0.55; }
+.hb-mote { opacity: 0; }
+.hb-mote.tone-0 { fill: #d9b26a; }
+.hb-mote.tone-1 { fill: var(--color-olive-light); }
+.hb-mote.tone-2 { fill: var(--color-clay-light); }
+
+.hb-bow-words { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.hb-bow-head { font-family: var(--font-serif); font-size: min(2.5rem, 9cqw); line-height: 1.05; text-wrap: balance; }
+.hb-sub { font-size: 1.05rem; font-weight: 500; line-height: 1.35; color: var(--tile-sub); }
+
+:is(.hb-tall, .hb-large, .hb-small) .hb-bow { flex-direction: column; justify-content: center; text-align: center; }
+:is(.hb-tall, .hb-large) .hb-sun { width: min(20rem, 78cqw); }
+:is(.hb-tall, .hb-large) .hb-bow-head { font-size: min(3.4rem, 12cqw); }
+.hb-small .hb-bow { gap: 0.4rem; }
+.hb-small .hb-sun { width: min(7rem, 45cqw); }
+.hb-small .hb-bow-head { font-size: 1.35rem; }
+.hb-small .hb-sub { display: none; }
+
+.is-fresh .hb-disc { animation: hb-rise 1.7s cubic-bezier(0.22, 0.7, 0.2, 1) backwards; }
+.is-fresh .hb-rays line { animation: hb-ray 0.7s ease-out 1.1s backwards; }
+.is-fresh .hb-mote { animation: hb-mote 1.9s cubic-bezier(0.15, 0.7, 0.3, 1) var(--wait) backwards; }
+.is-fresh .hb-bow-words { animation: hb-words 0.9s ease 0.9s backwards; }
+
+@keyframes hb-rise { from { transform: translateY(5.6rem); } }
+@keyframes hb-ray { from { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes hb-words { from { opacity: 0; transform: translateY(0.6rem); } }
+@keyframes hb-mote {
+  0% { opacity: 0; transform: none; }
+  15% { opacity: 1; }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)); }
+}
+
+/* The history sheet, ivory or night whatever the tiles */
+
+.hb-sheet {
+  --tile-ink: var(--color-slate);
+  --tile-sub: var(--color-grey-600);
+  --tile-well: rgb(20 20 19 / 0.06);
+  --tile-edge: rgb(20 20 19 / 0.12);
+}
+
+:root[data-theme="dark"] .hb-sheet {
+  --tile-ink: var(--night-ink);
+  --tile-sub: var(--night-sub);
+  --tile-well: rgb(235 231 221 / 0.08);
+  --tile-edge: var(--night-line);
+}
+
+.hb-sheet .hb-bow { container-type: inline-size; min-height: 8rem; }
+.hb-history { display: flex; flex-direction: column; gap: 1.1rem; }
+.sheet:has(.hb-history.is-many) { width: min(58rem, 94vw); }
+.hb-history.is-many { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 1.3rem 2.4rem; }
+.hb-record { display: flex; gap: 1.6rem; align-items: center; padding: 0.4rem 0 0 2.45rem; }
+
+.hb-weeks {
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(7, 0.72rem);
+  grid-auto-columns: 0.72rem;
+  grid-auto-flow: column;
+  gap: 0.24rem;
+}
+
+.hb-record dl { margin: 0; display: flex; flex-direction: column; gap: 0.7rem; }
+.hb-record dt { font-size: 0.85rem; color: var(--tile-sub); }
+.hb-record dd { margin: 0; font-family: var(--font-serif); font-size: 1.6rem; line-height: 1.1; }
+
+.hb-key { margin: 0; font-size: 0.85rem; line-height: 1.5; color: var(--tile-sub); }
+.hb-key i { display: inline-block; width: 0.72rem; vertical-align: -0.05rem; }
+.hb-key i + i, .hb-key .is-missed { margin-left: 0.6rem; }
+.hb-mend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* On the daily page, in ivory over the wallpaper */
+
+.dp-habits {
+  --tile-ink: var(--color-ivory);
+  --tile-sub: rgb(250 249 245 / 0.8);
+  --tile-well: rgb(250 249 245 / 0.14);
+  --hb-done: #a9bf8a;
+}
+
+.dp-habits .hb-mark path { stroke: var(--color-slate); }
+.dp-habits .hb-row { min-height: 3.1rem; font-size: 1.4rem; font-weight: 500; }
+.dp-habits .hb-mark, .dp-habits .hb-mark svg { width: 1.9rem; height: 1.9rem; }
+.dp-habits .hb-streak { font-size: 1.2rem; }
+.dp .dp-habits .hb-plan { border: 0; padding-top: 0.35rem; font-size: 1.3rem; line-height: 1.45; }
+.dp-habits .hb-mend { padding-top: 0.6rem; font-size: 1.2rem; }
+.dp-habits .hb-mend button { border: 0; border-radius: 99rem; padding: 0.4rem 1.1rem; background: var(--tile-well); color: inherit; font: 600 1.15rem/1.4 var(--font-sans); cursor: pointer; }
+.dp-habits .hb-mend button:hover { background: rgb(250 249 245 / 0.26); }
+
+/* The streak as the writing ends */
+
+.dp-streak {
+  --hb-done: #a9bf8a;
+  --tile-ink: var(--color-ivory);
+  --tile-sub: rgb(250 249 245 / 0.75);
+  flex: none;
+  margin: -0.4rem 0 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  animation: hb-words 1.2s ease 0.4s backwards;
+}
+
+.dp-streak > span:first-child { font-size: 1.5rem; font-weight: 500; }
+.dp-streak .hb-dots { grid-template-columns: repeat(var(--n), 0.95rem); gap: 0.5rem; }
+.dp-streak .hb-dots i:last-child.is-done { animation: hb-pop 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 1s backwards; }
+
+@keyframes hb-pop { from { transform: scale(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .is-fresh :is(.hb-disc, .hb-rays line, .hb-bow-words),
+  .dp-streak,
+  .dp-streak .hb-dots i:last-child.is-done { animation: none; }
+  .is-fresh .hb-mote { display: none; }
+}

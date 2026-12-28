@@ -8,6 +8,7 @@ import { Bookmarks, BookmarksEditor } from "./bookmarks/View.tsx";
 import { Calendar, CalendarSummary } from "./calendar/View.tsx";
 import { Clock } from "./clock/View.tsx";
 import { Github, GithubSummary } from "./github/View.tsx";
+import { Habits, HabitsAside } from "./habits/View.tsx";
 import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
 import { Protect, ProtectSummary } from "./protect/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
@@ -79,4 +80,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   calendar: { component: Calendar, aside: CalendarSummary, title: "Calendar" },
   github: { component: Github, aside: GithubSummary, title: "GitHub" },
   lunchspecial: { component: LunchSpecial, aside: LunchSummary, title: "Lunch Special" },
+  habits: { component: Habits, aside: HabitsAside, title: "Every day" },
 };

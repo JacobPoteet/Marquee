@@ -2,6 +2,8 @@ import type { ArrData, Upcoming } from "../../src/widgets/arr/schema.ts";
 import type { CalendarData, CalendarEvent } from "../../src/widgets/calendar/schema.ts";
 import type { Accessory, HomebridgeData } from "../../src/widgets/homebridge/schema.ts";
 import type { GithubData } from "../../src/widgets/github/schema.ts";
+import type { HabitsData, HabitState } from "../../src/widgets/habits/schema.ts";
+import { addDays, standing } from "../../src/widgets/habits/streak.ts";
 import type { HomelabData } from "../../src/widgets/homelab/schema.ts";
 import type { LunchData } from "../../src/widgets/lunchspecial/schema.ts";
 import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
@@ -32,6 +34,7 @@ export const events = {
   pull: "A pull request opens",
   crowd: "Lunch Special draws a crowd",
   rally: "A stock jumps on the news",
+  walk: "The sun is out and nobody has been for a walk",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -71,6 +74,8 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
       return proxmox(on, now);
     case "sports":
       return sports(on, now);
+    case "habits":
+      return habits(widget.habits.map((habit) => habit.name), on, now);
     case "calendar":
       return calendarFeed(on, now);
     case "github":
@@ -403,6 +408,35 @@ function lunch(on: Switches, now: number): LunchData {
     won: { n: 71, of: 82 },
     booked: 18,
   };
+}
+
+// Two habits done and one to go. The walk switch brings that one up.
+function habits(names: readonly string[], on: Switches, now: number): HabitsData {
+  const date = new Date(now);
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const list = names.map((name, i): HabitState => {
+    const gaps = [[9, 23, 24], [5, 17], [2, 6, 7, 13, 14, 20]][i % 3]!;
+    const walk = i === names.length - 1;
+    const done = new Set(Array.from({ length: 40 }, (_, back) => back).filter((back) => !gaps.includes(back) && !(walk && back === 0)).map((back) => addDays(day, -back)));
+    const { streak, best, atRisk, missed, kept, of, days } = standing(done, day);
+    const set = new Date(now).setHours(17, 24, 0, 0);
+    return {
+      id: name.toLowerCase(),
+      name,
+      ticks: "hand",
+      done: done.has(day),
+      missed,
+      streak,
+      best,
+      atRisk,
+      kept,
+      of,
+      days,
+      outing: walk ? { kind: "go", at: iso(now), until: iso(set), ends: "dark", by: iso(set - 30 * MIN), set: iso(set), feels: 52, units: "F", code: 1, damp: false } : null,
+    };
+  });
+  const last = list.at(-1)!;
+  return { day, habits: list, nudge: on.walk === null ? null : { habit: last.id, key: `${day} ${last.id}`, at: iso(now) }, out: null, full: 4, page: false, finished: null };
 }
 
 // A family calendar and a work one. The meeting switch puts a call ten

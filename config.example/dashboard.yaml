@@ -288,6 +288,31 @@ pages:
       #   calendars:
       #     - { name: Home, url: "${CAL_HOME}" }
 
+      # Things to do every day, ticked with a click. What you did is kept in
+      # habits.json beside this file; each habit has a streak, which one
+      # missed day does not end and two in a row do. The tile is on standby:
+      # it takes turns on the wall, and comes up first to remind you of one
+      # thing still undone, every `again` minutes until `quiet`. The daily
+      # page lists them too. For each habit:
+      #   ticks    hand; timer, when the daily page's writing timer runs out;
+      #            or passage, once its passage has been up for a minute
+      #   remind   the earliest reminder, or off
+      #   outside  true picks the time by the weather, the daylight and the
+      #            calendar tile, and gives a last call before dark. It needs
+      #            `location` above, or a clock or weather tile with a place
+      #   minutes  how long it takes
+      #   was      the old name of one you renamed, to keep its history
+      # Commented out until you make the list your own. Ticking needs editing
+      # from the wall turned on.
+      # - type: habits
+      #   size: wide
+      #   again: 120
+      #   quiet: "20:00"
+      #   habits:
+      #     - { name: Journal, ticks: timer }
+      #     - { name: Daily reading, ticks: passage }
+      #     - { name: Walk, outside: true, minutes: 30, remind: "11:00" }
+
       # Your GitHub account: the contribution streak, what merged in the last
       # seven days and a map of the last months. An open pull request or a
       # failing default branch takes the map's place and grows the tile. Make a

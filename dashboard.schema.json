@@ -1997,6 +1997,127 @@
                     "password"
                   ],
                   "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "habits"
+                    },
+                    "size": {
+                      "default": "wide",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large"
+                      ]
+                    },
+                    "title": {
+                      "default": "Every day",
+                      "type": "string"
+                    },
+                    "busy": {
+                      "default": "auto",
+                      "type": "string",
+                      "enum": [
+                        "small",
+                        "wide",
+                        "tall",
+                        "large",
+                        "auto",
+                        "none"
+                      ]
+                    },
+                    "shrink": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "show": {
+                      "default": "standby",
+                      "type": "string",
+                      "enum": [
+                        "always",
+                        "standby",
+                        "off"
+                      ]
+                    },
+                    "replaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "rotate": {
+                      "default": true,
+                      "type": "boolean"
+                    },
+                    "habits": {
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "ticks": {
+                            "default": "hand",
+                            "type": "string",
+                            "enum": [
+                              "hand",
+                              "timer",
+                              "passage"
+                            ]
+                          },
+                          "outside": {
+                            "default": false,
+                            "type": "boolean"
+                          },
+                          "minutes": {
+                            "default": 30,
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 240
+                          },
+                          "remind": {
+                            "default": "10:00",
+                            "type": "string",
+                            "pattern": "^(off|([01]\\d|2[0-3]):[0-5]\\d)$"
+                          },
+                          "was": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "again": {
+                      "default": 120,
+                      "type": "integer",
+                      "minimum": 15,
+                      "maximum": 720
+                    },
+                    "quiet": {
+                      "default": "20:00",
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "habits"
+                  ],
+                  "additionalProperties": false
                 }
               ]
             }

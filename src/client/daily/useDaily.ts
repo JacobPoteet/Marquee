@@ -34,6 +34,9 @@ export type DailyApi = {
   refresh: () => void;
 };
 
+// Sent by a tile that wants today's page opened.
+export const OPEN_DAILY = "marquee-open-daily";
+
 const TICK_MS = 15_000;
 const MIN = 60_000;
 // While someone used the page this recently, the app holds its updates.
@@ -41,8 +44,13 @@ const HOLD_MS = 30 * MIN;
 // A bell for time that ran out while the PC slept would come from nowhere.
 const LATE_MS = MIN;
 const REFRESH_MS = 5 * MIN;
+// A passage in sight this long has been read; a glance on the way past has not.
+const READ_MS = MIN;
 
-export function useDaily(config: DashboardConfig | null, known: boolean): DailyApi {
+// `finished` hears when the writing timer runs out, and when someone leaves a
+// passage they had time to read, for the habits those tick. Dismissing the
+// page or letting it time out marks the day seen and is neither.
+export function useDaily(config: DashboardConfig | null, known: boolean, finished: (by: "timer" | "passage", day: string) => void): DailyApi {
   const daily = config?.daily;
   const on = daily?.enabled === true;
   const start = daily?.day_start ?? "04:00";
@@ -173,6 +181,28 @@ export function useDaily(config: DashboardConfig | null, known: boolean): DailyA
     setInfo((current) => (current?.day === which ? { ...current, seen: true } : current));
   }, []);
 
+  // How long this day's passage has been in sight, and whether it has counted.
+  const sight = useRef({ day: "", ms: 0, told: false });
+  const passage = info?.passage ? day : null;
+  useEffect(() => {
+    if (stage !== "page" || !passage) return;
+    if (sight.current.day !== passage) sight.current = { day: passage, ms: 0, told: false };
+    let last = Date.now();
+    const id = setInterval(() => {
+      const now = Date.now();
+      // A PC that slept was not being read.
+      if (document.visibilityState === "visible" && now - last < 5000) sight.current.ms += now - last;
+      last = now;
+    }, 1000);
+    return () => clearInterval(id);
+  }, [stage, passage]);
+  const doneReading = useCallback(() => {
+    const { day: which, ms, told } = sight.current;
+    if (told || !which || which !== day || ms < READ_MS) return;
+    sight.current.told = true;
+    finished("passage", which);
+  }, [day, finished]);
+
   // The end of the writing time: one bell, and the day counts as read.
   const bell = daily?.bell ?? true;
   useEffect(() => {
@@ -185,18 +215,22 @@ export function useDaily(config: DashboardConfig | null, known: boolean): DailyA
       if (bell && Date.now() - timer.endsAt! < LATE_MS) chime();
       setTimer({ ...timer, rung: true });
       setStage("writing");
-      if (day) read(day);
+      if (day) {
+        read(day);
+        finished("timer", day);
+      }
     }, 500);
     return () => clearInterval(id);
-  }, [on, timer, bell, day, read]);
+  }, [on, timer, bell, day, read, finished]);
 
   useScreenOn(stage === "writing" && timer !== null && timer.endsAt !== null && !timer.rung);
 
   const leave = useCallback(() => {
+    doneReading();
     if (day) read(day);
     setTimer(null);
     setStage("wall");
-  }, [day, read]);
+  }, [day, read, doneReading]);
 
   return {
     on,
@@ -215,10 +249,11 @@ export function useDaily(config: DashboardConfig | null, known: boolean): DailyA
       if (day) read(day);
     }, [day, read]),
     write: useCallback((minutes) => {
+      doneReading();
       wakeSound();
       setTimer(newTimer(minutes, Date.now()));
       setStage("writing");
-    }, []),
+    }, [doneReading]),
     turn: useCallback((to) => {
       wakeSound();
       setTimer((current) => (current?.rung ? null : current));

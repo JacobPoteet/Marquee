@@ -17,6 +17,7 @@ const readOnly: EditApi = {
   preview: async () => null,
   sendDaily: async () => "The demo wall is read-only",
   sendBook: async () => "The demo wall is read-only",
+  sendHabit: async () => "The demo wall is read-only",
 };
 
 export function useEdit(): EditApi {

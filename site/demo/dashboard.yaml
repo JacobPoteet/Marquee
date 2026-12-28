@@ -89,6 +89,11 @@ pages:
         calendars:
           - { name: Home, url: "https://calendar.example/home.ics" }
           - { name: Work, url: "https://calendar.example/work.ics" }
+      # Three things to do every day, up when it is time for one of them.
+      - type: habits
+        size: wide
+        show: standby
+        habits: [{ name: Journal }, { name: Read }, { name: Walk, outside: true }]
       # A pull request that opens is news.
       - type: github
         size: wide

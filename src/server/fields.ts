@@ -28,6 +28,8 @@ const LABELS: Record<string, string> = {
   url: "Address",
   new_tab: "Open in a new tab",
   max_age: "Oldest story",
+  again: "Remind again after",
+  quiet: "No reminders from",
   top_minutes: "Top story for",
 };
 
@@ -37,6 +39,11 @@ const NESTED: Record<string, string> = {
   "feeds.top": "May be the top story",
   "feeds.only": "Only stories matching",
   "feeds.skip": "Skip headlines with",
+  "habits.ticks": "Ticked by",
+  "habits.outside": "Outdoors, so mind the weather",
+  "habits.minutes": "Takes",
+  "habits.remind": "Remind from",
+  "habits.was": "Was called (keeps its history)",
 };
 
 // What a number means, where the schema's comment says so.
@@ -48,6 +55,8 @@ const UNITS: Record<string, string> = {
   after: "min",
   soon: "min",
   alert: "min",
+  again: "min",
+  minutes: "min",
 };
 const MINUTES: ReadonlySet<string> = new Set(["calendar", "news", "weather"]);
 
