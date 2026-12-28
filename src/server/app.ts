@@ -18,12 +18,14 @@ import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
 import { applyTeamEdit, teamEdit } from "../widgets/sports/edit.ts";
 import { lookupTeam } from "../widgets/sports/espn.ts";
 import { yahooQuote } from "../widgets/stocks/yahoo.ts";
+import { Habits } from "./habits.ts";
 import type { EditGate } from "./edit-gate.ts";
 import type { WidgetRuntime } from "./runtime.ts";
 import { FaviconCache } from "./favicons.ts";
 import { IconCache } from "./icons.ts";
 import { fetchPreview } from "./preview.ts";
 import { dailySettings, isDay } from "../shared/daily.ts";
+import { habitOp } from "../widgets/habits/schema.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
@@ -33,12 +35,13 @@ export type AppOptions = {
   icons?: IconCache;
   favicons?: FaviconCache;
   daily?: Daily;
+  habits?: Habits;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -321,6 +324,15 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
     const result = await daily.addBook(Buffer.from(await c.req.arrayBuffer()));
     return result.ok ? c.json(result.book) : c.json({ error: result.error }, 409);
+  });
+
+  // A habit ticked, put off, or gone out to do.
+  app.post("/api/habits", async (c) => {
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    const body = habitOp.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+    const result = await habits.apply(body.data);
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 
   // An API path nothing above matched is a 404, not the page.

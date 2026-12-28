@@ -9,9 +9,13 @@ import type { WeatherData } from "../../widgets/weather/location.ts";
 import { pretend } from "../pretend.ts";
 import type { EditApi } from "../useEdit.ts";
 import { BookButton } from "./BookButton.tsx";
-import { agendaOf, doneShare, isDone, outsideLines, timeOf, timeParts, timerWords } from "./rules.ts";
+import { agendaOf, clockFormat, doneShare, isDone, outsideLines, timeOf, timeParts, timerWords } from "./rules.ts";
 import type { DailyApi } from "./useDaily.ts";
 import type { Act } from "./useOpening.ts";
+import { Dots, Row } from "../../widgets/habits/parts.tsx";
+import { habitsOn, useTicks } from "../../widgets/habits/useHabits.ts";
+import type { HabitsData } from "../../widgets/habits/schema.ts";
+import { bowOf, dayCount, planLine } from "../../widgets/habits/words.ts";
 import "./daily.css";
 
 // The daily page: the day's passage as a large page on the left, with the
@@ -69,9 +73,10 @@ function Page({ daily, config, states, place, here, edit }: Props & { here: bool
   const night = useNight(settings.overnight && widgets.some((w) => w.type === "arr" || w.type === "protect" || w.type === "homelab") ? day : undefined);
 
   const agenda = calendar && day && !calendar.waiting ? agendaOf(calendar.events, day, now, hour12) : null;
+  const habits = habitsOn(widgets, states);
   const lines = night?.length ? recapLines(night, (at) => timeOf(Date.parse(at), hour12)) : [];
   const lists = useRef<HTMLDivElement>(null);
-  useFitted(lists, JSON.stringify([agenda, outside, lines]), 1, 0.76);
+  useFitted(lists, JSON.stringify([agenda, outside, lines, habits?.habits.length, habits?.habits.map((habit) => habit.missed)]), 1, 0.76);
 
   return (
     <div className={`dp-page${here ? " is-here" : ""}`} ref={layer} tabIndex={-1} role="region" aria-label="Daily page">
@@ -80,6 +85,7 @@ function Page({ daily, config, states, place, here, edit }: Props & { here: bool
         <aside className="dp-side">
           <BigClock now={now} hour12={hour12} here={here} />
           <div className="dp-lists" ref={lists}>
+            {habits && <EveryDay data={habits} edit={edit} hour12={hour12} now={now} />}
             {agenda && <Today agenda={agenda} failed={calendar!.failed} />}
             {outside.length > 0 && (
               <Part order={6} title="Outside">
@@ -260,6 +266,37 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
 // How much larger the time stands in the middle; daily.css has it too.
 const SCALE = 1.7;
 
+/* What to do every day, ticked here or on the wall. */
+
+function EveryDay({ data, edit, hour12, now }: { data: HabitsData; edit: EditApi; hour12: boolean; now: number }) {
+  const ticks = useTicks(data, edit);
+  const time = (iso: string) => timeOf(Date.parse(iso), hour12).replace(":00 ", " ");
+  const going = ticks.habits.find((habit) => habit.outing && !habit.done);
+  const missed = data.habits.filter((habit) => habit.missed);
+  return (
+    <Part order={4} title="Every day">
+      <div className="dp-habits">
+        {ticks.habits.map((habit) => (
+          <Row key={habit.id} habit={habit} today={data.day} ticks={ticks} dots={0} />
+        ))}
+        {ticks.all ? <p className="hb-plan">{bowOf(data.day, ticks.habits.length)}</p> : going && <p className="hb-plan">{planLine(going, time, now, false)}</p>}
+        {ticks.able && missed.length > 0 && (
+          <div className="hb-mend">
+            <span>Did it yesterday?</span>
+            {missed.map((habit) => (
+              <button key={habit.id} type="button" onClick={() => ticks.mend(habit)}>
+                {habit.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {ticks.problem && <p role="alert">{ticks.problem}</p>}
+        {ticks.dialog}
+      </div>
+    </Part>
+  );
+}
+
 /* The day. */
 
 type Calendar = { events: CalendarEvent[]; failed: boolean; waiting: boolean };
@@ -303,11 +340,6 @@ function readWeather(widgets: readonly Widget[], states: WidgetStates): WeatherD
   return null;
 }
 
-function clockFormat(widgets: readonly Widget[]): boolean {
-  const clock = widgets.find((widget) => widget.type === "clock");
-  return clock?.type !== "clock" || clock.format === "12h";
-}
-
 // The night before `day`, asked once as the page opens. Null until it answers.
 function useNight(day: string | undefined): Recap[] | null {
   const [night, setNight] = useState<{ day: string; recap: Recap[] } | null>(null);
@@ -329,12 +361,38 @@ function useNight(day: string | undefined): Recap[] | null {
 
 const ARC = "M80 400A420 340 0 0 1 920 400";
 
-function Writing({ daily, config }: Props) {
+// What the timer ticked as it ran out, and how long that has been going. A
+// screen that has not entered the edit code cannot tick anything by itself,
+// so there it is a button.
+function Kept({ data, edit }: { data: HabitsData; edit: EditApi }) {
+  const ticks = useTicks(data, edit);
+  const habit = ticks.habits.find((each) => each.ticks === "timer");
+  if (!habit || (!habit.done && (!ticks.able || (edit.unlocked && !ticks.problem)))) return ticks.dialog;
+  return (
+    <div className="dp-streak">
+      {habit.done ? (
+        <span>
+          {habit.name}, {habit.streak > 1 ? `${dayCount(habit.streak)} and counting` : "day one"}
+        </span>
+      ) : (
+        <button type="button" className="dp-go" onClick={() => ticks.tick(habit, true)}>
+          Tick {habit.name}
+        </button>
+      )}
+      <Dots habit={habit} today={data.day} count={14} />
+      {ticks.problem && <p role="alert">{ticks.problem}</p>}
+      {ticks.dialog}
+    </div>
+  );
+}
+
+function Writing({ daily, config, states, edit }: Props) {
   const { timer, info } = daily;
   const now = useNow(250, true);
   const hour12 = clockFormat(config.pages[0]?.widgets ?? []);
   if (!timer) return null;
   const done = isDone(timer, now);
+  const habits = habitsOn(config.pages[0]?.widgets ?? [], states);
   const share = doneShare(timer, now);
   const angle = Math.PI * (1 - share);
   const x = 500 + 420 * Math.cos(angle);
@@ -369,6 +427,7 @@ function Writing({ daily, config }: Props) {
       <p className="dp-left" role="status">
         {timerWords(timer, now)}
       </p>
+      {done && habits && <Kept data={habits} edit={edit} />}
       <div className="dp-row">
         {done && (
           <button type="button" className="dp-go dp-go-light" onClick={daily.leave}>

@@ -5,9 +5,11 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { Daily } from "./daily.ts";
 import { EditGate, MIN_CODE_LENGTH } from "./edit-gate.ts";
+import { Habits } from "./habits.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
 import { WidgetRuntime } from "./runtime.ts";
 import { ConfigStore } from "./store.ts";
+import { habitsProvider } from "../widgets/habits/provider.ts";
 import { providers } from "../widgets/providers.ts";
 
 // Entry point: `node src/server/main.ts`. Node strips the types itself.
@@ -62,12 +64,13 @@ else console.log(gate.enabled ? "Editing from the wall is on (MARQUEE_EDIT_CODE 
 if (gate.weak) console.warn(`MARQUEE_EDIT_CODE is shorter than ${MIN_CODE_LENGTH} characters, so it is easy to guess. Use a longer one.`);
 
 // Widgets with a provider fetch on their own timers, restarting when their config changes.
-const runtime = new WidgetRuntime(providers);
+const habits: Habits = new Habits(store, { own: !config.example, states: () => runtime.states });
+const runtime = new WidgetRuntime({ ...providers, habits: habitsProvider(habits) });
 runtime.apply(store.config);
 store.subscribe((_, next) => runtime.apply(next));
 
 const daily = new Daily(store, !config.example);
-const app = createApp({ store, gate, runtime, daily, version, clientRoot });
+const app = createApp({ store, gate, runtime, daily, habits, version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

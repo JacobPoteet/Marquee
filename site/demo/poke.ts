@@ -15,6 +15,7 @@ const pokes: Partial<Record<WidgetType, { event: EventName; on: string; off: str
   stocks: { event: "rally", on: "Move the market", off: "Calm the market" },
   sports: { event: "game", on: "Kick off", off: "Blow the whistle" },
   calendar: { event: "meeting", on: "Call a meeting", off: "Skip the meeting" },
+  habits: { event: "walk", on: "Sit back down", off: "Later" },
   github: { event: "pull", on: "Open a pull request", off: "Merge it" },
 };
 

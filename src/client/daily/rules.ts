@@ -3,6 +3,7 @@ import { sunTimes, type Place } from "../../shared/sun.ts";
 import { endMs, startMs } from "../../widgets/calendar/times.ts";
 import type { CalendarEvent } from "../../widgets/calendar/schema.ts";
 import { condition } from "../../widgets/weather/conditions.ts";
+import type { Widget } from "../../widgets/schemas.ts";
 import type { WeatherData } from "../../widgets/weather/location.ts";
 
 // What the daily page decides, apart from how it looks: whether an open goes
@@ -45,6 +46,12 @@ export function timerWords(timer: Timer, now: number): string {
 }
 
 /* The day in words. */
+
+// Whether the wall's clock counts to twelve; without one it does.
+export function clockFormat(widgets: readonly Widget[]): boolean {
+  const clock = widgets.find((widget) => widget.type === "clock");
+  return clock?.type !== "clock" || clock.format === "12h";
+}
 
 // "7:52" and "am", the way the wall's clock writes the time.
 export function timeParts(at: number, hour12: boolean): { digits: string; period: string } {
@@ -96,7 +103,11 @@ export function outsideLines(weather: WeatherData | null, place: Place | null, n
     const rising = peak !== null && peak.temp >= weather.now.temp + 3 ? `, ${peak.temp}° by ${hourOf(Date.parse(peak.at))}` : "";
     lines.push(`${weather.now.temp}° and ${condition(weather.now.code).words.toLowerCase()}${rising}.`);
     const coming = wet(weather.now.code) ? undefined : ahead.find((hour) => hour.rain >= 50 && wet(hour.code));
-    if (coming) lines.push(`${SNOW.includes(coming.code) ? "Snow" : "Rain"} likely from ${hourOf(Date.parse(coming.at))}.`);
+    if (coming) {
+      // Open-Meteo gives the rain of the hour leading up to each time.
+      const from = Date.parse(coming.at) - 3_600_000;
+      lines.push(`${SNOW.includes(coming.code) ? "Snow" : "Rain"} likely ${from > now ? `from ${hourOf(from)}` : "within the hour"}.`);
+    }
   }
   const sun = place ? sunTimes(now, place) : null;
   if (sun && now < sun.rise) lines.push(`Sunrise at ${timeOf(sun.rise, hour12)}, sunset at ${timeOf(sun.set, hour12)}.`);

@@ -10,8 +10,10 @@ import { followedPhase, placeOf } from "../shared/wallpaper.ts";
 import { pretend } from "./pretend.ts";
 import { useAwake } from "./useAwake.ts";
 import { DailyButton, DailyLayer, DailyNote } from "./daily/DailyPage.tsx";
-import { useDaily } from "./daily/useDaily.ts";
+import { OPEN_DAILY, useDaily } from "./daily/useDaily.ts";
 import { openingOf, useOpening } from "./daily/useOpening.ts";
+import { HabitsButton } from "../widgets/habits/Sheet.tsx";
+import { habitsOn } from "../widgets/habits/useHabits.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
@@ -26,7 +28,16 @@ export function App() {
 
   // The daily page and the opening come before the wall, which waits off the
   // page until they are done.
-  const daily = useDaily(config, state !== null);
+  const { sendHabit } = edit;
+  const tracked = config?.pages[0]?.widgets.some((widget) => widget.type === "habits") === true;
+  const finished = useCallback((by: "timer" | "passage", day: string) => void (tracked && sendHabit({ op: "auto", by, day })), [tracked, sendHabit]);
+  const daily = useDaily(config, state !== null, finished);
+  const { on: hasDaily, open: openDaily } = daily;
+  useEffect(() => {
+    if (!hasDaily) return;
+    window.addEventListener(OPEN_DAILY, openDaily);
+    return () => window.removeEventListener(OPEN_DAILY, openDaily);
+  }, [hasDaily, openDaily]);
   const [picture, setPicture] = useState(false);
   const onShown = useCallback(() => setPicture(true), []);
   const decided = daily.stage !== "deciding";
@@ -99,6 +110,7 @@ export function App() {
       {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} turns={config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }} edit={edit} />}
       <SettingsButton state={desktop.state} asked={desktop.asked} config={config} edit={edit} onBook={daily.refresh} />
       <DailyButton daily={daily} beside={desktop.state !== null} />
+      {pageWidgets && <HabitsButton data={habitsOn(pageWidgets, widgets)} edit={edit} left={`${4.5 + (desktop.state ? 2 : 0) + (daily.on ? 2 : 0)}rem`} />}
       <DailyNote daily={daily} raised={tickers.length > 0} />
       {config?.daily && <DailyLayer daily={daily} config={config} states={widgets} place={place} act={act} edit={edit} />}
       {onWall && config?.pages[0] && (

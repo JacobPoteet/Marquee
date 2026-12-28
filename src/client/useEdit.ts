@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ListOp } from "../widgets/EditList.tsx";
 import type { DailySettings } from "../shared/daily.ts";
 import type { WidgetFields, WidgetOp } from "../shared/fields.ts";
+import type { HabitOp } from "../widgets/habits/schema.ts";
 
 export type { WidgetFields, WidgetOp } from "../shared/fields.ts";
 
@@ -43,6 +44,9 @@ export type EditApi = {
   // The daily page: its settings, and the EPUB its passages come from.
   sendDaily: (change: DailySettings) => Promise<string | null>;
   sendBook: (file: File) => Promise<string | null>;
+  // A habit ticked, put off or gone out to do. Its tile hears through its
+  // own data, since nothing in dashboard.yaml changes.
+  sendHabit: (op: HabitOp) => Promise<string | null>;
 };
 
 // `changed` runs after every successful edit.
@@ -104,7 +108,18 @@ export function useEdit(changed: () => void): EditApi {
     [settle],
   );
 
-  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook };
+  const sendHabit = useCallback(async (op: HabitOp) => {
+    try {
+      const response = await post("/api/habits", op);
+      if (response.ok) return null;
+      if (response.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
+      return await errorOf(response);
+    } catch {
+      return "That did not reach Marquee";
+    }
+  }, []);
+
+  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook, sendHabit };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

@@ -67,6 +67,7 @@ const growsFromSmall: Partial<Record<string, TileSize>> = {
   calendar: "tall",
   github: "wide",
   lunchspecial: "tall",
+  habits: "wide",
 };
 
 type Placed = { type: string; size: TileSize; busy: (typeof busySizes)[number]; view?: unknown };
