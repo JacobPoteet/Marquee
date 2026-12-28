@@ -14,6 +14,11 @@ export type Field = {
   kind: FieldKind;
   // The values a choice allows, or suggestions for a text field.
   options?: string[];
+  // How a choice's values read, where the bare value would not say.
+  words?: Record<string, string>;
+  // In a row: holds what the named field said when the row was first saved, so
+  // a renamed habit keeps its history. The form fills it in and never shows it.
+  follows?: string;
   // A number's bounds, or the fewest rows a list takes.
   min?: number;
   max?: number;

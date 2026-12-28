@@ -40,7 +40,7 @@ export const habitsSchema = z.object({
     .array(habit)
     .min(1)
     .max(8)
-    .refine((habits) => new Set(habits.map(habitId)).size === habits.length, "Two habits have the same name"),
+    .refine((habits) => new Set(habits.map(habitId)).size === habits.length, "Two habits share a name, or one has another's old name"),
   // On standby by default: the tile takes turns on the wall, and comes up
   // first to remind you. `show: always` keeps it up.
   show: z.enum(showModes).default("standby"),

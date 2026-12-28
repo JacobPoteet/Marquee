@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { DashboardConfig } from "../shared/schema.ts";
-import type { Place } from "../shared/sun.ts";
 import { chooseFrame, linkFrames, type Dynamic } from "../shared/wallpaper.ts";
-import type { EditApi } from "./useEdit.ts";
-import { WallpaperSheet } from "./Wallpapers.tsx";
 
 export type Background = NonNullable<DashboardConfig["background"]>;
 export type Theme = DashboardConfig["theme"];
@@ -12,29 +9,32 @@ type Props = {
   // False until the first config arrives, when nothing is known to show.
   known: boolean;
   background: Background | undefined;
-  theme: Theme;
   dark: boolean;
-  // The sun's phase when the wall follows it (`auto` with a place), else null.
-  phase: number | null;
-  // Where the wall is, for a dynamic wallpaper's schedule.
-  place: Place | null;
-  edit: EditApi;
-  // Called once there is something to see, and whether the first picture
-  // should simply be there, since the opening's own fade uncovers it.
+  wallpaper: Wallpaper;
+  // Called once there is something to see.
   onShown?: () => void;
-  covered?: boolean;
 };
+
+export type Wallpaper = { source: Source; dynamics: Record<string, Dynamic>; cycle: PhotoCycle };
+
+// What is on the wall now, for the backdrop that draws it and the settings
+// that change it. `phase` is the sun's when the wall follows it (`auto` with a
+// place), else null. `covered` says the first picture should simply be there,
+// since the opening's own fade uncovers it.
+export function useWallpaper(background: Background | undefined, dark: boolean, phase: number | null, covered: boolean): Wallpaper {
+  const { dynamics, settled } = useDynamics(background);
+  const source = sourceOf(background, dark, phase, dynamics, settled);
+  const cycle = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000, covered);
+  return { source, dynamics, cycle };
+}
 
 // The full-screen picture behind the tiles: a dynamic wallpaper, a folder of
 // photos that rotates one `every` minutes, one photo, or the painted valley,
 // so the wall never sits on a flat colour. Each new picture fades in over the
 // last, so a dynamic wallpaper's next frame, or a switch to dark, fades too.
-// A button in the bottom-left margin opens the wallpaper sheet.
-export function Backdrop({ known, background, theme, dark, phase, place, edit, onShown, covered = false }: Props) {
-  const { dynamics, settled } = useDynamics(background);
-  const source = sourceOf(background, dark, phase, dynamics, settled);
-  const { current, previous, instant, count, ready, skip } = usePhotoCycle(source.folder, source.image, (background?.every ?? 60) * 60_000, covered);
-  const [open, setOpen] = useState(false);
+export function Backdrop({ known, background, dark, wallpaper, onShown }: Props) {
+  const { source, cycle } = wallpaper;
+  const { current, previous, instant, ready } = cycle;
   const shade = background?.dim ?? 0;
   const blur = background?.blur ?? 0;
   // A photo with no dark version steps down with the room instead.
@@ -54,45 +54,13 @@ export function Backdrop({ known, background, theme, dark, phase, place, edit, o
   // Only the photo on screen and the one fading out are in the page, so a
   // folder of hundreds of photos costs two decoded images, not hundreds.
   return (
-    <>
-      <div className="backdrop" aria-hidden="true" style={blur ? { filter: `blur(${blur}px)`, inset: `${-blur * 2}px` } : undefined}>
-        {valley && <Valley night={dark} />}
-        {source.thumb && <img key={source.thumb} src={source.thumb} alt="" className={`backdrop-thumb ${dimmed}`.trim()} />}
-        {previous && <img key={previous} src={previous} alt="" className={dimmed} />}
-        {current && <img key={current} src={current} alt="" className={`${current === instant ? "" : "backdrop-in"} ${dimmed}`.trim()} />}
-        {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
-      </div>
-      <WallpaperButton onOpen={() => setOpen(true)} />
-      {open && (
-        <WallpaperSheet
-          background={background}
-          theme={theme}
-          following={phase !== null}
-          place={place}
-          dynamics={dynamics}
-          shown={source.image ?? null}
-          chosen={source.key}
-          photos={count}
-          current={source.folder ? current : null}
-          onNext={skip}
-          edit={edit}
-          onClose={() => setOpen(false)}
-        />
-      )}
-    </>
-  );
-}
-
-// Hidden on a wall nobody is touching, like the other controls (useAwake.ts).
-function WallpaperButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button type="button" className="backdrop-next near" onClick={onOpen} aria-label="Wallpaper" title="Wallpaper">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
-        <path d="M3.5 16.5l5-5 4 4 2.5-2.5 5.5 5.5" />
-        <circle cx="16" cy="9" r="1.5" />
-      </svg>
-    </button>
+    <div className="backdrop" aria-hidden="true" style={blur ? { filter: `blur(${blur}px)`, inset: `${-blur * 2}px` } : undefined}>
+      {valley && <Valley night={dark} />}
+      {source.thumb && <img key={source.thumb} src={source.thumb} alt="" className={`backdrop-thumb ${dimmed}`.trim()} />}
+      {previous && <img key={previous} src={previous} alt="" className={dimmed} />}
+      {current && <img key={current} src={current} alt="" className={`${current === instant ? "" : "backdrop-in"} ${dimmed}`.trim()} />}
+      {shade > 0 && <div className="backdrop-shade" style={{ opacity: shade }} />}
+    </div>
   );
 }
 
@@ -177,10 +145,12 @@ export function nextPhoto(photos: readonly string[], current: string | null): st
   return photos[(at + 1) % photos.length]!;
 }
 
+type PhotoCycle = { current: string | null; previous: string | null; instant: string | null; count: number; ready: boolean; skip: () => void };
+
 // A single image, or a folder listed again before each change, so a photo
 // dropped into the folder joins the rotation on screens already open.
 // `ready` turns true once the first look for a picture has finished.
-function usePhotoCycle(folder: string | undefined, image: string | undefined, everyMs: number, covered: boolean): { current: string | null; previous: string | null; instant: string | null; count: number; ready: boolean; skip: () => void } {
+function usePhotoCycle(folder: string | undefined, image: string | undefined, everyMs: number, covered: boolean): PhotoCycle {
   const [current, setCurrent] = useState<string | null>(null);
   // Which picture the last finished look was for; ready while it is this one.
   const wanted = `${folder ?? ""}|${image ?? ""}`;

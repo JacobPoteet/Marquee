@@ -83,6 +83,13 @@ describe("fieldsOf", () => {
     expect(fieldsOf("news").elsewhere).toEqual([]);
   });
 
+  it("says what ticks a habit in words", () => {
+    const habits = fieldsOf("habits").fields.find((field) => field.key === "habits");
+    const ticks = habits?.fields?.find((field) => field.key === "ticks");
+    expect(ticks).toMatchObject({ label: "Ticked by", options: ["hand", "timer", "passage"] });
+    expect(Object.keys(ticks?.words ?? {})).toEqual(ticks?.options);
+  });
+
   it("marks a field set through ${NAME} as locked", () => {
     const [, tautulli] = pageFields(yaml);
     expect(tautulli?.fields.find((field) => field.key === "url")?.locked).toBe(true);

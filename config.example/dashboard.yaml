@@ -40,8 +40,8 @@ theme: light
 #   longitude: -79.99
 
 # With nothing set, the wall shows a painted mountain valley, with a night
-# version in the dark theme. The button in the bottom-left corner opens the
-# wallpaper sheet, which picks one, adds one and switches the theme.
+# version in the dark theme. The gear in the bottom-left corner opens the
+# settings, whose Wallpaper tab picks one, adds one and switches the theme.
 background:
   # Dynamic wallpapers, like a Mac's: frames through the sun's day. Two links
   # make a simple one that changes at sunrise and sunset; with no dark link
@@ -60,7 +60,7 @@ background:
   #
   # A folder of photos, relative to this file. Marquee shows one at a time,
   # fading to the next every `every` minutes. Drop new photos in at any time.
-  # Moving the mouse shows a button in the bottom-left corner to skip ahead.
+  # The settings' Wallpaper tab has a button to skip ahead.
   # folder: photos
   # every: 60
   #

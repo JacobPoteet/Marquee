@@ -10,7 +10,7 @@ Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milest
 
 Download `Marquee-Setup-<version>.exe` from the [latest release](https://github.com/JacobPoteet/Marquee/releases/latest) and run it. It installs for your user only, with no admin prompt, and opens the wall full screen on your spare monitor. Windows warns once that the publisher is unknown, because the installer is not code-signed: choose **More info**, then **Run anyway**.
 
-Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. There you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, stop Marquee starting with Windows, set up the [daily page](#the-daily-page), and open your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
+Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. They sit in one window with a tab for each part: **Widgets**, **Wallpaper**, **Daily page**, **Screen**, **Power** and **About**. Under **Screen** and **Power** you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, and stop Marquee starting with Windows. **Daily page** sets up the [daily page](#the-daily-page), and **About** opens your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
 
 Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them alone:
 
@@ -65,7 +65,7 @@ pages:
               - { name: GitHub, abbr: GH, url: "https://github.com" }
 ```
 
-With two or more photos in the folder, moving the mouse shows a small button in the bottom-left corner that skips to the next one on that screen. With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
+With two or more photos in the folder, **Next photo** under **Wallpaper** in the settings skips to the next one on that screen. With no `background` set, the wall shows a painted mountain valley. `config.example/dashboard.yaml` lists every option.
 
 ### Tiles that grow when something happens
 
@@ -108,7 +108,7 @@ A page whose tiles ask for more than the grid's 24 cells shrinks its quiet tiles
 
 The first time you open Marquee each day, it can greet you with one page before the wall: a passage to read, the time and date, your calendar, the weather and sunset, and what happened overnight (library additions, doorbell rings, services that went down). Pick 5 to 20 minutes and a sun crosses the screen while you write in your journal; a soft bell ends it.
 
-Turn it on under **Daily page** in the Windows app's settings and choose a book there. On a server, uncomment the `daily` block in `config/dashboard.yaml`. Marquee reads any EPUB, without copy protection, that has an entry under each date, as books of daily meditations do. It keeps the book in `config/books` and sends each screen one day's passage at a time.
+Turn it on under **Daily page** in the settings, behind the gear in the wall's bottom-left corner, and choose a book there. You can also uncomment the `daily` block in `config/dashboard.yaml`. Marquee reads any EPUB, without copy protection, that has an entry under each date, as books of daily meditations do. It keeps the book in `config/books` and sends each screen one day's passage at a time.
 
 - A new day starts at `day_start`, 4 am unless you change it, so a late night still counts as the day before.
 - If the wall was left open overnight, a button at the bottom offers the page instead.
@@ -136,7 +136,7 @@ The `habits` tile lists what you want to do each day. Click one to tick it, clic
 
 A habit with `outside: true` picks its moment. Marquee reads the hourly forecast, the sunset and your `calendar` tile, waits for a dry, warmer gap that fits `minutes`, and tells you when the snow is due. With 45 minutes or less left to set out and be back before dark, or before the weather turns for the day, it gives you a last call and the time to leave by. In freezing rain, storms or dangerous cold it tells you to stay in. **Heading out** keeps the tile up until you press **I'm back**. It needs `location`, or a clock or weather tile with a place.
 
-Marquee keeps the days in `habits.json` beside `dashboard.yaml`. If you rename a habit, set `was` to its old name to keep its history. Ticking from the wall needs editing turned on.
+Marquee keeps the days in `habits.json` beside `dashboard.yaml`. Rename a habit under **Widgets** in the settings and it keeps its history. If you rename it in the file, set `was` to its old name. Ticking from the wall needs editing turned on.
 
 ### Weather
 
@@ -224,7 +224,7 @@ Set `MARQUEE_EDIT_CODE` in `.env` and restart. The bookmarks tile then shows **+
 
 ### The widget menu
 
-With an edit code set, the grid button in the bottom-left corner, beside the wallpaper button, lists every widget on the page. Switch each one between Always, Standby and Off, and drag a row, or press the arrow keys on its handle, to change the order the wall packs tiles in. Settings opens a form built from the widget's own fields: its size, its name, how often it checks, and for a standby widget whether it takes turns and the tiles it may take the place of, in the order you pick them. Under each name the list says whether a standby widget is up, why, or how far down the line it is, and below it you pick how cluttered the wall may get, from Minimal to Full, and how long each standby tile stays. Markets and Scores open their ticker and team lists from there too, even while the tile is off the wall. The form never shows a secret: an API key or password stays out of it, a field written as `${NAME}` shows as set in `.env`, and the server refuses a change to either. Lists of addresses, such as a calendar's feeds or the homelab's services, stay in `dashboard.yaml`.
+With an edit code set, the **Widgets** tab of the settings, behind the gear in the bottom-left corner, lists every widget on the page. Switch each one between Always, Standby and Off, and drag a row, or press the arrow keys on its handle, to change the order the wall packs tiles in. Settings opens a form built from the widget's own fields: its size, its name, how often it checks, and for a standby widget whether it takes turns and the tiles it may take the place of, in the order you pick them. Under each name the list says whether a standby widget is up, why, or how far down the line it is, and below it you pick how cluttered the wall may get, from Minimal to Full, and how long each standby tile stays. Markets and Scores open their ticker and team lists from there too, even while the tile is off the wall. The form never shows a secret: an API key or password stays out of it, a field written as `${NAME}` shows as set in `.env`, and the server refuses a change to either. Lists of addresses, such as a calendar's feeds or the homelab's services, stay in `dashboard.yaml`.
 
 Pick a code of 8 characters or more; Marquee warns at startup about a shorter one. Each device gets 5 tries, then waits a minute, and twice as long after each further 5 misses, up to an hour. A device that guesses wrong locks only itself out. Behind a reverse proxy every device shares the proxy's address, so they share one lock.
 

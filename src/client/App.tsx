@@ -4,7 +4,7 @@ import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
 import { isTicker, span } from "../widgets/placement.ts";
-import { Backdrop, type Theme } from "./Backdrop.tsx";
+import { Backdrop, useWallpaper, type Theme } from "./Backdrop.tsx";
 import { isNight } from "../shared/sun.ts";
 import { followedPhase, placeOf } from "../shared/wallpaper.ts";
 import { pretend } from "./pretend.ts";
@@ -17,7 +17,7 @@ import { habitsOn } from "../widgets/habits/useHabits.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
-import { WidgetMenuButton } from "./WidgetMenu.tsx";
+import { WallpaperPanel } from "./Wallpapers.tsx";
 import { SettingsButton, useDesktop, useDesktopEffects } from "./Settings.tsx";
 
 export function App() {
@@ -93,24 +93,48 @@ export function App() {
     else root.dataset.daily = "";
   }, [act, onWall]);
 
+  const background = decided ? config?.background : undefined;
+  const wallpaper = useWallpaper(background, dark, phase, act === "dark" && opening !== "off");
+  const { source, dynamics, cycle } = wallpaper;
+
   return (
     <>
       <Backdrop
         known={config !== null && decided}
-        background={decided ? config?.background : undefined}
-        theme={theme}
+        background={background}
         dark={dark}
-        phase={phase}
-        place={place}
-        edit={edit}
+        wallpaper={wallpaper}
         onShown={onShown}
-        covered={act === "dark" && opening !== "off"}
       />
       {act !== "over" && <div className="opening-cover" aria-hidden="true" />}
-      {pageWidgets && <WidgetMenuButton widgets={pageWidgets} states={widgets} hidden={hidden} turns={config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }} edit={edit} />}
-      <SettingsButton state={desktop.state} asked={desktop.asked} config={config} edit={edit} onBook={daily.refresh} />
-      <DailyButton daily={daily} beside={desktop.state !== null} />
-      {pageWidgets && <HabitsButton data={habitsOn(pageWidgets, widgets)} edit={edit} left={`${4.5 + (desktop.state ? 2 : 0) + (daily.on ? 2 : 0)}rem`} />}
+      <SettingsButton
+        desktop={desktop}
+        config={config}
+        edit={edit}
+        onBook={daily.refresh}
+        widgets={
+          pageWidgets
+            ? { widgets: pageWidgets, states: widgets, hidden, turns: config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }, edit }
+            : null
+        }
+        wallpaper={
+          <WallpaperPanel
+            background={background}
+            theme={theme}
+            following={phase !== null}
+            place={place}
+            dynamics={dynamics}
+            shown={source.image ?? null}
+            chosen={source.key}
+            photos={cycle.count}
+            current={source.folder ? cycle.current : null}
+            onNext={cycle.skip}
+            edit={edit}
+          />
+        }
+      />
+      <DailyButton daily={daily} />
+      {pageWidgets && <HabitsButton data={habitsOn(pageWidgets, widgets)} edit={edit} left={daily.on ? "4.5rem" : "2.5rem"} />}
       <DailyNote daily={daily} raised={tickers.length > 0} />
       {config?.daily && <DailyLayer daily={daily} config={config} states={widgets} place={place} act={act} edit={edit} />}
       {onWall && config?.pages[0] && (

@@ -1,12 +1,12 @@
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
+import { useUnlock } from "../widgets/EditSheet.tsx";
 import type { Place } from "../shared/sun.ts";
 import type { Dynamic } from "../shared/wallpaper.ts";
 import { Valley, type Background, type Theme } from "./Backdrop.tsx";
 import { ScheduleSheet } from "./Schedule.tsx";
 import type { EditApi, WallpaperOp } from "./useEdit.ts";
 
-// The wallpaper sheet: light, dark or auto for the whole wall, the wallpapers
+// The settings window's Wallpaper tab: light, dark or auto for the whole wall, the wallpapers
 // to pick from, each dynamic one drawn as a strip of its frames through the
 // sun's day, and a form to add one from two links. A .heic comes in through
 // `npm run wallpaper`. Every change lands in dashboard.yaml. Clicking a
@@ -29,7 +29,6 @@ type Props = {
   current: string | null;
   onNext: () => void;
   edit: EditApi;
-  onClose: () => void;
 };
 
 const THEMES: { theme: Theme; label: string }[] = [
@@ -38,7 +37,7 @@ const THEMES: { theme: Theme; label: string }[] = [
   { theme: "auto", label: "Auto" },
 ];
 
-export function WallpaperSheet({ background, theme, following, place, dynamics, shown, chosen, photos, current, onNext, edit, onClose }: Props) {
+export function WallpaperPanel({ background, theme, following, place, dynamics, shown, chosen, photos, current, onNext, edit }: Props) {
   const { gated, dialog } = useUnlock(edit);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,101 +58,94 @@ export function WallpaperSheet({ background, theme, following, place, dynamics, 
   const wallpapers = background?.wallpapers ?? [];
 
   return (
-    <Sheet label="Wallpaper" onClose={onClose}>
-      <div className="sheet-body wp-body">
-        <h2 className="sheet-title">Wallpaper</h2>
-        {!edit.enabled && <p className="sheet-text">Changing the wallpaper takes an edit code. Set MARQUEE_EDIT_CODE in .env.</p>}
+    <>
+      <h2 className="sheet-title">Wallpaper</h2>
+      {!edit.enabled && <p className="sheet-text">Changing the wallpaper takes an edit code. Set MARQUEE_EDIT_CODE in .env.</p>}
 
-        <div className="wp-themes" role="group" aria-label="Appearance">
-          {THEMES.map((option) => (
-            <button
-              key={option.theme}
-              type="button"
-              className={`pill${theme === option.theme ? " pill-dark" : ""}`}
-              aria-pressed={theme === option.theme}
-              disabled={busy || !edit.enabled}
-              onClick={() => theme !== option.theme && run({ op: "theme", theme: option.theme })}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <p className="sheet-text">
-          {theme === "auto"
-            ? following
-              ? "Auto follows the sun here: dark from sunset to sunrise, and a dynamic wallpaper walks through its frames as the light changes."
-              : "Auto follows this screen's system appearance. Add a clock or weather tile with a place, or a location, to follow the sun instead."
-            : `Dynamic wallpapers hold their ${theme} frame. Auto lets them follow the sun.`}
-        </p>
-
-        <ul className="wp-grid">
-          <Choice name="Painted valley" active={chosen === "valley"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "valley" })}>
-            <Valley />
-            <Valley night />
-          </Choice>
-          {background?.folder && (
-            <Choice name={`Photo folder, ${photos} ${photos === 1 ? "photo" : "photos"}`} active={chosen === "folder"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "folder" })}>
-              {current ? <img src={current} alt="" /> : <span className="wp-blank">{background.folder}</span>}
-            </Choice>
-          )}
-          {background?.image && (
-            <Choice name="Photo" active={chosen === "image"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "image" })}>
-              <img src={background.image} alt="" loading="lazy" />
-            </Choice>
-          )}
-          {wallpapers.map((wallpaper) => {
-            const dynamic = dynamics[wallpaper.name];
-            const frames = dynamic ? [...dynamic.frames].sort((a, b) => a.phase - b.phase) : [];
-            const scheduled = frames.length > 1;
-            return (
-              <Choice
-                key={wallpaper.name}
-                name={wallpaper.name}
-                detail={frames.length > 2 ? `${frames.length} frames` : undefined}
-                active={chosen === wallpaper.name}
-                disabled={scheduled ? false : busy || !edit.enabled}
-                opens={scheduled}
-                onChoose={() => (scheduled ? setViewing(wallpaper.name) : run({ op: "choose", name: wallpaper.name }))}
-                onRemove={wallpaper.folder ? undefined : () => run({ op: "remove", name: wallpaper.name })}
-              >
-                {frames.length === 0 ? (
-                  <span className="wp-blank">Loading</span>
-                ) : frames.length === 1 ? (
-                  [<img key="l" src={frames[0]!.thumb ?? frames[0]!.src} alt="" loading="lazy" />, <img key="d" src={frames[0]!.thumb ?? frames[0]!.src} alt="" loading="lazy" className="is-dimmed" />]
-                ) : (
-                  frames.map((frame) => <img key={frame.src} src={frame.thumb ?? frame.src} alt="" loading="lazy" className={frame.src === shown ? "is-shown" : undefined} />)
-                )}
-              </Choice>
-            );
-          })}
-        </ul>
-
-        {chosen === "folder" && photos > 1 && (
-          <button type="button" className="pill wp-next" onClick={onNext}>
-            Next photo
+      <div className="wp-themes" role="group" aria-label="Appearance">
+        {THEMES.map((option) => (
+          <button
+            key={option.theme}
+            type="button"
+            className={`pill${theme === option.theme ? " pill-dark" : ""}`}
+            aria-pressed={theme === option.theme}
+            disabled={busy || !edit.enabled}
+            onClick={() => theme !== option.theme && run({ op: "theme", theme: option.theme })}
+          >
+            {option.label}
           </button>
-        )}
-
-        {adding ? (
-          <AddPair busy={busy} onAdd={(op) => run(op, () => setAdding(false))} onCancel={() => setAdding(false)} />
-        ) : (
-          edit.enabled && (
-            <button type="button" className="pill pill-dashed wp-add" onClick={() => gated(() => setAdding(true))}>
-              Add from two links
-            </button>
-          )
-        )}
-
-        <p className="sheet-text wp-hint">
-          A Mac dynamic wallpaper (.heic) comes in with <code>npm run wallpaper -- &lt;link&gt;</code> on the server, from a dynamicwallpaper.club page or a .heic file.
-        </p>
-        {error && <p className="sheet-error">{error}</p>}
-        <div className="sheet-actions">
-          <button type="button" className="pill pill-dark" onClick={onClose}>
-            Done
-          </button>
-        </div>
+        ))}
       </div>
+      <p className="sheet-text">
+        {theme === "auto"
+          ? following
+            ? "Auto follows the sun here: dark from sunset to sunrise, and a dynamic wallpaper walks through its frames as the light changes."
+            : "Auto follows this screen's system appearance. Add a clock or weather tile with a place, or a location, to follow the sun instead."
+          : `Dynamic wallpapers hold their ${theme} frame. Auto lets them follow the sun.`}
+      </p>
+
+      <ul className="wp-grid">
+        <Choice name="Painted valley" active={chosen === "valley"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "valley" })}>
+          <Valley />
+          <Valley night />
+        </Choice>
+        {background?.folder && (
+          <Choice name={`Photo folder, ${photos} ${photos === 1 ? "photo" : "photos"}`} active={chosen === "folder"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "folder" })}>
+            {current ? <img src={current} alt="" /> : <span className="wp-blank">{background.folder}</span>}
+          </Choice>
+        )}
+        {background?.image && (
+          <Choice name="Photo" active={chosen === "image"} disabled={busy || !edit.enabled} onChoose={() => run({ op: "choose", name: "image" })}>
+            <img src={background.image} alt="" loading="lazy" />
+          </Choice>
+        )}
+        {wallpapers.map((wallpaper) => {
+          const dynamic = dynamics[wallpaper.name];
+          const frames = dynamic ? [...dynamic.frames].sort((a, b) => a.phase - b.phase) : [];
+          const scheduled = frames.length > 1;
+          return (
+            <Choice
+              key={wallpaper.name}
+              name={wallpaper.name}
+              detail={frames.length > 2 ? `${frames.length} frames` : undefined}
+              active={chosen === wallpaper.name}
+              disabled={scheduled ? false : busy || !edit.enabled}
+              opens={scheduled}
+              onChoose={() => (scheduled ? setViewing(wallpaper.name) : run({ op: "choose", name: wallpaper.name }))}
+              onRemove={wallpaper.folder ? undefined : () => run({ op: "remove", name: wallpaper.name })}
+            >
+              {frames.length === 0 ? (
+                <span className="wp-blank">Loading</span>
+              ) : frames.length === 1 ? (
+                [<img key="l" src={frames[0]!.thumb ?? frames[0]!.src} alt="" loading="lazy" />, <img key="d" src={frames[0]!.thumb ?? frames[0]!.src} alt="" loading="lazy" className="is-dimmed" />]
+              ) : (
+                frames.map((frame) => <img key={frame.src} src={frame.thumb ?? frame.src} alt="" loading="lazy" className={frame.src === shown ? "is-shown" : undefined} />)
+              )}
+            </Choice>
+          );
+        })}
+      </ul>
+
+      {chosen === "folder" && photos > 1 && (
+        <button type="button" className="pill wp-next" onClick={onNext}>
+          Next photo
+        </button>
+      )}
+
+      {adding ? (
+        <AddPair busy={busy} onAdd={(op) => run(op, () => setAdding(false))} onCancel={() => setAdding(false)} />
+      ) : (
+        edit.enabled && (
+          <button type="button" className="pill pill-dashed wp-add" onClick={() => gated(() => setAdding(true))}>
+            Add from two links
+          </button>
+        )
+      )}
+
+      <p className="sheet-text wp-hint">
+        A Mac dynamic wallpaper (.heic) comes in with <code>npm run wallpaper -- &lt;link&gt;</code> on the server, from a dynamicwallpaper.club page or a .heic file.
+      </p>
+      {error && <p className="sheet-error">{error}</p>}
       {viewing && dynamics[viewing] && (
         <ScheduleSheet
           name={viewing}
@@ -166,7 +158,7 @@ export function WallpaperSheet({ background, theme, following, place, dynamics, 
         />
       )}
       {dialog}
-    </Sheet>
+    </>
   );
 }
 
