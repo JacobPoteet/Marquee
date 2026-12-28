@@ -96,7 +96,11 @@ export function outsideLines(weather: WeatherData | null, place: Place | null, n
     const rising = peak !== null && peak.temp >= weather.now.temp + 3 ? `, ${peak.temp}° by ${hourOf(Date.parse(peak.at))}` : "";
     lines.push(`${weather.now.temp}° and ${condition(weather.now.code).words.toLowerCase()}${rising}.`);
     const coming = wet(weather.now.code) ? undefined : ahead.find((hour) => hour.rain >= 50 && wet(hour.code));
-    if (coming) lines.push(`${SNOW.includes(coming.code) ? "Snow" : "Rain"} likely from ${hourOf(Date.parse(coming.at))}.`);
+    if (coming) {
+      // Open-Meteo gives the rain of the hour leading up to each time.
+      const from = Date.parse(coming.at) - 3_600_000;
+      lines.push(`${SNOW.includes(coming.code) ? "Snow" : "Rain"} likely ${from > now ? `from ${hourOf(from)}` : "within the hour"}.`);
+    }
   }
   const sun = place ? sunTimes(now, place) : null;
   if (sun && now < sun.rise) lines.push(`Sunrise at ${timeOf(sun.rise, hour12)}, sunset at ${timeOf(sun.set, hour12)}.`);

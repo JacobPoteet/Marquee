@@ -71,8 +71,9 @@ describe("outsideLines", () => {
   const weather = (hours: WeatherData["hours"], code = 0) => ({ now: { temp: 34, feels: 30, code, day: true, wind: 0, humidity: 0 }, today: { high: 41, low: 28, rain: 0 }, hours, days: [], units: "F", wind: "mph" }) as WeatherData;
   it("says now, the day's peak and what is on its way", () => {
     expect(outsideLines(weather([hour(9, 35), hour(15, 41), hour(16, 40)]), null, at(8), true)).toEqual(["34° and clear, 41° by 3 pm."]);
-    expect(outsideLines(weather([hour(9, 33), hour(14, 34, 70, 61)]), null, at(8), true)).toEqual(["34° and clear.", "Rain likely from 2 pm."]);
-    expect(outsideLines(weather([hour(14, 30, 70, 73)]), null, at(8), false)[1]).toBe("Snow likely from 14:00.");
+    expect(outsideLines(weather([hour(9, 33), hour(14, 34, 70, 61)]), null, at(8), true)).toEqual(["34° and clear.", "Rain likely from 1 pm."]);
+    expect(outsideLines(weather([hour(14, 30, 70, 73)]), null, at(8), false)[1]).toBe("Snow likely from 13:00.");
+    expect(outsideLines(weather([hour(9, 33, 70, 61)]), null, at(8, 30), true)[1]).toBe("Rain likely within the hour.");
     // It is snowing already.
     expect(outsideLines(weather([hour(14, 30, 70, 73)], 73), null, at(8), true)).toHaveLength(1);
   });
