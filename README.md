@@ -1,6 +1,6 @@
 # Marquee
 
-A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, your Homebridge locks, doors and sensors, UniFi Protect camera snapshots and doorbell rings, stock quotes, your GitHub streak and pull requests, who is playing [LunchSpecial](https://lunchspecial.app), and headlines from any news feeds. Marquee reloads the file when you save it, and every open screen updates in place.
+A self-hosted wall dashboard for a spare monitor. You describe the screen in one YAML file: clocks, the weather, bookmarks, a search box, up or down status for your homelab services, Sonarr, Radarr and Prowlarr counts, qBittorrent downloads, what is playing on Plex, Pi-hole's blocking, Proxmox load, your Homebridge locks, doors and sensors, UniFi Protect camera snapshots and doorbell rings, stock quotes, your GitHub streak and pull requests, who is playing [LunchSpecial](https://lunchspecial.app), headlines from any news feeds, and the habits you keep, with a nudge to get out for a walk while the weather holds. Marquee reloads the file when you save it, and every open screen updates in place.
 
 The [project page](https://jacobpoteet.github.io/Marquee/) runs a live demo wall in your browser.
 
@@ -18,6 +18,7 @@ Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them al
 |---|---|
 | `config\dashboard.yaml` | Your dashboard. The first run copies the example here |
 | `config\books`, `config\daily.json` | The book for the daily page, and the last day you read it |
+| `config\habits.json` | The days you did each habit |
 | `.env` | Your secrets, as in the server setup below |
 | `app\logs\engine.log` | What the server printed since the app started |
 
@@ -115,6 +116,27 @@ Turn it on under **Daily page** in the Windows app's settings and choose a book 
 - The sun button in the bottom-left corner opens the page again at any time.
 
 `opening` sets how Marquee starts, with or without the daily page: `full`, `short` or `off`.
+
+### Every day
+
+The `habits` tile lists what you want to do each day. Click one to tick it, click again to undo it. The list clears itself when the next day starts, at the daily page's `day_start` (4 am).
+
+```yaml
+- type: habits
+  habits:
+    - { name: Journal, ticks: timer }
+    - { name: Daily reading, ticks: passage }
+    - { name: Walk, outside: true, minutes: 30, remind: "11:00" }
+```
+
+- Each habit keeps its own streak. One missed day doesn't end it or add to it; two in a row end it. The count at the top of the tile, or the tick button in the wall's bottom-left corner, opens the last twelve weeks. If you forgot to tick something yesterday, you can fix it there.
+- `ticks: timer` ticks a habit when the daily page's writing timer runs out. `ticks: passage` ticks it when you leave the page after its passage has been up for a minute. You can tick both by hand too.
+- The tile stands by, and comes up to remind you of one undone habit from its `remind` time (10 am, or `off`). It asks again every `again` minutes (120) and stops at `quiet` (8 pm). **Later** puts one off for an hour.
+- With everything done, the sun comes up on the tile and it takes a bow.
+
+A habit with `outside: true` picks its moment. Marquee reads the hourly forecast, the sunset and your `calendar` tile, waits for a dry, warmer gap that fits `minutes`, and tells you when the snow is due. With 45 minutes or less left to set out and be back before dark, or before the weather turns for the day, it gives you a last call and the time to leave by. In freezing rain, storms or dangerous cold it tells you to stay in. **Heading out** keeps the tile up until you press **I'm back**. It needs `location`, or a clock or weather tile with a place.
+
+Marquee keeps the days in `habits.json` beside `dashboard.yaml`. If you rename a habit, set `was` to its old name to keep its history. Ticking from the wall needs editing turned on.
 
 ### Weather
 
