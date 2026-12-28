@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Monitor } from "../shared/desktop.ts";
-import { mapBox, nightNow } from "./Settings.tsx";
+import { mapBox, nightNow, tabsFor } from "./Settings.tsx";
 
 const monitor = (id: number, x: number, y: number, width = 1920, height = 1080): Monitor => ({ id, number: id, label: "", primary: id === 1, current: false, bounds: { x, y, width, height } });
 
@@ -22,5 +22,14 @@ describe("nightNow", () => {
     expect(nightNow(new Date(2026, 11, 17, 12).getTime(), null)).toBe(false);
     expect(nightNow(new Date(2026, 11, 17, 19).getTime(), null)).toBe(true);
     expect(nightNow(new Date(2026, 11, 17, 5).getTime(), null)).toBe(true);
+  });
+});
+
+describe("tabsFor", () => {
+  it("shows only the tabs that have something in them", () => {
+    expect(tabsFor({ desktop: true, editable: true, wall: true })).toEqual(["widgets", "wallpaper", "daily", "screen", "power", "about"]);
+    expect(tabsFor({ desktop: false, editable: true, wall: true })).toEqual(["widgets", "wallpaper", "daily", "about"]);
+    expect(tabsFor({ desktop: false, editable: false, wall: true })).toEqual(["wallpaper", "about"]);
+    expect(tabsFor({ desktop: true, editable: true, wall: false })).not.toContain("widgets");
   });
 });

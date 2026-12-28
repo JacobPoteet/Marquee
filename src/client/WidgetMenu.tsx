@@ -2,15 +2,15 @@ import { useEffect, useRef, useState, type ComponentType, type FormEvent, type K
 import { CLUTTER, widgetId, type Clutter, type Widget, type WidgetStates } from "../shared/schema.ts";
 import type { Field, FieldValue, Fields, ShowMode, WidgetFields } from "../shared/fields.ts";
 import { views, type EditorProps } from "../widgets/views.ts";
-import { Sheet, useUnlock } from "../widgets/EditSheet.tsx";
+import { useUnlock } from "../widgets/EditSheet.tsx";
 import type { EditApi } from "./useEdit.ts";
 
-// The widget menu: every widget on the page, switched always, standby or
-// off, dragged into the order the wall packs them in, and each one's
-// settings. It sits beside the wallpaper button, behind the edit code, and
-// every change lands in dashboard.yaml.
+// The settings window's Widgets tab: every widget on the page, switched
+// always, standby or off, dragged into the order the wall packs them in, and
+// each one's settings. It is behind the edit code, and every change lands in
+// dashboard.yaml.
 
-type Props = {
+export type WidgetsProps = {
   widgets: readonly Widget[];
   states: WidgetStates;
   // Tiles the wall is not showing now: off, standing by, or out of room.
@@ -21,25 +21,24 @@ type Props = {
   edit: EditApi;
 };
 
-export function WidgetMenuButton(props: Props) {
-  const [open, setOpen] = useState(false);
+// The list stays shut until this browser has entered the edit code.
+export function WidgetsPanel(props: WidgetsProps & Opened) {
   const { gated, dialog } = useUnlock(props.edit);
-  if (!props.edit.enabled) return null;
+  if (props.edit.unlocked) return <WidgetMenu {...props} />;
   return (
     <>
-      <button type="button" className="backdrop-next widget-menu-button near" onClick={() => gated(() => setOpen(true))} aria-label="Widgets" title="Widgets">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3.5" y="3.5" width="7" height="7" rx="1.75" />
-          <rect x="13.5" y="3.5" width="7" height="7" rx="1.75" />
-          <rect x="3.5" y="13.5" width="7" height="7" rx="1.75" />
-          <rect x="13.5" y="13.5" width="7" height="7" rx="1.75" />
-        </svg>
+      <h2 className="sheet-title">Widgets</h2>
+      <p className="sheet-text">Changing the widgets takes the edit code.</p>
+      <button type="button" className="pill pill-dark st-start" onClick={() => gated(() => undefined)}>
+        Enter the code
       </button>
-      {open && <WidgetMenu {...props} onClose={() => setOpen(false)} />}
       {dialog}
     </>
   );
 }
+
+// The widget whose own settings are open, by its place on the page.
+type Opened = { settings: number | null; onSettings: (index: number | null) => void };
 
 const MODES: { mode: ShowMode; label: string }[] = [
   { mode: "always", label: "Always" },
@@ -58,8 +57,7 @@ const CLUTTERS: Record<Clutter, { label: string; about: string }> = {
 
 const nameOf = (widget: Widget) => widget.title ?? views[widget.type].title ?? `${widget.type.charAt(0).toUpperCase()}${widget.type.slice(1)}`;
 
-function WidgetMenu({ widgets, states, hidden, turns, edit, onClose }: Props & { onClose: () => void }) {
-  const [settings, setSettings] = useState<number | null>(null);
+function WidgetMenu({ widgets, states, hidden, turns, edit, settings, onSettings }: WidgetsProps & Opened) {
   const [forms, setForms] = useState<WidgetFields[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -115,127 +113,120 @@ function WidgetMenu({ widgets, states, hidden, turns, edit, onClose }: Props & {
   if (settings !== null && widgets[settings]) {
     return (
       <WidgetSettings
+        key={settings}
         widget={widgets[settings]}
         index={settings}
         widgets={widgets}
         states={states}
         form={forms?.[settings] ?? null}
         edit={edit}
-        onBack={() => setSettings(null)}
-        onClose={onClose}
+        onBack={() => onSettings(null)}
       />
     );
   }
 
   return (
-    <Sheet label="Widgets" onClose={onClose}>
-      <div className="sheet-body wm-body">
-        <h2 className="sheet-title">Widgets</h2>
-        <p className="sheet-text">Drag to reorder: the wall packs tiles in this order. Standby tiles take turns in the wall's free room, and come up first when something happens or there is something new.</p>
-        <ol
-          ref={list}
-          className="wm-list"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            if (event.target === event.currentTarget) drop(widgets.length);
-          }}
-        >
-          {widgets.map((widget, index) => {
-            const name = nameOf(widget);
-            return (
-              <li
-                key={`${index}-${widget.type}`}
-                className={`wm-row${dragging === index ? " is-dragging" : ""}${over === index && dragging !== index ? " is-over" : ""}${widget.show === "off" ? " is-off" : ""}`}
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = "move";
-                  event.dataTransfer.setData("text/plain", String(index));
-                  dragged.current = index;
-                  setDragging(index);
-                }}
-                onDragEnd={() => {
-                  dragged.current = null;
-                  setDragging(null);
-                  setOver(null);
-                }}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setOver(index);
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  drop(index);
-                }}
-              >
-                <button type="button" className="wm-handle" aria-label={`Move ${name}: up and down arrow keys`} onKeyDown={(event) => nudge(event, index)}>
-                  ⋮⋮
-                </button>
-                <span className="wm-name">
-                  <span className="wm-title">{name}</span>
-                  <span className="wm-status">{statusOf(widget, index, widgets, states, hidden)}</span>
-                </span>
-                <span className="wm-modes" role="group" aria-label={`Show ${name}`}>
-                  {MODES.map(({ mode, label }) => (
-                    <button
-                      key={mode}
-                      type="button"
-                      className={`wm-mode${widget.show === mode ? " is-on" : ""}`}
-                      aria-pressed={widget.show === mode}
-                      disabled={busy}
-                      onClick={() => widget.show !== mode && void run(index, { op: "show", show: mode })}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </span>
-                <button type="button" className="pill wm-open" onClick={() => setSettings(index)} aria-label={`${name} settings`}>
-                  Settings
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        {turns && widgets.some((widget) => widget.show === "standby") && (
-          <div className="wm-turns">
-            <div className="wm-stay">
-              <span className="wm-label">Clutter</span>
-              <span className="wm-modes" role="group" aria-label="How cluttered the wall is">
-                {CLUTTER.map((level) => (
+    <>
+      <h2 className="sheet-title">Widgets</h2>
+      <p className="sheet-text">Drag to reorder: the wall packs tiles in this order. Standby tiles take turns in the wall's free room, and come up first when something happens or there is something new.</p>
+      <ol
+        ref={list}
+        className="wm-list"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          if (event.target === event.currentTarget) drop(widgets.length);
+        }}
+      >
+        {widgets.map((widget, index) => {
+          const name = nameOf(widget);
+          return (
+            <li
+              key={`${index}-${widget.type}`}
+              className={`wm-row${dragging === index ? " is-dragging" : ""}${over === index && dragging !== index ? " is-over" : ""}${widget.show === "off" ? " is-off" : ""}`}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("text/plain", String(index));
+                dragged.current = index;
+                setDragging(index);
+              }}
+              onDragEnd={() => {
+                dragged.current = null;
+                setDragging(null);
+                setOver(null);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setOver(index);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                drop(index);
+              }}
+            >
+              <button type="button" className="wm-handle" aria-label={`Move ${name}: up and down arrow keys`} onKeyDown={(event) => nudge(event, index)}>
+                ⋮⋮
+              </button>
+              <span className="wm-name">
+                <span className="wm-title">{name}</span>
+                <span className="wm-status">{statusOf(widget, index, widgets, states, hidden)}</span>
+              </span>
+              <span className="wm-modes" role="group" aria-label={`Show ${name}`}>
+                {MODES.map(({ mode, label }) => (
                   <button
-                    key={level}
+                    key={mode}
                     type="button"
-                    className={`wm-mode${turns.clutter === level ? " is-on" : ""}`}
-                    aria-pressed={turns.clutter === level}
+                    className={`wm-mode${widget.show === mode ? " is-on" : ""}`}
+                    aria-pressed={widget.show === mode}
                     disabled={busy}
-                    onClick={() => turns.clutter !== level && void run(0, { op: "turns", clutter: level })}
+                    onClick={() => widget.show !== mode && void run(index, { op: "show", show: mode })}
                   >
-                    {CLUTTERS[level].label}
+                    {label}
                   </button>
                 ))}
               </span>
-            </div>
-            <label className="wm-stay">
-              <span className="wm-label">Each stays at least</span>
-              <select className="field" value={turns.stay} disabled={busy} onChange={(event) => void run(0, { op: "turns", stay: Number(event.target.value) })}>
-                {[...new Set([...STAYS, turns.stay])].sort((a, b) => a - b).map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {minutes} min
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="wm-about">{CLUTTERS[turns.clutter].about}</p>
+              <button type="button" className="pill wm-open" onClick={() => onSettings(index)} aria-label={`${name} settings`}>
+                Settings
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+      {turns && widgets.some((widget) => widget.show === "standby") && (
+        <div className="wm-turns">
+          <div className="wm-stay">
+            <span className="wm-label">Clutter</span>
+            <span className="wm-modes" role="group" aria-label="How cluttered the wall is">
+              {CLUTTER.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  className={`wm-mode${turns.clutter === level ? " is-on" : ""}`}
+                  aria-pressed={turns.clutter === level}
+                  disabled={busy}
+                  onClick={() => turns.clutter !== level && void run(0, { op: "turns", clutter: level })}
+                >
+                  {CLUTTERS[level].label}
+                </button>
+              ))}
+            </span>
           </div>
-        )}
-        {error && <p className="sheet-error">{error}</p>}
-        <div className="sheet-actions">
-          <button type="button" className="pill pill-dark" onClick={onClose}>
-            Done
-          </button>
+          <label className="wm-stay">
+            <span className="wm-label">Each stays at least</span>
+            <select className="field" value={turns.stay} disabled={busy} onChange={(event) => void run(0, { op: "turns", stay: Number(event.target.value) })}>
+              {[...new Set([...STAYS, turns.stay])].sort((a, b) => a - b).map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {minutes} min
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="wm-about">{CLUTTERS[turns.clutter].about}</p>
         </div>
-      </div>
-    </Sheet>
+      )}
+      {error && <p className="sheet-error">{error}</p>}
+    </>
   );
 }
 
@@ -266,7 +257,6 @@ type SettingsProps = {
   form: WidgetFields | null;
   edit: EditApi;
   onBack: () => void;
-  onClose: () => void;
 };
 
 // A form control's value: text (a list as "a, b"), a checkbox, a group's
@@ -278,7 +268,7 @@ type Draft = Record<string, DraftValue>;
 
 // One widget's settings, built from its schema. A field left empty goes back
 // to its default; a field set in .env shows locked.
-function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, onClose }: SettingsProps) {
+function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: SettingsProps) {
   const name = nameOf(widget);
   const view = views[widget.type];
   const values = widget as unknown as Record<string, unknown>;
@@ -323,57 +313,55 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack, on
 
   return (
     <>
-      <Sheet label={`${name} settings`} onClose={onClose}>
-        <form className="sheet-body wm-body" onSubmit={save}>
-          <button type="button" className="wm-back" onClick={onBack}>
-            ‹ Widgets
-          </button>
-          <h2 className="sheet-title">{name}</h2>
-          {form === null ? (
-            <p className="sheet-text">Loading the settings</p>
-          ) : (
-            <div className="wm-fields">
-              {fields.map((field) =>
-                field.key === "replaces" ? (
-                  <Replaces
-                    key={field.key}
-                    index={index}
-                    widgets={widgets}
-                    value={splitList((draft.replaces as string | undefined) ?? (initial(field) as string))}
-                    onChange={(next) => set("replaces", next.join(", "))}
-                  />
-                ) : (
-                  <FieldRow
-                    key={field.key}
-                    id={`wm-${field.key}`}
-                    field={field.key === "title" && field.default === undefined && view.title ? { ...field, default: view.title } : field}
-                    value={draft[field.key] ?? initial(field)}
-                    onChange={(next) => set(field.key, next)}
-                  />
-                ),
-              )}
-            </div>
-          )}
-          {Editor && (
-            <div className="wm-editors">
-              <button type="button" className="pill" onClick={() => setEditing(true)}>
-                {view.editor!.label}
-              </button>
-            </div>
-          )}
-          {elsewhere.length > 0 && <p className="sheet-text">Change {andList(elsewhere)} in dashboard.yaml.</p>}
-          {error && <p className="sheet-error">{error}</p>}
-          <div className="sheet-actions">
-            {saved && changed.length === 0 && <span className="wm-saved">Saved</span>}
-            <button type="button" className="pill" onClick={onBack}>
-              Back
-            </button>
-            <button type="submit" className="pill pill-dark" disabled={busy || changed.length === 0}>
-              Save
+      <form className="st-form" aria-label={`${name} settings`} onSubmit={save}>
+        <button type="button" className="wm-back" onClick={onBack}>
+          ‹ Widgets
+        </button>
+        <h2 className="sheet-title">{name}</h2>
+        {form === null ? (
+          <p className="sheet-text">Loading the settings</p>
+        ) : (
+          <div className="wm-fields">
+            {fields.map((field) =>
+              field.key === "replaces" ? (
+                <Replaces
+                  key={field.key}
+                  index={index}
+                  widgets={widgets}
+                  value={splitList((draft.replaces as string | undefined) ?? (initial(field) as string))}
+                  onChange={(next) => set("replaces", next.join(", "))}
+                />
+              ) : (
+                <FieldRow
+                  key={field.key}
+                  id={`wm-${field.key}`}
+                  field={field.key === "title" && field.default === undefined && view.title ? { ...field, default: view.title } : field}
+                  value={draft[field.key] ?? initial(field)}
+                  onChange={(next) => set(field.key, next)}
+                />
+              ),
+            )}
+          </div>
+        )}
+        {Editor && (
+          <div className="wm-editors">
+            <button type="button" className="pill" onClick={() => setEditing(true)}>
+              {view.editor!.label}
             </button>
           </div>
-        </form>
-      </Sheet>
+        )}
+        {elsewhere.length > 0 && <p className="sheet-text">Change {andList(elsewhere)} in dashboard.yaml.</p>}
+        {error && <p className="sheet-error">{error}</p>}
+        <div className="sheet-actions">
+          {saved && changed.length === 0 && <span className="wm-saved">Saved</span>}
+          <button type="button" className="pill" onClick={onBack}>
+            Back
+          </button>
+          <button type="submit" className="pill pill-dark" disabled={busy || changed.length === 0}>
+            Save
+          </button>
+        </div>
+      </form>
       {editing && Editor && <Editor widget={widget} state={states[widgetId(0, index)]} title={name} page={0} index={index} widgets={widgets} states={states} edit={edit} onClose={() => setEditing(false)} />}
     </>
   );

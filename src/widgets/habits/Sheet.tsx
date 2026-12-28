@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { EditApi } from "../../client/useEdit.ts";
+import { openSettings } from "../../client/openSettings.ts";
 import { Sheet } from "../EditSheet.tsx";
 import { Bow, Row, Weeks } from "./parts.tsx";
 import type { HabitsData } from "./schema.ts";
@@ -76,6 +77,18 @@ function HabitsSheet({ data, edit, onClose }: { data: HabitsData; edit: EditApi;
         )}
         {ticks.problem && <p className="sheet-error">{ticks.problem}</p>}
         <div className="sheet-actions">
+          {ticks.able && (
+            <button
+              type="button"
+              className="pill"
+              onClick={() => {
+                onClose();
+                openSettings({ tab: "widgets", widget: "habits" });
+              }}
+            >
+              Change the list
+            </button>
+          )}
           <button type="button" className="pill pill-dark" onClick={onClose}>
             Close
           </button>

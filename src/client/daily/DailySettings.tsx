@@ -3,17 +3,18 @@ import { dailySchema, dayOf, type DailyInfo, type DailySettings as Change } from
 import type { DashboardConfig } from "../../shared/schema.ts";
 import { useUnlock } from "../../widgets/EditSheet.tsx";
 import { Choice } from "../Choice.tsx";
+import { openSettings } from "../openSettings.ts";
 import type { EditApi } from "../useEdit.ts";
 import { BookButton } from "./BookButton.tsx";
 
-// The settings sheet's section for the daily page. These settings belong to
+// The settings window's Daily page tab. These settings belong to
 // the wall rather than this PC, so they go into dashboard.yaml.
 
 const DEFAULTS = dailySchema.parse({ enabled: false });
 const UNTOUCHED = [15, 30, 0];
 const MINUTES = [5, 10, 15, 20];
 
-export function DailySettings({ config, edit, onBook }: { config: DashboardConfig; edit: EditApi; onBook: () => void }) {
+export function DailySettings({ config, edit, onBook, onWall }: { config: DashboardConfig; edit: EditApi; onBook: () => void; onWall: boolean }) {
   const daily = config.daily ?? DEFAULTS;
   const [problem, setProblem] = useState<string | null>(null);
   const { gated, dialog } = useUnlock(edit);
@@ -32,10 +33,8 @@ export function DailySettings({ config, edit, onBook }: { config: DashboardConfi
   const with_ = (values: number[], value: number) => [...new Set([...values, value])].sort((a, b) => (a || Infinity) - (b || Infinity));
 
   return (
-    <section className="st-section" aria-labelledby="st-daily">
-      <h3 className="st-head" id="st-daily">
-        Daily page
-      </h3>
+    <>
+      <h2 className="sheet-title">Daily page</h2>
       <p className="sheet-text">A passage to read, the day ahead and a timer to write by, the first time you open Marquee each day.</p>
       {check("enabled", "Show a daily page")}
       {daily.enabled && (
@@ -111,6 +110,17 @@ export function DailySettings({ config, edit, onBook }: { config: DashboardConfi
           onPick={(opening) => set({ opening })}
         />
       </div>
+      {onWall && edit.enabled && config.pages[0]?.widgets.some((widget) => widget.type === "habits") && (
+        <div className="st-row">
+          <span className="st-label">
+            Every day
+            <span className="sheet-text dp-about">The list to tick, here and on the wall.</span>
+          </span>
+          <button type="button" className="pill st-small" onClick={() => openSettings({ tab: "widgets", widget: "habits" })}>
+            Change the list
+          </button>
+        </div>
+      )}
       {!edit.enabled && <p className="sheet-text">Changing these takes MARQUEE_EDIT_CODE in .env.</p>}
       {problem && (
         <p className="sheet-error" role="alert">
@@ -118,7 +128,7 @@ export function DailySettings({ config, edit, onBook }: { config: DashboardConfi
         </p>
       )}
       {dialog}
-    </section>
+    </>
   );
 }
 

@@ -527,9 +527,8 @@
   box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.6);
 }
 
-/* Last in the row of controls, where the Windows app has one more. */
-.backdrop-next.dp-button { left: 4.5rem; }
-.backdrop-next.dp-button.is-beside { left: 6.5rem; }
+/* Beside the settings button. */
+.backdrop-next.dp-button { left: 2.5rem; }
 .backdrop-next.dp-button svg { width: 1.05rem; height: 1.05rem; stroke-width: 1.9; }
 
 /* Settings */

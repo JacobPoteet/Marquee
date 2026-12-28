@@ -481,10 +481,10 @@ export function DailyNote({ daily, raised }: { daily: DailyApi; raised: boolean 
 
 const CALM = [0.22, 0.7, 0.2, 1] as const;
 
-export function DailyButton({ daily, beside }: { daily: DailyApi; beside: boolean }) {
+export function DailyButton({ daily }: { daily: DailyApi }) {
   if (!daily.on || daily.stage !== "wall") return null;
   return (
-    <button type="button" className={`backdrop-next dp-button near${beside ? " is-beside" : ""}`} onClick={daily.open} aria-label="Today’s page" title="Today’s page">
+    <button type="button" className="backdrop-next dp-button near" onClick={daily.open} aria-label="Today’s page" title="Today’s page">
       <HalfSun rays />
     </button>
   );

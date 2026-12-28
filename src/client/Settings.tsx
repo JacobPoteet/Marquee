@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { TEXT_SCALES, type DesktopSettings, type DesktopState, type Monitor, type SettingsBridge } from "../shared/desktop.ts";
 import { clockPhase, isNight, sunPhase, type Place } from "../shared/sun.ts";
 import { Sheet } from "../widgets/EditSheet.tsx";
@@ -6,16 +6,18 @@ import { pretend } from "./pretend.ts";
 import { BuildInfo } from "./BuildInfo.tsx";
 import { Choice } from "./Choice.tsx";
 import { DailySettings } from "./daily/DailySettings.tsx";
+import { OPEN_SETTINGS, TABS, type SettingsAsk, type SettingsTab } from "./openSettings.ts";
 import type { DashboardConfig } from "../shared/schema.ts";
 import type { EditApi } from "./useEdit.ts";
+import { WidgetsPanel, type WidgetsProps } from "./WidgetMenu.tsx";
 
-// The Windows app's settings: which monitor the wall is on, the window, the
-// pointer, text size, night dimming, the screen's hours, and where its files
-// are. Only the app's own window has them, through its preload; they belong to
-// this PC, so they live in the app's settings.json and never in dashboard.yaml.
-// The daily page's section is the exception (daily/DailySettings.tsx).
-// The window sits on the PC's own desk, beside the tray that holds the same
-// switches, so the sheet asks for no edit code.
+// The settings window: one tab for each part of Marquee. Widgets, Wallpaper
+// and Daily page change dashboard.yaml, so they need the edit code. Screen and
+// Power are the Windows app's own: which monitor the wall is on, the pointer,
+// text size, night dimming and the screen's hours. Only the app's own window
+// has those, through its preload; they belong to this PC, so they live in the
+// app's settings.json. That window sits on the PC's own desk, beside the tray
+// that holds the same switches, so they ask for no code.
 
 const bridge = (): SettingsBridge | undefined => (typeof window === "undefined" ? undefined : window.marquee?.settings);
 
@@ -70,34 +72,122 @@ export function nightNow(now: number, place: Place | null): boolean {
   return isNight(place ? sunPhase(now, place) : clockPhase(now));
 }
 
-// What the sheet needs for the settings that live in dashboard.yaml.
-type Wall = { config: DashboardConfig | null; edit: EditApi; onBook: () => void };
+type Props = {
+  // The Windows app's own settings; null in a browser, which has none.
+  desktop: { state: DesktopState | null; asked: number };
+  config: DashboardConfig | null;
+  edit: EditApi;
+  onBook: () => void;
+  // Null while the daily page is up and there is no wall to arrange.
+  widgets: WidgetsProps | null;
+  wallpaper: ReactNode;
+};
 
-export function SettingsButton({ state, asked, ...wall }: { state: DesktopState | null; asked: number } & Wall) {
-  const [pressed, setPressed] = useState(false);
-  // Each ask from the tray opens the sheet once: closing it marks the asks seen.
+const NAMES: Record<SettingsTab, string> = { widgets: "Widgets", wallpaper: "Wallpaper", daily: "Daily page", screen: "Screen", power: "Power", about: "About" };
+
+// The tabs with something in them here. A browser has no monitor or power
+// settings, and a wall nobody may edit has no widgets to change.
+export function tabsFor({ desktop, editable, wall }: { desktop: boolean; editable: boolean; wall: boolean }): SettingsTab[] {
+  const has: Record<SettingsTab, boolean> = { widgets: editable && wall, wallpaper: true, daily: editable || desktop, screen: desktop, power: desktop, about: true };
+  return TABS.filter((tab) => has[tab]);
+}
+
+export function SettingsButton(props: Props) {
+  const { desktop, config, edit } = props;
+  const [open, setOpen] = useState(false);
+  // It opens where it was left.
+  const [tab, setTab] = useState<SettingsTab>("widgets");
+  const [widget, setWidget] = useState<number | null>(null);
+
+  // The tray's Settings item is about this PC, so it opens at its screen.
   const [seen, setSeen] = useState(0);
-  const open = pressed || asked > seen;
-  if (!state) return null;
+  if (desktop.asked > seen) {
+    setSeen(desktop.asked);
+    setTab("screen");
+    setOpen(true);
+  }
+
+  const page = config?.pages[0]?.widgets;
+  useEffect(() => {
+    const show = (event: Event) => {
+      const ask = (event as CustomEvent<SettingsAsk>).detail;
+      setTab(ask.tab);
+      if (ask.widget) setWidget(Math.max(0, page?.findIndex(({ type }) => type === ask.widget) ?? 0));
+      setOpen(true);
+    };
+    window.addEventListener(OPEN_SETTINGS, show);
+    return () => window.removeEventListener(OPEN_SETTINGS, show);
+  }, [page]);
+
+  const tabs = tabsFor({ desktop: desktop.state !== null, editable: edit.enabled, wall: props.widgets !== null });
+  const close = () => {
+    setOpen(false);
+    setWidget(null);
+  };
   return (
     <>
-      <button type="button" className="backdrop-next settings-button near" onClick={() => setPressed(true)} aria-label="Settings" title="Settings">
+      <button type="button" className="backdrop-next near" onClick={() => setOpen(true)} aria-label="Settings" title="Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
           <path d="M12 2.75v2.5M12 18.75v2.5M2.75 12h2.5M18.75 12h2.5M5.46 5.46l1.77 1.77M16.77 16.77l1.77 1.77M5.46 18.54l1.77-1.77M16.77 7.23l1.77-1.77" />
         </svg>
       </button>
-      {open && (
-        <SettingsSheet
-          state={state}
-          {...wall}
-          onClose={() => {
-            setPressed(false);
-            setSeen(asked);
-          }}
-        />
-      )}
+      {open && <SettingsSheet {...props} tabs={tabs} tab={tabs.includes(tab) ? tab : tabs[0]!} onTab={setTab} widget={widget} onWidget={setWidget} onClose={close} />}
     </>
+  );
+}
+
+type SheetProps = Props & { tabs: SettingsTab[]; tab: SettingsTab; onTab: (tab: SettingsTab) => void; widget: number | null; onWidget: (widget: number | null) => void; onClose: () => void };
+
+function SettingsSheet({ desktop, config, edit, onBook, widgets, wallpaper, tabs, tab, onTab, widget, onWidget, onClose }: SheetProps) {
+  // A tab stays as it was left while the window is open, so a half-filled
+  // form survives a look at another tab.
+  const [visited, setVisited] = useState<ReadonlySet<SettingsTab>>(new Set([tab]));
+  if (!visited.has(tab)) setVisited(new Set([...visited, tab]));
+
+  const onKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+    const at = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : step ? (tabs.indexOf(tab) + step + tabs.length) % tabs.length : -1;
+    if (at < 0) return;
+    event.preventDefault();
+    onTab(tabs[at]!);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>("[role=tab]")[at]?.focus();
+  };
+
+  const { state } = desktop;
+  const panels: Record<SettingsTab, ReactNode> = {
+    widgets: widgets && <WidgetsPanel {...widgets} settings={widget} onSettings={onWidget} />,
+    wallpaper,
+    daily: config && <DailySettings config={config} edit={edit} onBook={onBook} onWall={widgets !== null} />,
+    screen: state && <ScreenPanel state={state} />,
+    power: state && <PowerPanel state={state} />,
+    about: <AboutPanel desktop={state !== null} />,
+  };
+
+  return (
+    <Sheet label="Settings" onClose={onClose}>
+      <div className="st-body">
+        <div className="st-tabs" role="tablist" aria-label="Settings" aria-orientation="vertical" onKeyDown={onKey}>
+          {tabs.map((each) => (
+            <button key={each} type="button" role="tab" id={`st-tab-${each}`} aria-selected={each === tab} aria-controls={`st-panel-${each}`} tabIndex={each === tab ? 0 : -1} className="st-tab" onClick={() => onTab(each)}>
+              {NAMES[each]}
+            </button>
+          ))}
+        </div>
+        {tabs
+          .filter((each) => visited.has(each))
+          .map((each) => (
+            <div key={each} className="st-panel" role="tabpanel" id={`st-panel-${each}`} aria-labelledby={`st-tab-${each}`} hidden={each !== tab}>
+              {panels[each]}
+            </div>
+          ))}
+        <div className="sheet-actions st-done">
+          <button type="button" className="pill pill-dark" onClick={onClose}>
+            Done
+          </button>
+        </div>
+      </div>
+    </Sheet>
   );
 }
 
@@ -116,134 +206,129 @@ const STRENGTHS = [
 
 const DAY_HOURS = { from: "07:00", to: "23:00" };
 
-function SettingsSheet({ state, config, edit, onBook, onClose }: { state: DesktopState; onClose: () => void } & Wall) {
-  const settings = bridge();
-  if (!settings) return null;
-  const { settings: current, monitors, packaged } = state;
-  const set = (change: Partial<DesktopSettings>) => void settings.set(change);
-  const awake = !current.keepAwake ? "off" : current.awakeHours ? "hours" : "always";
+const change = (next: Partial<DesktopSettings>) => void bridge()?.set(next);
+
+function ScreenPanel({ state }: { state: DesktopState }) {
+  const { settings: current, monitors } = state;
   const strength = STRENGTHS.reduce((best, each) => (Math.abs(each.strength - current.dimStrength) < Math.abs(best.strength - current.dimStrength) ? each : best));
-
   return (
-    <Sheet label="Settings" onClose={onClose}>
-      <div className="sheet-body st-body">
-        <h2 className="sheet-title">Settings</h2>
-
-        <section className="st-section" aria-labelledby="st-screen">
-          <h3 className="st-head" id="st-screen">
-            Monitor
-          </h3>
-          <MonitorMap monitors={monitors} onPick={(id) => void settings.show(id)} />
-          <div className="st-row">
-            <p className="sheet-text">{monitors.length > 1 ? "Click a monitor to move the wall there. Marquee keeps to it, and comes back when it is plugged in again." : "One monitor is plugged in. Plug in another to choose."}</p>
-            {monitors.length > 1 && (
-              <button type="button" className="pill st-small" onClick={() => void settings.identify()}>
-                Identify
-              </button>
-            )}
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={current.fullscreen} onChange={(event) => set({ fullscreen: event.target.checked })} />
-            Fill the monitor (F11)
-          </label>
-        </section>
-
-        <section className="st-section" aria-labelledby="st-look">
-          <h3 className="st-head" id="st-look">
-            Display
-          </h3>
-          <div className="st-row">
-            <span className="st-label">Text size</span>
-            <Choice options={SIZES.map(({ scale, label }) => ({ key: scale, label }))} value={current.textScale} label="Text size" onPick={(textScale) => set({ textScale })} />
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={current.hideCursor} onChange={(event) => set({ hideCursor: event.target.checked })} />
-            Hide the pointer when it stops moving
-          </label>
-          <label className="check">
-            <input type="checkbox" checked={current.dimAtNight} onChange={(event) => set({ dimAtNight: event.target.checked })} />
-            Dim the wall at night
-          </label>
-          {current.dimAtNight && (
-            <div className="st-row st-indent">
-              <span className="sheet-text">From sunset to sunrise where the dashboard knows its place, or 6 pm to 6 am.</span>
-              <Choice options={STRENGTHS.map(({ strength: key, label }) => ({ key, label }))} value={strength.strength} label="How dim" onPick={(dimStrength) => set({ dimStrength })} />
-            </div>
+    <>
+      <h2 className="sheet-title">Screen</h2>
+      <section className="st-section" aria-labelledby="st-screen">
+        <h3 className="st-head" id="st-screen">
+          Monitor
+        </h3>
+        <MonitorMap monitors={monitors} onPick={(id) => void bridge()?.show(id)} />
+        <div className="st-row">
+          <p className="sheet-text">{monitors.length > 1 ? "Click a monitor to move the wall there. Marquee keeps to it, and comes back when it is plugged in again." : "One monitor is plugged in. Plug in another to choose."}</p>
+          {monitors.length > 1 && (
+            <button type="button" className="pill st-small" onClick={() => void bridge()?.identify()}>
+              Identify
+            </button>
           )}
-        </section>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={current.fullscreen} onChange={(event) => change({ fullscreen: event.target.checked })} />
+          Fill the monitor (F11)
+        </label>
+      </section>
 
-        {config && <DailySettings config={config} edit={edit} onBook={onBook} />}
+      <section className="st-section" aria-labelledby="st-look">
+        <h3 className="st-head" id="st-look">
+          Display
+        </h3>
+        <div className="st-row">
+          <span className="st-label">Text size</span>
+          <Choice options={SIZES.map(({ scale, label }) => ({ key: scale, label }))} value={current.textScale} label="Text size" onPick={(textScale) => change({ textScale })} />
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={current.hideCursor} onChange={(event) => change({ hideCursor: event.target.checked })} />
+          Hide the pointer when it stops moving
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={current.dimAtNight} onChange={(event) => change({ dimAtNight: event.target.checked })} />
+          Dim the wall at night
+        </label>
+        {current.dimAtNight && (
+          <div className="st-row st-indent">
+            <span className="sheet-text">From sunset to sunrise where the dashboard knows its place, or 6 pm to 6 am.</span>
+            <Choice options={STRENGTHS.map(({ strength: key, label }) => ({ key, label }))} value={strength.strength} label="How dim" onPick={(dimStrength) => change({ dimStrength })} />
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
 
-        <section className="st-section" aria-labelledby="st-power">
-          <h3 className="st-head" id="st-power">
-            Power
-          </h3>
-          <div className="st-row">
-            <span className="st-label">Keep the screen on</span>
-            <Choice
-              options={[
-                { key: "off", label: "Off" },
-                { key: "always", label: "Always" },
-                { key: "hours", label: "During hours" },
-              ]}
-              value={awake}
-              label="Keep the screen on"
-              onPick={(mode) => set(mode === "off" ? { keepAwake: false } : { keepAwake: true, awakeHours: mode === "hours" ? (current.awakeHours ?? DAY_HOURS) : null })}
+function PowerPanel({ state }: { state: DesktopState }) {
+  const { settings: current, packaged } = state;
+  const awake = !current.keepAwake ? "off" : current.awakeHours ? "hours" : "always";
+  return (
+    <>
+      <h2 className="sheet-title">Power</h2>
+      <div className="st-row">
+        <span className="st-label">Keep the screen on</span>
+        <Choice
+          options={[
+            { key: "off", label: "Off" },
+            { key: "always", label: "Always" },
+            { key: "hours", label: "During hours" },
+          ]}
+          value={awake}
+          label="Keep the screen on"
+          onPick={(mode) => change(mode === "off" ? { keepAwake: false } : { keepAwake: true, awakeHours: mode === "hours" ? (current.awakeHours ?? DAY_HOURS) : null })}
+        />
+      </div>
+      {awake === "hours" && current.awakeHours && (
+        <div className="st-row st-indent">
+          <span className="st-hours">
+            <input
+              className="field field-small st-time"
+              type="time"
+              aria-label="Screen on from"
+              value={current.awakeHours.from}
+              onChange={(event) => event.target.value && change({ awakeHours: { from: event.target.value, to: current.awakeHours!.to } })}
             />
-          </div>
-          {awake === "hours" && current.awakeHours && (
-            <div className="st-row st-indent">
-              <span className="st-hours">
-                <input
-                  className="field field-small st-time"
-                  type="time"
-                  aria-label="Screen on from"
-                  value={current.awakeHours.from}
-                  onChange={(event) => event.target.value && set({ awakeHours: { from: event.target.value, to: current.awakeHours!.to } })}
-                />
-                <span>to</span>
-                <input
-                  className="field field-small st-time"
-                  type="time"
-                  aria-label="Screen on until"
-                  value={current.awakeHours.to}
-                  onChange={(event) => event.target.value && set({ awakeHours: { from: current.awakeHours!.from, to: event.target.value } })}
-                />
-              </span>
-            </div>
-          )}
-          <p className="sheet-text">{awake === "off" ? "Windows turns the screen off on its own sleep timer." : awake === "always" ? "Marquee holds the screen on, day and night." : "Marquee holds the screen on in these hours. Outside them, Windows turns it off on its own sleep timer."}</p>
-          <label className="check">
-            <input type="checkbox" checked={current.startAtLogin} disabled={!packaged} onChange={(event) => set({ startAtLogin: event.target.checked })} />
-            Start with Windows{packaged ? "" : " (in the installed app)"}
-          </label>
-        </section>
+            <span>to</span>
+            <input
+              className="field field-small st-time"
+              type="time"
+              aria-label="Screen on until"
+              value={current.awakeHours.to}
+              onChange={(event) => event.target.value && change({ awakeHours: { from: current.awakeHours!.from, to: event.target.value } })}
+            />
+          </span>
+        </div>
+      )}
+      <p className="sheet-text">{awake === "off" ? "Windows turns the screen off on its own sleep timer." : awake === "always" ? "Marquee holds the screen on, day and night." : "Marquee holds the screen on in these hours. Outside them, Windows turns it off on its own sleep timer."}</p>
+      <label className="check">
+        <input type="checkbox" checked={current.startAtLogin} disabled={!packaged} onChange={(event) => change({ startAtLogin: event.target.checked })} />
+        Start with Windows{packaged ? "" : " (in the installed app)"}
+      </label>
+    </>
+  );
+}
 
-        <section className="st-section" aria-labelledby="st-about">
-          <h3 className="st-head" id="st-about">
-            About
-          </h3>
-          <BuildInfo />
-          <div className="st-links">
-            <button type="button" className="pill st-small" onClick={() => void settings.open("dashboard")}>
-              Edit dashboard.yaml
-            </button>
-            <button type="button" className="pill st-small" onClick={() => void settings.open("config")}>
-              Open config folder
-            </button>
-            <button type="button" className="pill st-small" onClick={() => void settings.open("log")}>
-              Open engine log
-            </button>
-          </div>
-        </section>
-
-        <div className="sheet-actions">
-          <button type="button" className="pill pill-dark" onClick={onClose}>
-            Done
+function AboutPanel({ desktop }: { desktop: boolean }) {
+  return (
+    <>
+      <h2 className="sheet-title">About</h2>
+      <BuildInfo />
+      <p className="sheet-text">{desktop ? "Screen and Power belong to this PC. Everything else is" : "These settings are"} kept in dashboard.yaml, which Marquee reloads whenever it changes.</p>
+      {desktop && (
+        <div className="st-links">
+          <button type="button" className="pill st-small" onClick={() => void bridge()?.open("dashboard")}>
+            Edit dashboard.yaml
+          </button>
+          <button type="button" className="pill st-small" onClick={() => void bridge()?.open("config")}>
+            Open config folder
+          </button>
+          <button type="button" className="pill st-small" onClick={() => void bridge()?.open("log")}>
+            Open engine log
           </button>
         </div>
-      </div>
-    </Sheet>
+      )}
+    </>
   );
 }
 
