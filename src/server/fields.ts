@@ -43,8 +43,15 @@ const NESTED: Record<string, string> = {
   "habits.outside": "Outdoors, so mind the weather",
   "habits.minutes": "Takes",
   "habits.remind": "Remind from",
-  "habits.was": "Was called (keeps its history)",
 };
+
+// How a choice's values read in the menu, where the bare value would not say.
+const WORDS: Record<string, Record<string, string>> = {
+  "habits.ticks": { hand: "Hand", timer: "Writing timer", passage: "Daily passage" },
+};
+
+// Fields that keep what another field of the row said first (Field.follows).
+const FOLLOWS: Record<string, string> = { "habits.was": "name" };
 
 // What a number means, where the schema's comment says so.
 const UNITS: Record<string, string> = {
@@ -96,7 +103,9 @@ export function fieldsOf(type: WidgetType): WidgetFields {
 // values only, so a list of lists, such as bookmarks' groups of links, is
 // left for its own editor or dashboard.yaml.
 function describe(key: string, property: Json, optional: boolean, type: WidgetType, parent?: string): Field | null {
-  const base = { key, label: labelOf(key, type, parent), optional, ...(property.default !== undefined ? { default: property.default as Field["default"] } : {}) };
+  const words = WORDS[`${parent}.${key}`];
+  const follows = FOLLOWS[`${parent}.${key}`];
+  const base = { key, label: labelOf(key, type, parent), optional, ...(words ? { words } : {}), ...(follows ? { follows } : {}), ...(property.default !== undefined ? { default: property.default as Field["default"] } : {}) };
   if (property.type === "object" || (property.type === "array" && (property.items?.type === "object" || property.items?.anyOf))) {
     if (parent) return null;
     return property.type === "object" ? group(base, property, type, key) : rows(base, property, type, key);

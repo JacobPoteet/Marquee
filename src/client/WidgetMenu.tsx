@@ -409,7 +409,7 @@ function FieldRow({ id, field, value, onChange }: { id: string; field: Field; va
           {field.optional && field.default === undefined && <option value="">Not set</option>}
           {field.options!.map((option) => (
             <option key={option} value={option}>
-              {option}
+              {field.words?.[option] ?? option}
             </option>
           ))}
         </select>
@@ -448,7 +448,7 @@ function GroupField({ id, field, value, onChange }: { id: string; field: Field; 
     <fieldset className="wm-field wm-wide wm-group">
       <legend className="wm-label">{field.label}</legend>
       <div className="wm-subfields">
-        {field.fields!.map((inner) => (
+        {shownFields(field).map((inner) => (
           <FieldRow key={inner.key} id={`${id}-${inner.key}`} field={inner} value={value[inner.key]!} onChange={(next) => onChange({ ...value, [inner.key]: next as DraftPlain })} />
         ))}
       </div>
@@ -541,7 +541,7 @@ function RowsField({ id, field, value, onChange }: { id: string; field: Field; v
               ⋮⋮
             </button>
             <div className="wm-subfields">
-              {field.fields!.map((inner) => (
+              {shownFields(field).map((inner) => (
                 <FieldRow
                   key={inner.key}
                   id={`${id}-${i}-${inner.key}`}
@@ -599,8 +599,11 @@ function Replaces({ index, widgets, value, onChange }: { index: number; widgets:
   );
 }
 
+// What the form draws of a group or a row.
+const shownFields = (field: Field) => field.fields!.filter((inner) => !inner.follows);
+
 // A value from the config as its form control holds it.
-function draftOf(field: Field, value: unknown): DraftValue {
+export function draftOf(field: Field, value: unknown): DraftValue {
   if (field.kind === "group") return recordOf(field, value);
   if (field.kind === "rows") return Array.isArray(value) ? value.map((row) => recordOf(field, typeof row === "string" && field.bare ? { [field.bare]: row } : row)) : [];
   if (field.kind === "boolean") return value === undefined ? field.default === true : value === true;
@@ -611,14 +614,15 @@ function draftOf(field: Field, value: unknown): DraftValue {
 
 function recordOf(field: Field, value: unknown): DraftRecord {
   const record = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  return Object.fromEntries(field.fields!.map((inner) => [inner.key, draftOf(inner, record[inner.key]) as DraftPlain]));
+  // A field that follows another starts as what that one says in the file.
+  return Object.fromEntries(field.fields!.map((inner) => [inner.key, draftOf(inner, record[inner.key] ?? (inner.follows && record[inner.follows])) as DraftPlain]));
 }
 
 const blankRecord = (field: Field): DraftRecord => recordOf(field, {});
 
 // What the form sends for a field: null goes back to the default. Undefined
 // means a number field holds something that is not one.
-function valueOf(field: Field, draft: DraftValue): FieldValue | undefined {
+export function valueOf(field: Field, draft: DraftValue): FieldValue | undefined {
   if (field.kind === "group") {
     const record = recordValue(field, draft as DraftRecord);
     return record && Object.keys(record).length === 0 ? null : record;
@@ -654,6 +658,8 @@ function recordValue(field: Field, draft: DraftRecord): Fields | undefined {
     const value = valueOf(inner, draft[inner.key] ?? "");
     if (value === undefined) return undefined;
     if (value === null || JSON.stringify(value) === JSON.stringify(inner.default)) continue;
+    // Nothing to remember until the followed field changes.
+    if (inner.follows && value === String(draft[inner.follows] ?? "").trim()) continue;
     record[inner.key] = value as Fields[string];
   }
   return record;
