@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ListOp } from "../widgets/EditList.tsx";
 import type { DailySettings } from "../shared/daily.ts";
 import type { WidgetFields, WidgetOp } from "../shared/fields.ts";
+import type { Addable, KeyResult, SetupInfo, SetupOp } from "../shared/setup.ts";
 import type { HabitOp } from "../widgets/habits/schema.ts";
 
 export type { WidgetFields, WidgetOp } from "../shared/fields.ts";
@@ -47,6 +48,13 @@ export type EditApi = {
   // A habit ticked, put off or gone out to do. Its tile hears through its
   // own data, since nothing in dashboard.yaml changes.
   sendHabit: (op: HabitOp) => Promise<string | null>;
+  // Setting up: what Marquee has, lacks and did not understand, an answer to
+  // what it asked, a key, which goes in and never comes back, and the widgets
+  // there are to add.
+  setup: () => Promise<SetupInfo | null>;
+  sendSetup: (op: SetupOp) => Promise<string | null>;
+  sendKey: (id: string, value: string, untested: boolean) => Promise<KeyResult>;
+  addable: () => Promise<Addable[] | null>;
 };
 
 // `changed` runs after every successful edit.
@@ -85,11 +93,32 @@ export function useEdit(changed: () => void): EditApi {
   const sendWallpaper = useCallback((op: WallpaperOp) => change("/api/wallpapers", op), [change]);
   const sendWidget = useCallback((widget: number, op: WidgetOp) => change("/api/widgets", { page: 0, widget, op }), [change]);
 
-  const fields = useCallback(async () => {
-    const response = await fetch("/api/widgets/fields").catch(() => null);
+  const read = useCallback(async <T,>(url: string): Promise<T | null> => {
+    const response = await fetch(url).catch(() => null);
     if (response?.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
-    return response?.ok ? ((await response.json()) as WidgetFields[]) : null;
+    return response?.ok ? ((await response.json()) as T) : null;
   }, []);
+  const fields = useCallback(() => read<WidgetFields[]>("/api/widgets/fields"), [read]);
+  const setup = useCallback(() => read<SetupInfo>("/api/setup"), [read]);
+  const addable = useCallback(() => read<Addable[]>("/api/widgets/addable"), [read]);
+  const sendSetup = useCallback((op: SetupOp) => change("/api/setup", op), [change]);
+  const sendKey = useCallback(
+    async (id: string, value: string, untested: boolean): Promise<KeyResult> => {
+      try {
+        const response = await post("/api/setup/key", { id, value, untested });
+        const body = (await response.json().catch(() => null)) as { error?: string; tested?: boolean } | null;
+        if (response.ok) {
+          changed();
+          return { ok: true, tested: body?.tested ?? false };
+        }
+        if (response.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
+        return { ok: false, error: body?.error ?? `The server answered ${response.status}`, tested: body?.tested ?? false };
+      } catch {
+        return { ok: false, error: "That did not reach Marquee", tested: false };
+      }
+    },
+    [changed],
+  );
 
   const preview = useCallback(async (url: string) => {
     const response = await post("/api/bookmarks/preview", { url });
@@ -119,7 +148,7 @@ export function useEdit(changed: () => void): EditApi {
     }
   }, []);
 
-  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook, sendHabit };
+  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook, sendHabit, setup, sendSetup, sendKey, addable };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

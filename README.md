@@ -10,7 +10,7 @@ Marquee is early. The [milestones](https://github.com/JacobPoteet/Marquee/milest
 
 Download `Marquee-Setup-<version>.exe` from the [latest release](https://github.com/JacobPoteet/Marquee/releases/latest) and run it. It installs for your user only, with no admin prompt, and opens the wall full screen on your spare monitor. Windows warns once that the publisher is unknown, because the installer is not code-signed: choose **More info**, then **Run anyway**.
 
-Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. They sit in one window with a tab for each part: **Widgets**, **Wallpaper**, **Daily page**, **Screen**, **Power** and **About**. Under **Screen** and **Power** you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, and stop Marquee starting with Windows. **Daily page** sets up the [daily page](#the-daily-page), and **About** opens your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
+Marquee then lives in the tray. Its settings open from the gear in the wall's bottom-left corner, or from **Settings** in the tray icon's menu. They sit in one window with a tab for each part: **Widgets**, **Wallpaper**, **Daily page**, **Setup**, **Screen**, **Power** and **About**. Under **Screen** and **Power** you pick the monitor (**Identify** flashes each one's number, for two monitors of the same model), leave full screen (or press F11), change the text size, hide the pointer when it stops moving, dim the wall at night, keep the screen on all day or during set hours, and stop Marquee starting with Windows. **Daily page** sets up the [daily page](#the-daily-page), and **Setup** takes your [keys](#keys-and-setup) and opens your files. It updates itself from GitHub: it checks every half hour, downloads in the background, and installs once you leave the PC idle for two minutes or lock it. Windows tells you the new version once it is running.
 
 Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them alone:
 
@@ -20,7 +20,9 @@ Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them al
 | `config\books`, `config\daily.json` | The book for the daily page, and the last day you read it |
 | `config\habits.json` | The days you did each habit |
 | `config\journal.json` | What you typed on the daily page, until Day One has it |
-| `.env` | Your secrets, as in the server setup below |
+| `config\setup.json` | What the setup sheet has shown you, and what you answered with **Not now** |
+| `config\dashboard.last.yaml` | The last `dashboard.yaml` Marquee could read, for a start while yours is broken |
+| `.env` | Your keys and passwords. The app writes it for you under **Setup** |
 | `app\logs\engine.log` | What the server printed since the app started |
 
 To move an existing setup across, quit Marquee from the tray, copy your `config` folder and `.env` into `%APPDATA%\Marquee`, and start it again.
@@ -244,15 +246,33 @@ Marquee talks to the console's Integration API with an API key. Make the key on 
 
 ### Edit bookmarks from the wall
 
-Set `MARQUEE_EDIT_CODE` in `.env` and restart. The bookmarks tile then shows **+ Add**, and `B` anywhere opens it: paste a link and Marquee fills in the site's name and icon. Click the tile's name, or right-click a bookmark, to rename, drag or remove bookmarks. Each browser asks for the code once, and every change is written into `dashboard.yaml` with your comments kept. Changing the code signs every browser out. Without a code the wall is read-only.
+Set `MARQUEE_EDIT_CODE` in `.env`. Open the bookmarks widget under **Widgets** in the settings and choose **Edit bookmarks**: paste a link and Marquee fills in the site's name and icon, and you can rename, drag or remove the rest. Each browser asks for the code once, and every change is written into `dashboard.yaml` with your comments kept. Changing the code signs every browser out. Without a code the wall is read-only.
 
 ### The widget menu
 
-With an edit code set, the **Widgets** tab of the settings, behind the gear in the bottom-left corner, lists every widget on the page. Switch each one between Always, Standby and Off, and drag a row, or press the arrow keys on its handle, to change the order the wall packs tiles in. Settings opens a form built from the widget's own fields: its size, its name, how often it checks, and for a standby widget whether it takes turns and the tiles it may take the place of, in the order you pick them. Under each name the list says whether a standby widget is up, why, or how far down the line it is, and below it you pick how cluttered the wall may get, from Minimal to Full, and how long each standby tile stays. Markets and Scores open their ticker and team lists from there too, even while the tile is off the wall. The form never shows a secret: an API key or password stays out of it, a field written as `${NAME}` shows as set in `.env`, and the server refuses a change to either. Lists of addresses, such as a calendar's feeds or the homelab's services, stay in `dashboard.yaml`.
+With an edit code set, the **Widgets** tab of the settings, behind the gear in the bottom-left corner, lists every widget on the page. Switch each one between Always, Standby and Off, and drag a row, or press the arrow keys on its handle, to change the order the wall packs tiles in. Settings opens a form built from the widget's own fields: its size, its name, how often it checks, and for a standby widget whether it takes turns and the tiles it may take the place of, in the order you pick them. Under each name the list says whether a standby widget is up, why, or how far down the line it is, and below it you pick how cluttered the wall may get, from Minimal to Full, and how long each standby tile stays. Markets and Scores open their ticker and team lists from there too, even while the tile is off the wall. A widget's keys sit at the top of its form, each marked saved or missing, and the form never shows one. A field written as `${NAME}` shows as set in `.env`.
+
+**Add a widget** at the foot of the list offers every type. Fill in what the type needs, such as an address, and Marquee puts the tile last on the page and opens its settings, where you paste its key.
 
 Pick a code of 8 characters or more; Marquee warns at startup about a shorter one. Each device gets 5 tries, then waits a minute, and twice as long after each further 5 misses, up to an hour. A device that guesses wrong locks only itself out. Behind a reverse proxy every device shares the proxy's address, so they share one lock.
 
-Write secrets as `${NAME}` and put the value in `.env`. Marquee refuses a file that names a variable `.env` lacks, and shows the error on screen while it keeps the last good layout up.
+### Keys and setup
+
+Paste API keys and passwords into the app, on the PC that runs Marquee. The **Setup** tab lists every key your widgets use, and says where to get each one. **Test and save** calls the service with the key first, then writes it to `.env` and points `dashboard.yaml` at it as `${NAME}`. Marquee keeps the old file as `.env.bak` and needs no restart. It never sends a saved key back to a browser, and it takes one only from a browser on the same PC. On a server without a screen, edit `.env` by hand; Marquee rereads it when it changes.
+
+When you open the app and a key is missing, or an update brought a new widget or a feature with a key, a sheet walks you through it. **Not now** puts an item away for good; you can still add it under **Setup**.
+
+One problem in `dashboard.yaml` costs you one tile at most:
+
+| In the file | On the wall |
+|---|---|
+| A widget with no key yet | Its tile says which key it needs, and a click takes you there |
+| A widget type this version doesn't have | No tile. The other widgets carry on |
+| A value this version can't use, such as `size: huge` | The setting keeps its default. With no default to use, the tile says what to fix |
+| A setting or an `.env` name this version doesn't have | Nothing changes |
+| Broken YAML | The last good wall stays up under a red banner |
+
+The settings gear shows a dot when Marquee skipped something, and **Setup** says what. So you can add a setting for a version you haven't installed yet, and it starts to count once you update.
 
 | Setting | Default | Meaning |
 |---|---|---|

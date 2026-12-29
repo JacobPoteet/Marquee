@@ -34,10 +34,14 @@ export type Field = {
   // Rows: a row holding only this key is written as a bare string, as the
   // file may write a news feed as its URL alone.
   bare?: string;
+  // Rows or a group that also hold a key, which the form leaves out: it has a
+  // place of its own (src/shared/setup.ts).
+  keyed?: boolean;
 };
 
 // What GET /api/widgets/fields answers for the first page: each widget's
-// editable fields, in config order, and the keys only dashboard.yaml can change.
+// editable fields, in config order, and the settings only dashboard.yaml can
+// change.
 export type WidgetFields = { fields: Field[]; elsewhere: string[] };
 
 export type ShowMode = "always" | "standby" | "off";
@@ -49,5 +53,6 @@ export type Fields = Record<string, Plain>;
 export type FieldValue = Plain | Fields | Fields[] | null;
 
 // One change the widget menu makes to a widget, or, with `turns`, to how long
-// a standby widget stays up and how full they keep the wall.
-export type WidgetOp = { op: "show"; show: ShowMode } | { op: "set"; values: Record<string, FieldValue> } | { op: "move"; index: number } | { op: "turns"; stay?: number; clutter?: Clutter };
+// a standby widget stays up and how full they keep the wall. `add` puts a new
+// widget last on the page.
+export type WidgetOp = { op: "show"; show: ShowMode } | { op: "set"; values: Record<string, FieldValue> } | { op: "move"; index: number } | { op: "turns"; stay?: number; clutter?: Clutter } | { op: "add"; type: string; values: Record<string, FieldValue> };

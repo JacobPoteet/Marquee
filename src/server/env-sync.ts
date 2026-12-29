@@ -1,5 +1,8 @@
 import { parseEnv } from "node:util";
 
+// Writing .env a value at a time: for tools/sync-env.ts, and for a key pasted
+// into the app (env-file.ts).
+
 // Settings that belong to one copy of Marquee: where it listens, where its
 // files sit, and who may edit. The open edit gate above all must not follow a
 // checkout onto the wall.
@@ -26,14 +29,7 @@ export function syncEnv(from: string, to: string): EnvSync {
       continue;
     }
     if (!value || target[name] === value) continue;
-    const line = write(name, value);
-    // The last line wins when a name is set twice. A name with no live line
-    // takes the place of its commented-out one.
-    const live = lines.findLastIndex((text) => assigns(text, name));
-    const at = live >= 0 ? live : lines.findIndex((text) => assigns(text.replace(/^\s*#\s*/, ""), name));
-    if (at >= 0) lines[at] = line;
-    else if (lines.at(-1) === "") lines.splice(-1, 0, line);
-    else lines.push(line);
+    put(lines, name, value);
     (name in target ? result.changed : result.added).push(name);
   }
 
@@ -45,6 +41,31 @@ export function syncEnv(from: string, to: string): EnvSync {
     if (after[name] !== (written.has(name) ? source[name] : target[name])) throw new Error(`Could not write ${name} cleanly, so nothing was changed. Copy it by hand.`);
   }
   return { text, ...result };
+}
+
+// `text` with one value set, every other line as it was. Throws when the
+// value cannot be written so that it reads back the same.
+export function setEnv(text: string, name: string, value: string): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  put(lines, name, value);
+  const out = lines.join(eol);
+  const [before, after] = [parseEnv(text.replace(/^\uFEFF/, "")), parseEnv(out)];
+  for (const each of new Set([name, ...Object.keys(before), ...Object.keys(after)])) {
+    if (after[each] !== (each === name ? value : before[each])) throw new Error(`Could not write ${name} cleanly, so nothing was changed`);
+  }
+  return out;
+}
+
+// The last line wins when a name is set twice. A name with no live line takes
+// the place of its commented-out one.
+function put(lines: string[], name: string, value: string): void {
+  const line = write(name, value);
+  const live = lines.findLastIndex((text) => assigns(text, name));
+  const at = live >= 0 ? live : lines.findIndex((text) => assigns(text.replace(/^\s*#\s*/, ""), name));
+  if (at >= 0) lines[at] = line;
+  else if (lines.at(-1) === "") lines.splice(-1, 0, line);
+  else lines.push(line);
 }
 
 const assigns = (line: string, name: string) => new RegExp(`^\\s*(export\\s+)?${name}\\s*=`).test(line);

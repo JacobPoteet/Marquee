@@ -78,6 +78,15 @@ const recent = (at: string, now: number) => now - Date.parse(at) < DAY;
 export const githubProvider: Provider<Github> = {
   every: (widget) => widget.every * 1000,
   secret: ["token"],
+  keys: [
+    {
+      path: "token",
+      env: "GITHUB_TOKEN",
+      label: "GitHub token",
+      from: "Make a fine-grained token for all your repositories, with read access to Contents, Pull requests, Commit statuses and Actions.",
+      link: "https://github.com/settings/personal-access-tokens/new",
+    },
+  ],
   activity: {
     level: (widget, data, now) => {
       const { pulls, broken } = data as GithubData;

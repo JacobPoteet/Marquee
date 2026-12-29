@@ -4,6 +4,7 @@ dist/
 # Your own dashboard and its secrets. config.example/ is the tracked template.
 config/
 .env
+.env.bak
 
 # Local agent config: the wiki location never enters the repo
 .claude/*.local

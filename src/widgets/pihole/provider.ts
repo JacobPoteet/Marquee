@@ -12,6 +12,9 @@ type Auth = { session?: { valid?: boolean; sid?: string | null; message?: string
 export const piholeProvider: Provider<Pihole> = {
   every: (widget) => widget.every * 1000,
   secret: ["password"],
+  keys: [
+    { path: "password", env: "PIHOLE_PASSWORD", label: "Pi-hole password", from: "The web password, or an app password from Settings, Web interface / API. Leave it if the Pi-hole has none.", optional: true },
+  ],
   async fetch(widget, signal, memory): Promise<PiholeData> {
     const api = new Api(widget, signal, memory);
     const [summary, history, blocking] = await Promise.all([

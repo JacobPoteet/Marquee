@@ -27,8 +27,8 @@ describe("nightNow", () => {
 
 describe("tabsFor", () => {
   it("shows only the tabs that have something in them", () => {
-    expect(tabsFor({ desktop: true, editable: true, wall: true })).toEqual(["widgets", "wallpaper", "daily", "screen", "power", "about"]);
-    expect(tabsFor({ desktop: false, editable: true, wall: true })).toEqual(["widgets", "wallpaper", "daily", "about"]);
+    expect(tabsFor({ desktop: true, editable: true, wall: true })).toEqual(["widgets", "wallpaper", "daily", "setup", "screen", "power", "about"]);
+    expect(tabsFor({ desktop: false, editable: true, wall: true })).toEqual(["widgets", "wallpaper", "daily", "setup", "about"]);
     expect(tabsFor({ desktop: false, editable: false, wall: true })).toEqual(["wallpaper", "about"]);
     expect(tabsFor({ desktop: true, editable: true, wall: false })).not.toContain("widgets");
   });

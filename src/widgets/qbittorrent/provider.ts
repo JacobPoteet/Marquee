@@ -13,9 +13,18 @@ const NO_ETA = 8640000;
 type Torrent = { name: string; state: string; progress: number; dlspeed: number; eta: number };
 type TransferInfo = { dl_info_speed: number; up_info_speed: number };
 
+const failedClient = (data: unknown, path: string[]): string | null => {
+  const client = (data as QbittorrentData).clients[Number(path[1])];
+  return client && !client.ok ? client.error : null;
+};
+
 export const qbittorrentProvider: Provider<Qbittorrent> = {
   every: (widget) => widget.every * 1000,
   secret: ["clients.*.password", "clients.*.username"],
+  keys: [
+    { path: "clients.*.username", env: "QB_USERNAME", label: "qBittorrent username", from: "The Web UI's username. Leave it if the Web UI lets this PC in without a login.", optional: true, plain: true, failed: failedClient },
+    { path: "clients.*.password", env: "QB_PASSWORD", label: "qBittorrent password", from: "The Web UI's password, from qBittorrent's Options, Web UI.", optional: true, failed: failedClient },
+  ],
   activity: {
     level: (_widget, data) => ((data as QbittorrentData).active.length > 0 ? "active" : "quiet"),
     settle: 30_000,

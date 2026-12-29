@@ -17,6 +17,11 @@ const justAdded = (data: unknown, now: number) => ((data as ArrData).added ?? []
 export const arrProvider: Provider<Arr> = {
   every: (widget) => widget.every * 1000,
   secret: ["sonarr.key", "radarr.key", "prowlarr.key"],
+  keys: [
+    { path: "sonarr.key", env: "SONARR_KEY", label: "Sonarr API key", from: "In Sonarr, open Settings, General and copy the API Key.", failed: (data) => failedApp((data as ArrData).sonarr) },
+    { path: "radarr.key", env: "RADARR_KEY", label: "Radarr API key", from: "In Radarr, open Settings, General and copy the API Key.", failed: (data) => failedApp((data as ArrData).radarr) },
+    { path: "prowlarr.key", env: "PROWLARR_KEY", label: "Prowlarr API key", from: "In Prowlarr, open Settings, General and copy the API Key.", failed: (data) => failedApp((data as ArrData).prowlarr) },
+  ],
   // Busy for 30 min after Sonarr or Radarr imports something. On standby that
   // is news instead: one turn at the front of the line.
   activity: {
@@ -65,6 +70,8 @@ export const arrProvider: Provider<Arr> = {
     return { sonarr, radarr, prowlarr, upcoming, added };
   },
 };
+
+const failedApp = (app: AppResult<unknown> | undefined): string | null => (app && !app.ok ? app.error : null);
 
 async function settle<T>(run: () => Promise<T>): Promise<AppResult<T>> {
   try {

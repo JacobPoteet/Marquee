@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createApp } from "./app.ts";
 import { EditGate } from "./edit-gate.ts";
-import { applyWidgetEdit, fieldsOf, pageFields, type WidgetEdit } from "./fields.ts";
-import { parseConfig } from "./config.ts";
+import { widgetTypes } from "../widgets/schemas.ts";
+import { addable, applyWidgetEdit, fieldsOf, pageFields, type WidgetEdit } from "./fields.ts";
+import { parseConfig, readConfig } from "./config.ts";
 import { WidgetRuntime } from "./runtime.ts";
 import { ConfigStore } from "./store.ts";
 
@@ -44,10 +45,12 @@ describe("fieldsOf", () => {
     expect(keys).not.toContain("show");
   });
 
-  it("keeps a list that holds a secret out of the form, for dashboard.yaml", () => {
+  it("leaves a secret out of a row or a group, and says there is one", () => {
     const { fields, elsewhere } = fieldsOf("calendar");
-    expect(fields.map((field) => field.key)).not.toContain("calendars");
-    expect(elsewhere).toEqual(["calendars"]);
+    expect(fields.find((field) => field.key === "calendars")).toMatchObject({ kind: "rows", keyed: true, fields: [{ key: "name" }] });
+    expect(elsewhere).toEqual([]);
+    expect(fieldsOf("arr").fields.find((field) => field.key === "sonarr")).toMatchObject({ kind: "group", keyed: true, fields: [{ key: "url" }] });
+    expect(JSON.stringify(widgetTypes.map((type) => fieldsOf(type)))).not.toMatch(/"key":"(key|password|token|token_id|token_secret)"/);
   });
 
   it("describes each field the way its schema does", () => {
@@ -173,6 +176,64 @@ describe("applyWidgetEdit", () => {
 
   it("refuses a widget that is not there", () => {
     expect(edit(yaml, 9, { op: "show", show: "off" })).toEqual({ ok: false, error: "That widget is not on the page" });
+  });
+});
+
+describe("rows that hold a key", () => {
+  const qb = `pages:
+  - name: Home
+    widgets:
+      - type: qbittorrent
+        clients:
+          - { name: qBittorrent, url: "http://a.lan", password: "\${QB_A}", future: 1 }
+          - { name: Seedbox, url: "http://b.lan", password: "\${QB_B}" }
+`;
+  const set = (clients: Record<string, string>[]) => {
+    const result = edit(qb, 0, { op: "set", values: { clients } });
+    if (!result.ok) throw new Error(result.error);
+    return result.text;
+  };
+
+  it("are open to edit, though the key is in .env", () => {
+    expect(pageFields(qb)[0]?.fields.find((field) => field.key === "clients")?.locked).toBeUndefined();
+  });
+
+  it("keep their key, and what this version does not know, through an edit", () => {
+    const text = set([{ url: "http://new.lan" }, { name: "Seedbox", url: "http://b.lan" }]);
+    expect(text).toContain('url: http://new.lan, password: "${QB_A}", future: 1');
+    expect(text).toContain('{ name: Seedbox, url: "http://b.lan", password: "${QB_B}" }');
+  });
+
+  it("never pass a key to another row's address when one goes", () => {
+    const text = set([{ name: "Seedbox", url: "http://moved.lan" }]);
+    expect(text).not.toContain("QB_A");
+    expect(set([{ name: "Third", url: "http://c.lan" }])).not.toMatch(/QB_[AB]/);
+  });
+});
+
+describe("adding a widget", () => {
+  const add = (type: string, values: object, held?: (name: string) => boolean) => applyWidgetEdit(yaml, { page: 0, widget: 0, op: { op: "add", type, values } } as WidgetEdit, held);
+
+  it("puts it last, and picks up a key .env already has", () => {
+    const result = add("github", {}, (name) => name === "GITHUB_TOKEN");
+    expect(result).toEqual({ ok: true, text: `${yaml}      - type: github\n        token: "\${GITHUB_TOKEN}"\n` });
+    expect(add("github", {})).toEqual({ ok: true, text: `${yaml}      - type: github\n` });
+  });
+
+  it("refuses a secret or a ${NAME} in its values", () => {
+    expect(add("github", { token: "x" })).toMatchObject({ ok: false });
+    expect(add("tautulli", { url: "${TAUTULLI_KEY}" })).toMatchObject({ ok: false });
+  });
+
+  it("asks for all that each type cannot do without, but its keys", () => {
+    const give: Record<string, unknown> = { url: "http://x.lan", latitude: 1, longitude: 2, services: [{ name: "X", url: "http://x.lan" }], clients: [{ url: "http://x.lan" }], symbols: [{ symbol: "AAPL" }], feeds: [{ url: "http://x.lan/rss" }], teams: [{ league: "nfl", team: "PIT" }], habits: [{ name: "Walk" }], sonarr: { url: "http://x.lan" }, calendars: [{ name: "Home" }] };
+    for (const { type, fields } of addable()) {
+      const values = Object.fromEntries(fields.filter(({ key, optional }) => !optional || key === "sonarr").map(({ key }) => [key, give[key]]));
+      const result = add(type, values);
+      if (!result.ok) throw new Error(`${type}: ${result.error}`);
+      const reading = readConfig(result.text, env);
+      expect(reading.ok && reading.problems.filter((problem) => problem.kind !== "key"), type).toEqual([]);
+    }
   });
 });
 

@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 // The edit code from MARQUEE_EDIT_CODE guards every change made from the wall.
 // A browser that enters it gets a token derived from the code, so changing the
-// code in .env (and restarting) signs every remembered browser out. The code
+// code in .env signs every remembered browser out. The code
 // itself never leaves the server.
 
 const MAX_TRIES = 5;
@@ -34,19 +34,24 @@ export class EditGate {
   // Development only: no code, and every browser may edit.
   #open = false;
   #local: boolean;
-  #token: Buffer | null;
-  #code: Buffer | null;
-  #length: number;
+  #token: Buffer | null = null;
+  #code: Buffer | null = null;
+  #length = 0;
   #clients = new Map<string, Client>();
   #now: () => number;
 
   constructor(code: string | undefined, now: () => number = Date.now, options: GateOptions = {}) {
     this.#local = options.local ?? false;
+    this.#now = now;
+    this.setCode(code);
+  }
+
+  // Takes a new code, or none, from .env.
+  setCode(code: string | undefined): void {
     const trimmed = code?.trim();
     this.#code = trimmed ? digest(`code\0${trimmed}`) : null;
     this.#token = trimmed ? digest(`marquee-edit\0${trimmed}`) : null;
     this.#length = trimmed?.length ?? 0;
-    this.#now = now;
   }
 
   // A gate with no lock, for building the app on a machine you trust. Set

@@ -33,15 +33,14 @@ try {
     copyFileSync(to, `${to}.bak`);
     writeFileSync(to, text, "utf8");
     console.log(`Wrote ${to}. The old one is beside it as .env.bak.`);
-    console.log("Quit Marquee from its tray icon and open it again to load the keys.");
+    console.log("Marquee v0.12.0 and later load the keys at once. Quit and reopen an older one from its tray icon.");
   }
 } catch (error) {
   console.error((error as Error).message);
   process.exit(1);
 }
 
-// The dashboards are only compared: each wall is edited in place, and an older
-// installed app refuses a widget type it does not know.
+// The dashboards are only compared, since each wall is edited in place.
 const boards = [checkout, home].map((dir) => join(dir, "config", "dashboard.yaml"));
 if (boards.every((path) => existsSync(path))) {
   const [mine, installed] = boards.map((path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n"));

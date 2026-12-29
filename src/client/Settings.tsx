@@ -9,10 +9,11 @@ import { DailySettings } from "./daily/DailySettings.tsx";
 import { OPEN_SETTINGS, TABS, type SettingsAsk, type SettingsTab } from "./openSettings.ts";
 import type { DashboardConfig } from "../shared/schema.ts";
 import type { EditApi } from "./useEdit.ts";
+import { SetupPanel, wantsLook, type SetupState } from "./Setup.tsx";
 import { WidgetsPanel, type WidgetsProps } from "./WidgetMenu.tsx";
 
-// The settings window: one tab for each part of Marquee. Widgets, Wallpaper
-// and Daily page change dashboard.yaml, so they need the edit code. Screen and
+// The settings window: one tab for each part of Marquee. Widgets, Wallpaper,
+// Daily page and Setup change your files, so they need the edit code. Screen and
 // Power are the Windows app's own: which monitor the wall is on, the pointer,
 // text size, night dimming and the screen's hours. Only the app's own window
 // has those, through its preload; they belong to this PC, so they live in the
@@ -81,14 +82,15 @@ type Props = {
   // Null while the daily page is up and there is no wall to arrange.
   widgets: WidgetsProps | null;
   wallpaper: ReactNode;
+  setup: SetupState;
 };
 
-const NAMES: Record<SettingsTab, string> = { widgets: "Widgets", wallpaper: "Wallpaper", daily: "Daily page", screen: "Screen", power: "Power", about: "About" };
+const NAMES: Record<SettingsTab, string> = { widgets: "Widgets", wallpaper: "Wallpaper", daily: "Daily page", setup: "Setup", screen: "Screen", power: "Power", about: "About" };
 
 // The tabs with something in them here. A browser has no monitor or power
 // settings, and a wall nobody may edit has no widgets to change.
 export function tabsFor({ desktop, editable, wall }: { desktop: boolean; editable: boolean; wall: boolean }): SettingsTab[] {
-  const has: Record<SettingsTab, boolean> = { widgets: editable && wall, wallpaper: true, daily: editable || desktop, screen: desktop, power: desktop, about: true };
+  const has: Record<SettingsTab, boolean> = { widgets: editable && wall, wallpaper: true, daily: editable || desktop, setup: editable || desktop, screen: desktop, power: desktop, about: true };
   return TABS.filter((tab) => has[tab]);
 }
 
@@ -98,6 +100,7 @@ export function SettingsButton(props: Props) {
   // It opens where it was left.
   const [tab, setTab] = useState<SettingsTab>("widgets");
   const [widget, setWidget] = useState<number | null>(null);
+  const [adding, setAdding] = useState<string | true | null>(null);
 
   // The tray's Settings item is about this PC, so it opens at its screen.
   const [seen, setSeen] = useState(0);
@@ -112,7 +115,9 @@ export function SettingsButton(props: Props) {
     const show = (event: Event) => {
       const ask = (event as CustomEvent<SettingsAsk>).detail;
       setTab(ask.tab);
-      if (ask.widget) setWidget(Math.max(0, page?.findIndex(({ type }) => type === ask.widget) ?? 0));
+      if (typeof ask.widget === "number") setWidget(ask.widget);
+      else if (ask.widget) setWidget(Math.max(0, page?.findIndex(({ type }) => type === ask.widget) ?? 0));
+      setAdding(ask.add ?? null);
       setOpen(true);
     };
     window.addEventListener(OPEN_SETTINGS, show);
@@ -123,23 +128,25 @@ export function SettingsButton(props: Props) {
   const close = () => {
     setOpen(false);
     setWidget(null);
+    setAdding(null);
   };
+  const look = wantsLook(props.setup.info);
   return (
     <>
-      <button type="button" className="backdrop-next near" onClick={() => setOpen(true)} aria-label="Settings" title="Settings">
+      <button type="button" className={`backdrop-next near${look ? " wants-look" : ""}`} onClick={() => (look && setTab("setup"), setOpen(true))} aria-label={look ? "Settings: something in Setup to look at" : "Settings"} title="Settings">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
           <path d="M12 2.75v2.5M12 18.75v2.5M2.75 12h2.5M18.75 12h2.5M5.46 5.46l1.77 1.77M16.77 16.77l1.77 1.77M5.46 18.54l1.77-1.77M16.77 7.23l1.77-1.77" />
         </svg>
       </button>
-      {open && <SettingsSheet {...props} tabs={tabs} tab={tabs.includes(tab) ? tab : tabs[0]!} onTab={setTab} widget={widget} onWidget={setWidget} onClose={close} />}
+      {open && <SettingsSheet {...props} tabs={tabs} tab={tabs.includes(tab) ? tab : tabs[0]!} onTab={setTab} widget={widget} onWidget={setWidget} adding={adding} onAdding={setAdding} onClose={close} />}
     </>
   );
 }
 
-type SheetProps = Props & { tabs: SettingsTab[]; tab: SettingsTab; onTab: (tab: SettingsTab) => void; widget: number | null; onWidget: (widget: number | null) => void; onClose: () => void };
+type SheetProps = Props & { tabs: SettingsTab[]; tab: SettingsTab; onTab: (tab: SettingsTab) => void; widget: number | null; onWidget: (widget: number | null) => void; adding: string | true | null; onAdding: (adding: string | true | null) => void; onClose: () => void };
 
-function SettingsSheet({ desktop, config, edit, onBook, widgets, wallpaper, tabs, tab, onTab, widget, onWidget, onClose }: SheetProps) {
+function SettingsSheet({ desktop, config, edit, onBook, widgets, wallpaper, setup, tabs, tab, onTab, widget, onWidget, adding, onAdding, onClose }: SheetProps) {
   // A tab stays as it was left while the window is open, so a half-filled
   // form survives a look at another tab.
   const [visited, setVisited] = useState<ReadonlySet<SettingsTab>>(new Set([tab]));
@@ -156,9 +163,10 @@ function SettingsSheet({ desktop, config, edit, onBook, widgets, wallpaper, tabs
 
   const { state } = desktop;
   const panels: Record<SettingsTab, ReactNode> = {
-    widgets: widgets && <WidgetsPanel {...widgets} settings={widget} onSettings={onWidget} />,
+    widgets: widgets && <WidgetsPanel {...widgets} settings={widget} onSettings={onWidget} adding={adding} onAdding={onAdding} />,
     wallpaper,
     daily: config && <DailySettings config={config} edit={edit} onBook={onBook} onWall={widgets !== null} />,
+    setup: <SetupPanel setup={setup} edit={edit} onOpen={state ? (what) => void bridge()?.open(what) : null} />,
     screen: state && <ScreenPanel state={state} />,
     power: state && <PowerPanel state={state} />,
     about: <AboutPanel desktop={state !== null} />,
@@ -314,20 +322,7 @@ function AboutPanel({ desktop }: { desktop: boolean }) {
     <>
       <h2 className="sheet-title">About</h2>
       <BuildInfo />
-      <p className="sheet-text">{desktop ? "Screen and Power belong to this PC. Everything else is" : "These settings are"} kept in dashboard.yaml, which Marquee reloads whenever it changes.</p>
-      {desktop && (
-        <div className="st-links">
-          <button type="button" className="pill st-small" onClick={() => void bridge()?.open("dashboard")}>
-            Edit dashboard.yaml
-          </button>
-          <button type="button" className="pill st-small" onClick={() => void bridge()?.open("config")}>
-            Open config folder
-          </button>
-          <button type="button" className="pill st-small" onClick={() => void bridge()?.open("log")}>
-            Open engine log
-          </button>
-        </div>
-      )}
+      <p className="sheet-text">{desktop ? "Screen and Power belong to this PC. Everything else is" : "These settings are"} kept in dashboard.yaml, and keys in .env.</p>
     </>
   );
 }

@@ -22,6 +22,9 @@ export type Report = {
 export const lunchspecialProvider: Provider<Lunch> = {
   every: (widget) => widget.every * 1000,
   secret: ["password"],
+  keys: [
+    { path: "password", env: "LUNCHSPECIAL_PASSWORD", label: "LunchSpecial password", from: "The live site's /admin password." },
+  ],
   activity: {
     level: (widget, data) => (widget.show !== "standby" && (data as LunchData).crowd ? "active" : "quiet"),
   },

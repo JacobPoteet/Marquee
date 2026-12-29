@@ -12,7 +12,7 @@ import { z } from "zod";
 import { listPhotos, readManifest, readPhoto } from "./backgrounds.ts";
 import { applyWallpaperEdit, wallpaperEdit } from "./wallpapers.ts";
 import { applyDailyEdit, Daily, MAX_BOOK } from "./daily.ts";
-import { applyWidgetEdit, pageFields, widgetEdit } from "./fields.ts";
+import { addable, applyWidgetEdit, pageFields, widgetEdit } from "./fields.ts";
 import { applyBookmarkEdit, bookmarkEdit } from "../widgets/bookmarks/edit.ts";
 import { applyStockEdit, stockEdit } from "../widgets/stocks/edit.ts";
 import { applyTeamEdit, teamEdit } from "../widgets/sports/edit.ts";
@@ -28,6 +28,7 @@ import { fetchPreview } from "./preview.ts";
 import { dailySettings, isDay } from "../shared/daily.ts";
 import { dayOp, draftOp } from "../shared/journal.ts";
 import { habitOp } from "../widgets/habits/schema.ts";
+import { keyOp, setupOp, type Setup } from "./setup.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
@@ -39,12 +40,16 @@ export type AppOptions = {
   daily?: Daily;
   habits?: Habits;
   journal?: Journal;
+  // Left out, as in a test, there is nothing to set up from here.
+  setup?: Setup;
+  // Whether .env has a name, for the keys of a widget added from the wall.
+  held?: (name: string) => boolean;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), setup, held = () => false, version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -276,9 +281,43 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
     const body = widgetEdit.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-    const result = await store.edit((text) => applyWidgetEdit(text, body.data));
+    const result = await store.edit((text) => applyWidgetEdit(text, body.data, held));
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
+
+  // The widget types there are to add, with what to fill in for each.
+  app.get("/api/widgets/addable", (c) => (unlocked(c) ? c.json(addable()) : c.json({ error: "Enter the edit code first" }, 401)));
+
+  // Setting up: the keys Marquee has and lacks, and what it did not understand
+  // in the files. A key itself never comes back out, and only a browser on
+  // this machine that asks for it as this machine may send one, so it never
+  // crosses the network in the clear.
+  const atHome = (c: Context) => isLoopback(clientAddress(c)) && LOCAL_NAMES.has(new URL(c.req.url).hostname);
+
+  if (setup) {
+    app.use("/api/setup/*", async (c, next) => {
+      if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+      await next();
+      c.header("cache-control", "no-store");
+    });
+
+    app.get("/api/setup", async (c) => c.json(await setup.info(atHome(c))));
+
+    app.post("/api/setup", async (c) => {
+      const body = setupOp.safeParse(await c.req.json().catch(() => null));
+      if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+      const result = await setup.apply(body.data);
+      return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+    });
+
+    app.post("/api/setup/key", async (c) => {
+      if (!atHome(c)) return c.json({ error: "Keys can only be added on the PC that runs Marquee" }, 403);
+      const body = keyOp.safeParse(await c.req.json().catch(() => null));
+      if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+      const result = await setup.save(body.data);
+      return result.ok ? c.json(result) : c.json(result, 409);
+    });
+  }
 
   app.post("/api/wallpapers", async (c) => {
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
@@ -333,7 +372,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // answer only a browser on this machine that asks for it as this machine,
   // and only once it may edit. Every other screen writes by hand.
   app.use("/api/journal/*", async (c, next) => {
-    if (!isLoopback(clientAddress(c)) || !LOCAL_NAMES.has(new URL(c.req.url).hostname)) return c.json({ error: "The journal opens only on the PC that runs Marquee" }, 403);
+    if (!atHome(c)) return c.json({ error: "The journal opens only on the PC that runs Marquee" }, 403);
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
     await next();
     c.header("cache-control", "no-store");
