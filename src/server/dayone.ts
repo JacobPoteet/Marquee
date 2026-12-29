@@ -1,9 +1,9 @@
-import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
 import type { Passage, Run as Words } from "../shared/daily.ts";
 import type { DayOneJournal } from "../shared/journal.ts";
+import { launch, passEnv, type Ran } from "./program.ts";
 
 // Day One's own command line tool, @dayone/cli, which holds the sign-in and
 // the encryption key, so Marquee never sees either. It saves an entry on this
@@ -151,34 +151,21 @@ export function findDayOne(env: NodeJS.ProcessEnv, platform: string = process.pl
   return folders.flatMap((folder) => inside.map((path) => join(folder, path))).find(exists) ?? null;
 }
 
-// Only what the CLI needs to find its files and the network. Marquee's own
-// environment holds every key in .env.
-const PASSED = /^(path|pathext|home|user|username|userprofile|appdata|localappdata|programdata|systemroot|systemdrive|windir|comspec|temp|tmp|tmpdir|lang|lc_.*|xdg_.*|dbus_session_bus_address|(https?|all|no)_proxy|ssl_cert_.*|dayone_.*|do_not_track)$/i;
-
 export function envFor(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return { ...Object.fromEntries(Object.entries(env).filter(([name]) => PASSED.test(name))), DAYONE_NO_UPDATE_NOTIFIER: "1" };
+  return { ...passEnv(env, /^(dayone_.*|do_not_track)$/i), DAYONE_NO_UPDATE_NOTIFIER: "1" };
 }
 
 export function runner(env: NodeJS.ProcessEnv): Run {
-  return (args, { input, timeout = QUICK_MS } = {}) =>
-    new Promise((resolve, reject) => {
-      const program = findDayOne(env);
-      if (!program) return reject(new DayOneError(MISSING));
-      // MARQUEE_DAYONE may name a script, such as the stand-in the tests use.
-      const script = /\.[cm]?[jt]s$/.test(program);
-      const child = execFile(
-        script ? process.execPath : program,
-        script ? [program, ...args] : args,
-        { env: { ...envFor(env), ...(script ? { ELECTRON_RUN_AS_NODE: "1" } : {}) }, timeout, windowsHide: true, maxBuffer: 64 * 1024 * 1024 },
-        (error, stdout, stderr) => (error ? reject(new DayOneError(wordsFor(error, stderr))) : resolve(stdout)),
-      );
-      // A program that stops before it reads breaks the pipe; its exit says why.
-      child.stdin?.on("error", () => undefined);
-      child.stdin?.end(input ?? "");
-    });
+  return async (args, { input, timeout = QUICK_MS } = {}) => {
+    const program = findDayOne(env);
+    if (!program) throw new DayOneError(MISSING);
+    const { error, stdout, stderr } = await launch(program, args, envFor(env), { input, timeout });
+    if (error) throw new DayOneError(wordsFor(error, stderr));
+    return stdout;
+  };
 }
 
-function wordsFor(error: Error & { code?: unknown; killed?: boolean }, stderr: string): string {
+function wordsFor(error: NonNullable<Ran["error"]>, stderr: string): string {
   if (error.code === "ENOENT") return MISSING;
   if (error.killed) return "Day One’s command line tool took too long to answer";
   if (/auth login|not (signed|logged) in|unauthori[sz]ed/i.test(stderr)) return SIGNED_OUT;

@@ -138,6 +138,7 @@ Then open **Daily page** in the settings and pick a journal under **Write in**. 
 - The quote mark beside the title turns on **Passage Response**, for an entry that answers the day's passage. The entry gets the passage's title and quotes the passage at the end. It is off for each new entry.
 - With no network, the entry waits on this PC and Marquee tries again.
 - Each save makes a new entry. To change one, edit it in Day One.
+- Turn on **Have Claude correct the spelling and grammar as you save** and each page is proofread on its way to Day One. You watch the corrections land, and then it goes. This needs [Claude Code](https://claude.com/claude-code) on the same PC, signed in with `claude auth login`, and it uses your Claude subscription rather than an API key. Your page is sent to Claude, so it is off until you turn it on. Claude is told to keep your words and fix only slips. The settings hold that instruction for you to read and change, and Marquee adds a line that asks for the entry alone. Marquee drops any change bigger than a few words. If Claude cannot be reached, the page is saved as you typed it and the screen says why.
 - You can only write from the PC that runs Marquee, at `localhost`. The wall shows your word count and nothing you wrote.
 
 ### Every day

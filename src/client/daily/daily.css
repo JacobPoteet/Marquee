@@ -747,7 +747,7 @@
    lines in the same places. The room above puts the first line at the height
    the caret keeps (LINE_AT in Writing.tsx), and the room below lets the last
    one reach it. */
-.dp-paper > :is(textarea, .dp-copy) {
+.dp-paper > :is(textarea, .dp-copy, .dp-reading, .dp-mending) {
   grid-area: 1 / 1;
   box-sizing: border-box;
   width: 100%;
@@ -775,6 +775,63 @@
 
 /* Before the first word it is a page for a pen. */
 .is-blank .dp-paper textarea { caret-color: transparent; animation: none; }
+
+/* Claude reads the page before it is saved. The words dim, and light passes
+   down them, one band to a screenful however far the page has scrolled. */
+.is-proofing .dp-paper textarea { color: rgb(from var(--color-ivory) r g b / 0.5); caret-color: transparent; animation: none; transition: color 0.9s ease; }
+.is-proofing .dp-paper textarea.is-under { color: transparent; transition: none; }
+.dp-paper > :is(.dp-reading, .dp-mending) { pointer-events: none; }
+.is-proofing .dp-well { --fog: 0; }
+
+.dp-reading {
+  color: #ffdca4;
+  -webkit-mask: linear-gradient(transparent 22%, #000 50%, transparent 78%) 0 0 / 100% 100cqh repeat-y;
+  mask: linear-gradient(transparent 22%, #000 50%, transparent 78%) 0 0 / 100% 100cqh repeat-y;
+  animation: dp-fade 0.9s ease backwards, dp-read 3.2s linear infinite;
+}
+
+@keyframes dp-read {
+  from { -webkit-mask-position: 0 -50cqh; mask-position: 0 -50cqh; }
+  to { -webkit-mask-position: 0 50cqh; mask-position: 0 50cqh; }
+}
+
+/* Then each correction: the slip fades out of its place, and the right word
+   comes in as light and cools to ink. */
+.dp-paper > .dp-mending {
+  /* A word in a box of its own can come out a hair wider, which must not push
+     the end of a full line onto the next. */
+  width: calc(100% + 3px);
+  color: var(--color-ivory);
+  animation: dp-undim 0.9s ease backwards;
+}
+
+.dp-fix { position: relative; display: inline-block; white-space: nowrap; }
+.dp-fix > :first-child { animation: dp-slip 0.5s ease var(--at) forwards; }
+
+.dp-fix > :last-child {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: dp-right 1.6s ease calc(var(--at) + 180ms) both;
+}
+
+@keyframes dp-out {
+  to { opacity: 0; }
+}
+
+@keyframes dp-undim {
+  from { color: rgb(from var(--color-ivory) r g b / 0.5); }
+}
+
+@keyframes dp-slip {
+  to { opacity: 0; filter: blur(5px); }
+}
+
+@keyframes dp-right {
+  from { opacity: 0; filter: blur(5px); color: #ffdca4; }
+  35% { opacity: 1; filter: blur(0); color: #ffdca4; text-shadow: 0 0 0.6em rgb(255 200 120 / 0.75); }
+  to { color: var(--color-ivory); text-shadow: 0 0 0.6em transparent; }
+}
 
 .dp .dp-paper textarea:focus-visible { outline: none; }
 .dp-paper textarea::selection { background: rgb(255 220 164 / 0.32); }
@@ -836,7 +893,7 @@
 .dp-time:is(:hover, :focus-visible) .dp-does { opacity: 1; }
 
 /* Left alone, everything but the words goes. A hand on the mouse brings it back. */
-.is-quiet :is(.dp-back, .dp-does, .dp-next, .dp-response) { opacity: 0; pointer-events: none; transition-duration: 1.8s; }
+:is(.is-quiet, .is-proofing) :is(.dp-back, .dp-does, .dp-next, .dp-response) { opacity: 0; pointer-events: none; transition-duration: 1.8s; }
 .dp-next { transition: opacity 0.9s ease; }
 .is-ink.is-quiet .dp-time { opacity: 0.45; }
 
@@ -911,6 +968,8 @@
 .sheet-text.dp-about { display: block; font-size: 0.85rem; }
 .dp-checks { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; justify-content: flex-end; }
 .st-label:has(+ .dp-checks) { flex: none; }
+.dp-prompt-set { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.dp-prompt-set .field { box-sizing: border-box; width: 100%; resize: vertical; font-size: 0.85rem; line-height: 1.45; }
 .dp-book { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; }
 .st-row .dp-book { align-items: flex-end; max-width: 16rem; text-align: right; }
 
@@ -950,6 +1009,9 @@
   .dp-sky line { animation: dp-fade 0.4s ease; }
 
   .dp-paper textarea { animation: none; }
+  .dp-reading { animation: dp-fade 0.4s ease; -webkit-mask: none; mask: none; opacity: 0.6; }
+  .dp-fix > :first-child { animation-name: dp-out; }
+  .dp-fix > :last-child { animation-name: dp-fade; }
 
   .dp.is-leaving .dp-page :is(.dp-part, .dp-sheet),
   .screen.is-leaving .tile,

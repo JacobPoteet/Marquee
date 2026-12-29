@@ -6,6 +6,7 @@ import { Daily } from "./daily.ts";
 import { DayOne, envFor, findDayOne, markdownOf, quoteOf, runner } from "./dayone.ts";
 import { yearBook } from "./fake-epub.ts";
 import { Journal } from "./journal.ts";
+import { Proofreader, runner as claude } from "./proofread.ts";
 import { ConfigStore } from "./store.ts";
 
 const yaml = "daily: { journal: journal, tag: morning }\npages: [{ name: Home, widgets: [{ type: clock }] }]\n";
@@ -29,7 +30,7 @@ async function setup({ text = yaml, fake = {} as Fake, own = true } = {}) {
   await store.reload();
   const daily = new Daily(store);
   const start = () => {
-    const journal = new Journal(store, daily, { own, dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), now: () => Date.parse("2026-07-04T11:30:00Z") });
+    const journal = new Journal(store, daily, { own, dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), proofreader: new Proofreader(claude({ ...process.env, MARQUEE_CLAUDE: join(import.meta.dirname, "fake-claude.ts"), CLAUDE_CONFIG_DIR: dir })), now: () => Date.parse("2026-07-04T11:30:00Z") });
     open.push(journal);
     return journal;
   };
@@ -146,6 +147,35 @@ describe("the journal", () => {
     const missing = new Journal(store, new Daily(store), { dayone: new DayOne(runner({ PATH: "" })) });
     await missing.info(DAY);
     expect(await missing.save(DAY)).toEqual({ ok: false, error: expect.stringContaining("npm install") });
+  });
+
+  it("corrects a page before it goes, when asked to, and says what changed", async () => {
+    const { journal, told } = await setup({ text: yaml.replace("tag: morning", "proofread: true") });
+    await journal.keep(DAY, "The cofee is already cold.", true);
+    expect(await journal.proof(DAY)).toEqual({ text: "The coffee was already cold.", changes: [{ at: 4, from: "cofee", to: "coffee" }, { at: 10, from: "is", to: "was" }], problem: null });
+    expect(await journal.info(DAY)).toMatchObject({ text: "The coffee was already cold.", response: true });
+    await journal.save(DAY);
+    await journal.idle();
+    expect(Object.values(told().entries!)[0]!.body).toBe("The coffee was already cold.");
+  });
+
+  it("leaves a page as typed when not asked to correct it, when Claude cannot, or when it was typed on meanwhile", async () => {
+    const off = await setup();
+    await off.journal.keep(DAY, "The cofee");
+    expect(await off.journal.proof(DAY)).toEqual({ text: "The cofee", changes: [], problem: null });
+
+    const { journal, dir } = await setup({ text: yaml.replace("tag: morning", "proofread: true") });
+    const pretend = (what: object) => writeFileSync(join(dir, "fake-claude.json"), JSON.stringify(what));
+    await journal.keep(DAY, "The cofee");
+    pretend({ signedOut: true });
+    expect(await journal.proof(DAY)).toEqual({ text: "The cofee", changes: [], problem: expect.stringContaining("claude auth login") });
+    expect(await journal.save(DAY)).toEqual({ ok: true });
+
+    pretend({ slow: 300 });
+    await journal.keep(DAY, "More cofee");
+    const reading = journal.proof(DAY);
+    await journal.keep(DAY, "More cofee please");
+    expect(await reading).toEqual({ text: "More cofee please", changes: [], problem: null });
   });
 
   it("offers an earlier day's words that were never saved", async () => {

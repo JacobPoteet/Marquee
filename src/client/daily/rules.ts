@@ -115,3 +115,14 @@ export function outsideLines(weather: WeatherData | null, place: Place | null, n
   else if (sun && now < sun.set) lines.push(`Sunset at ${timeOf(sun.set, hour12)}.`);
   return lines;
 }
+
+// How a page's corrections land once Claude has read it: one after another
+// from the top, quicker when there are many, and a moment at the end to see
+// the page whole.
+export const MEND_LEAD = 700;
+const MEND_GAP = 480;
+const MEND_MOST = 4000;
+const MEND_REST = 1700;
+
+export const mendGap = (count: number): number => (count < 2 ? 0 : Math.min(MEND_GAP, MEND_MOST / (count - 1)));
+export const mendTime = (count: number): number => MEND_LEAD + mendGap(count) * Math.max(0, count - 1) + MEND_REST;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../../widgets/calendar/schema.ts";
 import type { WeatherData } from "../../widgets/weather/location.ts";
-import { agendaOf, doneShare, extendTimer, isDone, leftOf, newTimer, opensPage, outsideLines, pauseTimer, timeOf, timerWords } from "./rules.ts";
+import { agendaOf, doneShare, extendTimer, isDone, leftOf, mendGap, mendTime, newTimer, opensPage, outsideLines, pauseTimer, timeOf, timerWords } from "./rules.ts";
 
 const at = (hour: number, minute = 0, day = 12) => new Date(2026, 0, day, hour, minute).getTime();
 const MIN = 60_000;
@@ -94,4 +94,14 @@ describe("outsideLines", () => {
 it("writes the time the way the wall does", () => {
   expect(timeOf(at(16, 5), true)).toBe("4:05 pm");
   expect(timeOf(at(16, 5), false)).toBe("16:05");
+});
+
+describe("the corrections", () => {
+  it("land at an easy pace, and a page full of them does not drag", () => {
+    expect(mendGap(1)).toBe(0);
+    expect(mendGap(3)).toBe(480);
+    expect(mendTime(1)).toBeLessThan(3000);
+    expect(mendTime(200)).toBeLessThan(7000);
+    expect(mendTime(200)).toBe(mendTime(50));
+  });
 });

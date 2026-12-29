@@ -1,13 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
-import { AnimatePresence, motion, type Variants } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { animate, AnimatePresence, motion, type Variants } from "motion/react";
 import type { DashboardConfig, WidgetStates } from "../../shared/schema.ts";
 import { wordCount, type Sent } from "../../shared/journal.ts";
+import type { Change } from "../../shared/proof.ts";
 import type { HabitsData } from "../../widgets/habits/schema.ts";
 import { habitsOn, useTicks } from "../../widgets/habits/useHabits.ts";
 import { dayCount } from "../../widgets/habits/words.ts";
 import type { EditApi } from "../useEdit.ts";
 import { CALM, lessMotion, Soft, useQuiet } from "./calm.tsx";
-import { doneShare, isDone, timerWords, type Timer } from "./rules.ts";
+import { doneShare, isDone, MEND_LEAD, mendGap, timerWords, type Timer } from "./rules.ts";
 import type { DailyApi } from "./useDaily.ts";
 import { falloff, sunAt } from "./sun.ts";
 import type { JournalApi } from "./useJournal.ts";
@@ -26,6 +27,10 @@ const INK: Variants = {
 //
 // It stays bare. Each moment has at most one button in words, whatever else
 // can be done is an icon, and all of it goes while someone writes.
+//
+// With `daily.proofread` on, Save first has Claude read the page. Light passes
+// down the words meanwhile, and each correction lands where it belongs before
+// the page lifts off.
 
 type Props = { daily: DailyApi; config: DashboardConfig; states: WidgetStates; edit: EditApi; journal: JournalApi | null };
 
@@ -83,8 +88,10 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
     if (!(event.target as Element).closest("textarea, a, dialog")) event.preventDefault();
   };
 
-  const next =
-    mode === "ink"
+  const proof = journal?.proof ?? null;
+  const next = proof
+    ? null
+    : mode === "ink"
       ? { key: "save", words: "Save", title: "Save to Day One (Ctrl+Enter)", go: () => void save(), off: journal!.words === 0 || journal!.busy }
       : kept && journal.sent!.state === "refused"
         ? { key: "again", words: "Try again", go: journal.retry, off: journal.busy }
@@ -93,7 +100,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
           : null;
 
   return (
-    <div className={`dp-writing is-${mode}${done ? " is-done" : ""}${quiet ? " is-quiet" : ""}`} role="region" aria-label="Writing" onMouseDown={onPress}>
+    <div className={`dp-writing is-${mode}${done ? " is-done" : ""}${quiet ? " is-quiet" : ""}${proof ? " is-proofing" : ""}`} role="region" aria-label="Writing" onMouseDown={onPress}>
       <div className="dp-veil" />
       <button type="button" className="dp-icon dp-back" aria-label="Back to the passage" onClick={() => daily.turn("page")}>
         <Icon d="M19 12H5M11 6l-6 6 6 6" />
@@ -261,6 +268,7 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
   const well = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
+  const { proof } = journal;
   const [caret, setCaret] = useState(text.length);
   const placed = useRef<number | null>(null);
 
@@ -295,6 +303,7 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
           <span ref={mark}>{"\u200b"}</span>
           {text.slice(caret)}
         </div>
+        {proof && (proof.changes ? <Mending text={text} changes={proof.changes} well={well} /> : <div className="dp-reading" aria-hidden="true">{text}</div>)}
         <textarea
           ref={field}
           value={text}
@@ -307,6 +316,7 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
             journal.type(event.target.value);
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionEnd)}
+          className={proof?.changes ? "is-under" : undefined}
           onKeyDown={(event) => {
             if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
             event.preventDefault();
@@ -314,6 +324,53 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
           }}
         />
       </div>
+      <span role="status" className="sr-only">
+        {proof && (proof.changes ? "Correcting your page" : "Checking the spelling and grammar")}
+      </span>
+    </div>
+  );
+}
+
+// The page with each correction landing in turn, from the top. It lies over
+// the field, word for word in the same places, until the page is saved.
+function Mending({ text, changes, well }: { text: string; changes: Change[]; well: RefObject<HTMLDivElement | null> }) {
+  const page = useRef<HTMLDivElement>(null);
+  const gap = mendGap(changes.length);
+  useLayoutEffect(() => {
+    const box = well.current!;
+    const fixes = [...page.current!.querySelectorAll<HTMLElement>(".dp-fix")];
+    // The line opens or closes around the new word rather than jumping to it.
+    const widths = fixes.map((fix) => [...fix.children].map((each) => `${each.getBoundingClientRect().width}px`));
+    const moves = fixes.map((fix, i) => fix.animate({ width: widths[i]! }, { delay: MEND_LEAD + gap * i, duration: lessMotion() ? 1 : 620, easing: "cubic-bezier(0.45, 0, 0.2, 1)", fill: "both" }));
+    // A page longer than the screen moves along with them.
+    const middle = box.getBoundingClientRect().top + box.clientHeight * LINE_AT;
+    const tops = fixes.map((fix) => Math.max(0, Math.min(box.scrollHeight - box.clientHeight, box.scrollTop + fix.getBoundingClientRect().top + fix.offsetHeight / 2 - middle)));
+    const far = tops.some((top) => Math.abs(top - box.scrollTop) > box.clientHeight * 0.3);
+    const total = MEND_LEAD + gap * (fixes.length - 1);
+    const travel = far
+      ? animate(box.scrollTop, [box.scrollTop, ...tops], { duration: total / 1000, times: [0, ...tops.map((_, i) => (MEND_LEAD + gap * i) / total)], ease: ["easeInOut", ...tops.slice(1).map(() => "linear" as const)], onUpdate: (top) => box.scrollTo({ top, behavior: "instant" }) })
+      : null;
+    return () => {
+      for (const move of moves) move.cancel();
+      travel?.stop();
+    };
+  }, [changes, gap, well]);
+  const parts: ReactNode[] = [];
+  let done = 0;
+  changes.forEach(({ at, from, to }, i) => {
+    parts.push(
+      text.slice(done, at),
+      <span key={at} className="dp-fix" style={{ "--at": `${MEND_LEAD + gap * i}ms` } as CSSProperties}>
+        <span>{from}</span>
+        <span>{to}</span>
+      </span>,
+    );
+    done = at + from.length;
+  });
+  return (
+    <div className="dp-mending" aria-hidden="true" ref={page}>
+      {parts}
+      {text.slice(done)}
     </div>
   );
 }

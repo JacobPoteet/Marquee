@@ -106,6 +106,9 @@ director:
 #              line tool on this machine: npm install -g @dayone/cli, then
 #              dayone setup and dayone sync. Left out, you write by hand
 #   tag        a tag for each entry; heading puts the passage's title on top
+#   proofread  true has Claude correct the spelling and grammar as you save,
+#              through Claude Code signed in on this machine, and
+#              proofread_prompt replaces what it is told
 # daily:
 #   book: books/readings.epub
 #   day_start: "04:00"
@@ -117,6 +120,7 @@ director:
 #   # journal: Journal
 #   # tag: morning
 #   heading: true
+#   proofread: false
 #   calendar: true
 #   weather: true
 #   overnight: true

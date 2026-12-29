@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { z } from "zod";
 import { isDay } from "../shared/daily.ts";
 import { wordsIn, type DayOneJournals, type JournalInfo, type Sent } from "../shared/journal.ts";
+import type { Proof } from "../shared/proof.ts";
 import type { Daily } from "./daily.ts";
 import { DayOne, DayOneError } from "./dayone.ts";
+import { Proofreader, ProofError } from "./proofread.ts";
 import type { ConfigStore } from "./store.ts";
 
 // What was written on the daily page: kept in journal.json beside
@@ -42,6 +44,7 @@ type Options = {
   // Whether the config is your own. Nothing is written beside the example.
   own?: boolean;
   dayone?: DayOne;
+  proofreader?: Proofreader;
   now?: () => number;
 };
 
@@ -50,6 +53,7 @@ export class Journal {
   #daily: Daily;
   #own: boolean;
   #dayone: DayOne;
+  #proofreader: Proofreader;
   #now: () => number;
   #pages: Page[] = [];
   #loaded: Promise<void> | null = null;
@@ -61,11 +65,12 @@ export class Journal {
   #tries = 0;
   #timer: NodeJS.Timeout | null = null;
 
-  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), now = Date.now }: Options = {}) {
+  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now }: Options = {}) {
     this.#store = store;
     this.#daily = daily;
     this.#own = own;
     this.#dayone = dayone;
+    this.#proofreader = proofreader;
     this.#now = now;
   }
 
@@ -103,6 +108,34 @@ export class Journal {
       this.#keep(day, text, response);
       await this.#write();
     });
+  }
+
+  // Corrects a day's page before it is saved, and says what changed so the
+  // screen can show it. Never a reason not to save: whatever goes wrong here
+  // leaves the words as they were typed.
+  async proof(day: string): Promise<Proof> {
+    const { proofread, proofread_prompt: prompt } = this.#store.config?.daily ?? {};
+    const asTyped = (problem: string | null = null): Proof => ({ text: this.#draft(day)?.text ?? "", changes: [], problem });
+    if (!this.#own || !proofread) return asTyped();
+    try {
+      await this.#load();
+      const typed = this.#draft(day)?.text;
+      if (!typed) return asTyped();
+      const { text, changes } = await this.#proofreader.read(typed, prompt);
+      const draft = this.#draft(day);
+      // Another window typed on, or saved it, while Claude was reading.
+      if (draft?.text !== typed || changes.length === 0) return asTyped();
+      this.#keep(day, text, draft.response);
+      await this.#write();
+      return { text, changes, problem: null };
+    } catch (error) {
+      return asTyped(error instanceof ProofError ? error.message : wordsOf(error));
+    }
+  }
+
+  // Why pages cannot be corrected on this PC, for Settings.
+  async proofProblem(): Promise<string | null> {
+    return this.#proofreader.problem();
   }
 
   // Hands a day's page to Day One. It is safe on this PC when this answers;

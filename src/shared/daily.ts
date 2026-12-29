@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PROMPT } from "./proof.ts";
 
 // The daily page: the first thing on the wall each morning, with a passage
 // from a book of dated entries, the day ahead, the night behind, and a timer
@@ -31,6 +32,11 @@ export const dailySchema = z.object({
   // A tag for each entry, and whether the passage's title heads it.
   tag: z.string().min(1).optional(),
   heading: z.boolean().default(true),
+  // Whether Claude Code corrects the spelling and grammar as a page is saved,
+  // and what it is told, when not PROOF_PROMPT (proof.ts). Off until asked
+  // for, since it sends the page to Claude.
+  proofread: z.boolean().default(false),
+  proofread_prompt: z.string().trim().min(1).max(MAX_PROMPT).optional(),
   // What sits beside the passage.
   calendar: z.boolean().default(true),
   weather: z.boolean().default(true),
@@ -54,6 +60,8 @@ export const dailySettings = z
     journal: dailySchema.shape.journal.unwrap().nullable(),
     tag: dailySchema.shape.tag.unwrap().nullable(),
     heading: dailySchema.shape.heading.unwrap(),
+    proofread: dailySchema.shape.proofread.unwrap(),
+    proofread_prompt: dailySchema.shape.proofread_prompt.unwrap().nullable(),
     calendar: dailySchema.shape.calendar.unwrap(),
     weather: dailySchema.shape.weather.unwrap(),
     overnight: dailySchema.shape.overnight.unwrap(),
