@@ -22,7 +22,8 @@ export function opensPage({ daily, seen, opened, now }: { daily: Pick<DailyConfi
    never stretches it. */
 
 // `endsAt` is null while paused, when `left` holds what is left in ms.
-export type Timer = { minutes: number; endsAt: number | null; left: number; rung: boolean };
+// `saved` says a saved page ended it, not the clock.
+export type Timer = { minutes: number; endsAt: number | null; left: number; rung: boolean; saved?: true };
 
 export const newTimer = (minutes: number, now: number): Timer => ({ minutes, endsAt: now + minutes * MIN, left: 0, rung: false });
 export const leftOf = (timer: Timer, now: number): number => Math.max(0, timer.endsAt === null ? timer.left : timer.endsAt - now);

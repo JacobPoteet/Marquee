@@ -271,7 +271,7 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
     }, []),
     wrote: useCallback(() => {
       touched.current = Date.now();
-      setTimer((current) => current && { ...current, endsAt: Date.now(), left: 0, rung: true });
+      setTimer((current) => current && { ...current, endsAt: Date.now(), left: 0, rung: true, saved: true });
       if (day) {
         read(day);
         finished("timer", day);

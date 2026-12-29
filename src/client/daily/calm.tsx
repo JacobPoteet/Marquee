@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, usePresence } from "motion/react";
-import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { grain, grainSize } from "./grain.ts";
 
 // How the daily page moves: slowly, one thing into the next. The timings that
@@ -38,53 +38,6 @@ export function Soft({ children }: { children: string }) {
       </motion.span>
     </AnimatePresence>
   );
-}
-
-// A line that joins or leaves a column: it makes its room slowly, so nothing
-// around it jumps.
-export function Fold({ delay = 0, children }: { delay?: number; children: ReactNode }) {
-  return (
-    <motion.div
-      className="dp-fold"
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: "auto", transition: { height: { duration: 1.2, ease: CALM }, opacity: { duration: 1.4, delay } } }}
-      exit={{ opacity: 0, height: 0, transition: { height: { duration: 1.2, ease: CALM }, opacity: { duration: 0.4 } } }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-const TRAVEL_MS = 1500;
-
-// The time is on both the page and the writing screen, so it goes from one to
-// the other: the new one sets off from where the old one stands. Both are the
-// same letters at two sizes, so one scale fits them.
-export function useTravel(ref: RefObject<HTMLElement | null>): void {
-  useLayoutEffect(() => {
-    const to = ref.current;
-    const from = [...document.querySelectorAll<HTMLElement>("[data-time]")].find((each) => each !== to);
-    if (!to || !from || lessMotion()) return;
-    const start = from.getBoundingClientRect();
-    const end = to.getBoundingClientRect();
-    if (start.width === 0 || end.width === 0) return;
-    const scale = Number.parseFloat(getComputedStyle(from).fontSize) / Number.parseFloat(getComputedStyle(to).fontSize);
-    to.style.animation = "none";
-    from.style.visibility = "hidden";
-    const trip = to.animate(
-      [{ transformOrigin: "0 0", transform: `translate(${start.left - end.left}px, ${start.top - end.top}px) scale(${scale})` }, { transformOrigin: "0 0", transform: "none" }],
-      { duration: TRAVEL_MS, easing: `cubic-bezier(${CALM.join(",")})` },
-    );
-    // Someone may turn back before the old one has gone, and find it again.
-    const show = () => {
-      from.style.visibility = "";
-    };
-    trip.onfinish = show;
-    return () => {
-      trip.cancel();
-      show();
-    };
-  }, [ref]);
 }
 
 const STILL_MS = 6000;

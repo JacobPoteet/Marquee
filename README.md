@@ -107,7 +107,7 @@ A page whose tiles ask for more than the grid's 24 cells shrinks its quiet tiles
 
 ### The daily page
 
-The first time you open Marquee each day, it can greet you with one page before the wall: a passage to read, the time and date, your calendar, the weather and sunset, and what happened overnight (library additions, doorbell rings, services that went down). Pick 5 to 20 minutes and a sun crosses the screen while you write in your journal; a soft bell ends it.
+The first time you open Marquee each day, it can greet you with one page before the wall: a passage to read, the time and date, your calendar, the weather and sunset, and what happened overnight (library additions, doorbell rings, services that went down). Press **Write** and a sun crosses the screen while you write in your journal, on paper or right there; a soft bell ends it. The settings hold how long that takes, 5 to 20 minutes. Press the time left to pause it.
 
 Turn it on under **Daily page** in the settings, behind the gear in the wall's bottom-left corner, and choose a book there. You can also uncomment the `daily` block in `config/dashboard.yaml`. Marquee reads any EPUB, without copy protection, that has an entry under each date, as books of daily meditations do. It keeps the book in `config/books` and sends each screen one day's passage at a time.
 
@@ -132,9 +132,10 @@ The tool signs in with an email and password. If you sign in to Day One with App
 
 Then open **Daily page** in the settings and pick a journal under **Write in**. You can add a tag, and the passage's title heads each entry unless you turn that off.
 
-- The controls fade as you type. Move the mouse to bring them back, or press Ctrl+Enter to save. **Write by hand** puts the page away for a pen.
+- Start typing and the words appear. Everything else fades until you move the mouse. Press **Save** or Ctrl+Enter when you are done, and type again to begin another entry.
+- Prefer a pen that day? Leave the screen as it is and write on paper.
 - Marquee saves your words to `config/journal.json` as you type, as plain text. It deletes them once Day One has the entry.
-- Turn on **Passage Response** to answer the day's passage. The entry gets the passage's title and quotes the passage at the end. It is off for each new entry.
+- The quote mark beside the title turns on **Passage Response**, for an entry that answers the day's passage. The entry gets the passage's title and quotes the passage at the end. It is off for each new entry.
 - With no network, the entry waits on this PC and Marquee tries again.
 - Each save makes a new entry. To change one, edit it in Day One.
 - You can only write from the PC that runs Marquee, at `localhost`. The wall shows your word count and nothing you wrote.

@@ -327,30 +327,7 @@ button.hb-row:hover { background: var(--tile-well); }
 .dp-habits .hb-mend button { border: 0; border-radius: 99rem; padding: 0.4rem 1.1rem; background: var(--tile-well); color: inherit; font: 600 1.15rem/1.4 var(--font-sans); cursor: pointer; }
 .dp-habits .hb-mend button:hover { background: rgb(250 249 245 / 0.26); }
 
-/* The streak as the writing ends */
-
-.dp-streak {
-  --hb-done: #a9bf8a;
-  --tile-ink: var(--color-ivory);
-  --tile-sub: rgb(250 249 245 / 0.75);
-  flex: none;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  animation: hb-words 1.2s ease 0.4s backwards;
-}
-
-.dp-streak > span:first-child { font-size: 1.5rem; font-weight: 500; }
-.dp-streak .hb-dots { grid-template-columns: repeat(var(--n), 0.95rem); gap: 0.5rem; }
-.dp-streak .hb-dots i:last-child.is-done { animation: hb-pop 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) 1s backwards; }
-
-@keyframes hb-pop { from { transform: scale(0); } }
-
 @media (prefers-reduced-motion: reduce) {
-  .is-fresh :is(.hb-disc, .hb-rays line, .hb-bow-words),
-  .dp-streak,
-  .dp-streak .hb-dots i:last-child.is-done { animation: none; }
+  .is-fresh :is(.hb-disc, .hb-rays line, .hb-bow-words) { animation: none; }
   .is-fresh .hb-mote { display: none; }
 }
