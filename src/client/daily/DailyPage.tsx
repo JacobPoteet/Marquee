@@ -33,7 +33,7 @@ export function DailyLayer(props: Props) {
   const here = props.act === "settled" || props.act === "over";
   // Before the page settles in, only the time shows, and only over the sky.
   const shown = stage === "page" ? (props.act === "dark" ? null : "page") : stage === "writing" && here ? "writing" : null;
-  const journal = useJournal(props.config.daily?.journal !== undefined && (stage === "page" || stage === "writing"), props.daily.info?.day ?? null, props.edit.unlocked);
+  const journal = useJournal(props.config.daily?.journal !== undefined && (stage === "page" || stage === "writing"), props.daily.info?.day ?? null, props.edit.unlocked, props.config.daily?.proofread ?? false);
   return (
     <MotionConfig reducedMotion="user">
       <AnimatePresence>{shown && <Layer key={shown}>{shown === "page" ? <Page {...props} here={here} journal={journal} /> : <Writing {...props} journal={journal} />}</Layer>}</AnimatePresence>

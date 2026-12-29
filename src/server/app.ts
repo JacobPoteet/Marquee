@@ -352,6 +352,16 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // The Day One journals there are, for Settings.
   app.get("/api/journal/journals", async (c) => c.json(await journal.journals()));
 
+  // Whether Claude Code can correct a page on this PC, for Settings.
+  app.get("/api/journal/proofreader", async (c) => c.json({ problem: await journal.proofProblem() }));
+
+  // Corrects a page. The screen shows what changed, then asks for it to be saved.
+  app.post("/api/journal/proof", async (c) => {
+    const body = dayOp.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Send a day as YYYY-MM-DD" }, 400);
+    return c.json(await journal.proof(body.data.day));
+  });
+
   app.post("/api/journal/keep", async (c) => {
     const body = draftOp.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Send a day and its text" }, 400);

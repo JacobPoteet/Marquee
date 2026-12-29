@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { dailySchema, dayOf, type DailyInfo, type DailySettings as Change } from "../../shared/daily.ts";
 import type { DayOneJournals } from "../../shared/journal.ts";
+import { MAX_PROMPT, PROOF_PROMPT } from "../../shared/proof.ts";
 import type { DashboardConfig } from "../../shared/schema.ts";
 import { useUnlock } from "../../widgets/EditSheet.tsx";
 import { Choice } from "../Choice.tsx";
@@ -24,7 +25,7 @@ export function DailySettings({ config, edit, onBook, onWall }: { config: Dashbo
   // The first change writes the `daily:` block, which on its own would turn
   // the page on; choosing an opening is not asking for that.
   const set = (change: Change) => gated(() => void edit.sendDaily(config.daily ? change : { enabled: false, ...change }).then(setProblem));
-  const check = (key: "enabled" | "bell" | "heading" | "calendar" | "weather" | "overnight", label: string) => (
+  const check = (key: "enabled" | "bell" | "heading" | "proofread" | "calendar" | "weather" | "overnight", label: string) => (
     <label className="check">
       <input type="checkbox" checked={daily[key]} disabled={!edit.enabled} onChange={(event) => set({ [key]: event.target.checked })} />
       {label}
@@ -103,6 +104,8 @@ export function DailySettings({ config, edit, onBook, onWall }: { config: Dashbo
                 />
               </div>
               {check("heading", "Head each entry with the passage’s title")}
+              {check("proofread", "Have Claude correct the spelling and grammar as you save")}
+              {daily.proofread && <Prompt key={daily.proofread_prompt ?? ""} prompt={daily.proofread_prompt} disabled={!edit.enabled} unlocked={edit.unlocked} onSet={(proofread_prompt) => set({ proofread_prompt })} />}
             </>
           )}
           {check("bell", "Ring a soft bell when the time is up")}
@@ -188,6 +191,48 @@ function WriteIn({ journal, disabled, unlocked, onPick }: { journal: string | un
           </option>
         ))}
       </select>
+    </div>
+  );
+}
+
+// What Claude is told, and why it cannot be asked, when that is so.
+function Prompt({ prompt, disabled, unlocked, onSet }: { prompt: string | undefined; disabled: boolean; unlocked: boolean; onSet: (prompt: string | null) => void }) {
+  const id = useId();
+  const [text, setText] = useState(prompt ?? PROOF_PROMPT);
+  const [trouble, setTrouble] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/journal/proofreader")
+      .then((response) => (response.ok ? (response.json() as Promise<{ problem: string | null }>) : null))
+      .then((next) => live && next && setTrouble(next.problem))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [unlocked]);
+  // Left empty or as it came, it follows Marquee's own.
+  const save = (next: string) => {
+    const wanted = next.trim() === "" || next.trim() === PROOF_PROMPT ? null : next.trim();
+    if (wanted === null) setText(PROOF_PROMPT);
+    if (wanted !== (prompt ?? null)) onSet(wanted);
+  };
+  return (
+    <div className="dp-prompt-set">
+      <label className="st-label" htmlFor={id}>
+        What Claude is told
+        <span className="sheet-text dp-about">Your page goes to Claude through Claude Code on this PC. Marquee drops any change bigger than a few words.</span>
+      </label>
+      {trouble && (
+        <p className="sheet-error" role="alert">
+          {trouble}
+        </p>
+      )}
+      <textarea id={id} className="field" rows={9} maxLength={MAX_PROMPT} value={text} disabled={disabled} onChange={(event) => setText(event.target.value)} onBlur={() => save(text)} />
+      {text.trim() !== PROOF_PROMPT && (
+        <button type="button" className="pill st-small" disabled={disabled} onClick={() => save("")}>
+          Use Marquee’s own
+        </button>
+      )}
     </div>
   );
 }

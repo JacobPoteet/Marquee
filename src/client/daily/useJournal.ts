@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JournalInfo } from "../../shared/journal.ts";
 import { wordsIn } from "../../shared/journal.ts";
+import type { Change, Proof } from "../../shared/proof.ts";
+import { mendTime } from "./rules.ts";
 
 // The morning's writing as this screen holds it: what was typed, saved on the
 // server every moment or so, and where the finished page has got to. Null
@@ -13,6 +15,9 @@ export type JournalApi = {
   left: JournalInfo["left"];
   // Saving to Day One right now.
   busy: boolean;
+  // On the way there: Claude is reading the page, and then its corrections
+  // are landing. The text stays as typed until the page is saved.
+  proof: { changes: Change[] | null } | null;
   problem: string | null;
   type: (text: string) => void;
   // Whether this entry answers the day's passage. Each new one starts without.
@@ -34,10 +39,11 @@ const WAITING_MS = 30_000;
 const LAST_GASP = 60_000;
 const LOST = "Marquee is not answering. Your words are still on this screen";
 
-export function useJournal(on: boolean, day: string | null, unlocked: boolean): JournalApi | null {
+export function useJournal(on: boolean, day: string | null, unlocked: boolean, proofread: boolean): JournalApi | null {
   const [info, setInfo] = useState<JournalInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [proof, setProof] = useState<JournalApi["proof"]>(null);
   // Typed and not yet on the server, and the request carrying it.
   const unkept = useRef<{ day: string; text: string; response: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,13 +133,26 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
     async (what: "save" | "retry", which: string) => {
       setBusy(true);
       await flush();
+      let read: Proof | null = null;
+      if (what === "save" && proofread && !unkept.current) {
+        const shown = which === day;
+        if (shown) setProof({ changes: null });
+        read = await correct(which);
+        if (shown && read && read.changes.length > 0) {
+          setProof({ changes: read.changes });
+          await new Promise((done) => setTimeout(done, mendTime(read!.changes.length)));
+        }
+      }
       const { error, info: next } = unkept.current ? { error: LOST, info: null } : await send(what, { day: which });
-      setProblem(error);
+      setProblem(error ?? (read?.problem ? `Saved as you typed it. ${read.problem}` : null));
       if (next && which === day) setInfo((current) => ({ ...next, left: current?.left ?? next.left }));
+      // Not saved after all, so the corrected page is the one to go on with.
+      else if (read && read.changes.length > 0 && which === day) setInfo((current) => (current?.day === day ? { ...current, text: read!.text } : current));
+      setProof(null);
       setBusy(false);
       return error === null;
     },
-    [day, flush],
+    [day, flush, proofread],
   );
 
   if (!on || !info || info.day !== day) return null;
@@ -143,6 +162,7 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
     sent: info.sent,
     left: info.left,
     busy,
+    proof,
     problem,
     type: (text) => keep(text, info.response),
     response: info.response,
@@ -151,6 +171,16 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
     retry: () => void step("retry", info.day),
     saveLeft: (which) => void step("save", which).then((ok) => ok && setInfo((current) => current && { ...current, left: current.left.filter((each) => each.day !== which) })),
   };
+}
+
+// Null when Marquee did not answer, which the save that follows will say.
+async function correct(day: string): Promise<Proof | null> {
+  try {
+    const response = await fetch("/api/journal/proof", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ day }) });
+    return response.ok ? ((await response.json()) as Proof) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function send(what: "keep" | "save" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {

@@ -167,6 +167,15 @@
           "default": true,
           "type": "boolean"
         },
+        "proofread": {
+          "default": false,
+          "type": "boolean"
+        },
+        "proofread_prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
         "calendar": {
           "default": true,
           "type": "boolean"
