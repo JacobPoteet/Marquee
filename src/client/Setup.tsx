@@ -177,8 +177,9 @@ export function SetupPanel({ setup, edit, onOpen }: { setup: SetupState; edit: E
     if (fresh) void sendSetup({ op: "read" }).then(() => refresh());
   }, [fresh, sendSetup, refresh]);
 
-  const keys = info?.keys ?? [];
-  // What is missing comes first; the rest keeps the order of the file.
+  // By name, since the order of the file says nothing to someone looking for
+  // one, with what is missing on top.
+  const keys = [...(info?.keys ?? [])].sort((a, b) => a.label.localeCompare(b.label));
   const sorted = [...keys.filter((key) => key.state === "missing"), ...keys.filter((key) => key.state !== "missing")];
   return (
     <>

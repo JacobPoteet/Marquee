@@ -225,6 +225,11 @@ describe("adding a widget", () => {
     expect(add("tautulli", { url: "${TAUTULLI_KEY}" })).toMatchObject({ ok: false });
   });
 
+  it("lists the types by name", () => {
+    const names = addable().map((type) => type.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+  });
+
   it("asks for all that each type cannot do without, but its keys", () => {
     const give: Record<string, unknown> = { url: "http://x.lan", latitude: 1, longitude: 2, services: [{ name: "X", url: "http://x.lan" }], clients: [{ url: "http://x.lan" }], symbols: [{ symbol: "AAPL" }], feeds: [{ url: "http://x.lan/rss" }], teams: [{ league: "nfl", team: "PIT" }], habits: [{ name: "Walk" }], sonarr: { url: "http://x.lan" }, calendars: [{ name: "Home" }] };
     for (const { type, fields } of addable()) {
