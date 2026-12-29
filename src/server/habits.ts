@@ -1,4 +1,4 @@
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { dayOf, isDay } from "../shared/daily.ts";
@@ -11,6 +11,7 @@ import type { Busy } from "../widgets/habits/outing.ts";
 import { tickable, type HabitSource } from "../widgets/habits/provider.ts";
 import { LATER, nothingSaid, type Said } from "../widgets/habits/reminders.ts";
 import { habitId, type Habit, type HabitOp } from "../widgets/habits/schema.ts";
+import { replaceFile } from "./replace-file.ts";
 import type { ConfigStore } from "./store.ts";
 
 // The server's half of the habits widget: which days each habit was done,
@@ -201,13 +202,9 @@ export class Habits implements HabitSource {
     this.#done = new Map(Object.entries(found.done).map(([id, days]) => [id, new Set(days)]));
   }
 
-  // Written beside and then moved into place, so a power cut leaves the old
-  // file or the new one and never half of either.
   async #write(): Promise<void> {
     const done = Object.fromEntries([...this.#done].map(([id, days]) => [id, [...days].sort()]));
-    const beside = `${this.#file}.new`;
-    await writeFile(beside, `${JSON.stringify({ done }, null, 1)}\n`, "utf8");
-    await rename(beside, this.#file);
+    await replaceFile(this.#file, `${JSON.stringify({ done }, null, 1)}\n`);
   }
 }
 

@@ -1,8 +1,9 @@
-import { watch, type FSWatcher } from "node:fs";
+import { existsSync, realpathSync, watch, type FSWatcher } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { ConfigState, DashboardConfig } from "../shared/schema.ts";
 import { loadConfig, readConfig, type Problem } from "./config.ts";
+import { replaceFile } from "./replace-file.ts";
 
 // `state` is the copy screens may see; `config` is the full config, secrets included.
 type Listener = (state: ConfigState, config: DashboardConfig | null) => void;
@@ -27,6 +28,8 @@ export class ConfigStore {
   #watcher: FSWatcher | null = null;
   #timer: NodeJS.Timeout | null = null;
   #kept: string | null = null;
+  // The file as last read, to tell a save from the echo of our own edit.
+  #text: string | undefined;
   // Edits run one after another, so two screens saving at once each see the
   // other's change instead of overwriting it.
   #edits: Promise<unknown> = Promise.resolve();
@@ -66,12 +69,13 @@ export class ConfigStore {
 
   async reload(): Promise<ConfigState> {
     const result = await loadConfig(this.#path, this.#env);
+    this.#text = result.text;
     if (result.ok) {
       this.#config = result.config;
       this.#problems = result.problems;
       if (this.#backup && result.text !== undefined && result.text !== this.#kept) {
         this.#kept = result.text;
-        await writeFile(this.#backup, result.text, "utf8").catch(() => undefined);
+        await replaceFile(this.#backup, result.text).catch(() => undefined);
       }
       this.#state = { config: result.clientConfig, errors: [], loadedAt: new Date().toISOString() };
     } else {
@@ -103,7 +107,8 @@ export class ConfigStore {
     const known = new Set(before.ok ? before.problems.map((problem) => problem.note) : []);
     const fresh = after.problems.find((problem) => problem.kind !== "key" && !known.has(problem.note));
     if (fresh) return { ok: false, error: fresh.note };
-    await writeFile(this.#path, result.text, "utf8");
+    // A file mounted on its own into a container cannot be moved over.
+    await replaceFile(this.#path, result.text).catch(() => writeFile(this.#path, result.text, "utf8"));
     await this.reload();
     return { ok: true };
   }
@@ -113,12 +118,22 @@ export class ConfigStore {
     return () => this.#listeners.delete(listener);
   }
 
-  // Editors save in bursts (truncate, write, rename), so wait for the burst to end.
+  // Watches the folder: many editors, and `edit` here, save by putting a new
+  // file in the old one's place, and outside Windows a watch on the file would
+  // go with the old one. Editors save in bursts, so wait for the burst to end.
   watch(): void {
-    this.#watcher = watch(this.#path, () => {
+    const target = existsSync(this.#path) ? realpathSync(this.#path) : this.#path;
+    this.#watcher = watch(dirname(target), (_event, file) => {
+      if (file !== basename(target)) return;
       if (this.#timer) clearTimeout(this.#timer);
-      this.#timer = setTimeout(() => void this.reload(), 150);
+      this.#timer = setTimeout(() => void this.#look(), 150);
     });
+  }
+
+  // An edit from the wall has reloaded already by the time the watch sees it.
+  async #look(): Promise<void> {
+    const text = await readFile(this.#path, "utf8").catch(() => undefined);
+    if (text === undefined || text !== this.#text) await this.reload();
   }
 
   close(): void {

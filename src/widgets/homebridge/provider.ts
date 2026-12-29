@@ -117,6 +117,8 @@ class Api {
           },
         },
         (response) => {
+          // The line dropped part way through the answer.
+          response.on("error", reject);
           let text = "";
           response.setEncoding("utf8");
           response.on("data", (chunk: string) => {

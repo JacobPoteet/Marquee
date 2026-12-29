@@ -54,6 +54,19 @@ describe("routes", () => {
     expect((await post()).status).toBe(200);
   });
 
+  it("takes a request under another site's name for a stranger's, even from this machine", async () => {
+    const here = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
+    const { app, path, store } = await setup(new EditGate(undefined, Date.now, { local: true }));
+    const change = { method: "POST", headers: { "sec-fetch-site": "same-origin" }, body: JSON.stringify({ op: "theme", theme: "dark" }) };
+    expect((await app.request("http://evil.example/api/wallpapers", change, here)).status).toBe(401);
+    expect(readFileSync(path, "utf8")).toBe(yaml);
+    // Opened to the network, anyone may look. Until then, no other name may.
+    expect((await app.request("http://evil.example/api/config", {}, here)).status).toBe(200);
+    const alone = createApp({ store, gate: new EditGate(undefined, Date.now, { local: true }), runtime: new WidgetRuntime({}), private: true, version: "test", clientRoot: null });
+    expect((await alone.request("http://evil.example/api/config", {}, here)).status).toBe(403);
+    expect((await alone.request("http://127.0.0.1:3000/api/config", {}, here)).status).toBe(200);
+  });
+
   it("opens the journal only on this machine, by its own name, and once it may edit", async () => {
     const { app } = await setup(new EditGate("correct horse", Date.now));
     const ask = async (gated: Hono, remoteAddress: string, host = "localhost") => (await gated.request(`http://${host}/api/journal/page?day=2026-07-04`, {}, { incoming: { socket: { remoteAddress } } })).status;

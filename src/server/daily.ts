@@ -4,6 +4,7 @@ import { isMap, isScalar, parseDocument } from "yaml";
 import type { Book, DailyInfo, DailySettings } from "../shared/daily.ts";
 import type { EditResult } from "../widgets/bookmarks/edit.ts";
 import { BookError, passageFor, readDailyBook, type DailyBook } from "./epub.ts";
+import { replaceFile } from "./replace-file.ts";
 import type { ConfigStore } from "./store.ts";
 
 // The server's half of the daily page: the book, today's passage from it, and
@@ -47,7 +48,7 @@ export class Daily {
   async markSeen(day: string): Promise<void> {
     if (((await this.seen()) ?? "") >= day) return;
     this.#seen = day;
-    if (this.#own) await writeFile(this.#stateFile, `${JSON.stringify({ seen: day })}\n`, "utf8");
+    if (this.#own) await replaceFile(this.#stateFile, `${JSON.stringify({ seen: day })}\n`);
   }
 
   // Reads an uploaded book before keeping it, so a file that is no daily

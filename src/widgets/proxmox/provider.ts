@@ -103,6 +103,8 @@ function get<T>(widget: Proxmox, path: string, signal: AbortSignal): Promise<T> 
         headers: { authorization: `PVEAPIToken=${widget.token_id}=${widget.token_secret}`, accept: "application/json" },
       },
       (response) => {
+        // The line dropped part way through the answer.
+        response.on("error", reject);
         let body = "";
         response.setEncoding("utf8");
         response.on("data", (chunk: string) => {

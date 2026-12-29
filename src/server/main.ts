@@ -4,7 +4,7 @@ import { join, relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { Daily } from "./daily.ts";
-import { EditGate, MIN_CODE_LENGTH } from "./edit-gate.ts";
+import { EditGate, isLoopback, MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { EnvFile } from "./env-file.ts";
 import { Habits } from "./habits.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
@@ -82,7 +82,7 @@ envFile.watch(() => {
   gate.setCode(process.env.MARQUEE_EDIT_CODE);
   void store.reload();
 });
-const app = createApp({ store, gate, runtime, daily, habits, journal, setup, held: (name) => Boolean(process.env[name]), version, clientRoot });
+const app = createApp({ store, gate, runtime, daily, habits, journal, setup, held: (name) => Boolean(process.env[name]), private: gate.trustsLocal && isLoopback(host), version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

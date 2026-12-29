@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { isDay } from "../shared/daily.ts";
@@ -8,6 +8,7 @@ import type { Proof } from "../shared/proof.ts";
 import type { Daily } from "./daily.ts";
 import { DayOne, DayOneError } from "./dayone.ts";
 import { Proofreader, ProofError } from "./proofread.ts";
+import { replaceFile } from "./replace-file.ts";
 import type { ConfigStore } from "./store.ts";
 
 // What was written on the daily page: kept in journal.json beside
@@ -161,7 +162,10 @@ export class Journal {
         ...(passage && response ? { passage } : {}),
         ...(tag ? { tag } : {}),
       });
-      Object.assign(draft, { state: "waiting", outbox, problem: null });
+      // Another window typed on while Day One took the page. What it has is
+      // what was sent, and the rest stays here as a page of its own.
+      if (draft.text !== text) this.#pages.push({ ...draft, id: newId(), began: new Date(this.#now()).toISOString() });
+      Object.assign(draft, { text, words: wordsIn(text), response, state: "waiting", outbox, problem: null });
       await this.#write();
       this.#tries = 0;
       void this.#send();
@@ -211,7 +215,7 @@ export class Journal {
     }
     const words = wordsIn(text);
     if (draft) Object.assign(draft, { text, words, response });
-    else this.#pages.push({ day, id: randomBytes(16).toString("hex").toUpperCase(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", outbox: null, problem: null });
+    else this.#pages.push({ day, id: newId(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", outbox: null, problem: null });
   }
 
   // One sync at a time, for everything waiting. What is still queued after it
@@ -298,18 +302,12 @@ export class Journal {
     }
   }
 
-  // Written beside and then moved into place, so a power cut leaves the old
-  // file or the new one and never half of either.
   #write(): Promise<void> {
     const since = new Date(this.#now() - REMEMBERED * 24 * 60 * MIN).toISOString();
     this.#pages = this.#pages.filter((each) => each.state !== "there" || each.began > since);
     this.#writes = this.#writes
       .catch(() => undefined)
-      .then(async () => {
-        const beside = `${this.#file}.new`;
-        await writeFile(beside, `${JSON.stringify({ pages: this.#pages }, null, 1)}\n`, "utf8");
-        await rename(beside, this.#file);
-      })
+      .then(() => replaceFile(this.#file, `${JSON.stringify({ pages: this.#pages }, null, 1)}\n`))
       .catch(() => {
         throw new DayOneError("Marquee could not save journal.json");
       });
@@ -317,4 +315,5 @@ export class Journal {
   }
 }
 
+const newId = () => randomBytes(16).toString("hex").toUpperCase();
 const wordsOf = (error: unknown) => (error instanceof DayOneError ? error.message : "Something went wrong with the journal");
