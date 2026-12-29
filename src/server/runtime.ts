@@ -4,6 +4,7 @@ import { fit, itemsOf, type Layout, type Place } from "../shared/layout.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
 import { busySize, isTicker } from "../widgets/placement.ts";
 import type { Widget } from "../widgets/schemas.ts";
+import { guardAll, within } from "./guard.ts";
 import { Director, type DirectorOptions, type Grant, type Room, type Want } from "./director.ts";
 
 // Runs every widget that has a provider. Each widget on the wall gets its own
@@ -72,7 +73,7 @@ export class WidgetRuntime {
   #fits = new Map<string, Layout | null>();
 
   constructor(providers: Providers, now: () => number = Date.now) {
-    this.#providers = providers;
+    this.#providers = guardAll(providers);
     this.#now = now;
     this.#director = new Director(DIRECTOR_DEFAULTS, now());
   }
@@ -126,7 +127,8 @@ export class WidgetRuntime {
   async asset(id: string, name: string): Promise<Asset | null> {
     const instance = this.#instances.get(id);
     if (!instance?.provider.asset) return null;
-    return instance.provider.asset(instance.widget, name, AbortSignal.timeout(MAX_FETCH_MS), instance.memory);
+    const signal = AbortSignal.timeout(MAX_FETCH_MS);
+    return within(signal, instance.provider.asset(instance.widget, name, signal, instance.memory));
   }
 
   // What every widget says happened between two times. A widget that fails or
@@ -136,7 +138,7 @@ export class WidgetRuntime {
     const said = await Promise.all(
       [...this.#instances.values()].map(async ({ provider, widget, state, memory }) => {
         try {
-          return (await provider.recap?.(widget, { since, until, data: state.data, memory, signal })) ?? [];
+          return (await within(signal, Promise.resolve(provider.recap?.(widget, { since, until, data: state.data, memory, signal })))) ?? [];
         } catch {
           return [];
         }
@@ -405,7 +407,7 @@ export class WidgetRuntime {
     let next: WidgetState;
     instance.running = true;
     try {
-      const data = await instance.provider.fetch(instance.widget, signal, instance.memory);
+      const data = await within(signal, instance.provider.fetch(instance.widget, signal, instance.memory));
       next = { status: "ok", data, updatedAt: new Date(this.#now()).toISOString(), every };
     } catch (error) {
       const message = describe(error, signal);

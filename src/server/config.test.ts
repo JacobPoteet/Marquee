@@ -95,6 +95,26 @@ describe("ConfigStore", () => {
     expect(store.state.errors[0]).toMatch(/^YAML:/);
   });
 
+  it("tells screens once about an edit, and still hears a save by hand after it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "marquee-watch-"));
+    const path = join(dir, "dashboard.yaml");
+    writeFileSync(path, "title: One\npages: [{ name: Home, widgets: [{ type: clock }] }]\n");
+    const store = new ConfigStore(path, {});
+    await store.reload();
+    store.watch();
+    let told = 0;
+    store.subscribe(() => told++);
+    const settled = () => new Promise((resolve) => setTimeout(resolve, 500));
+    await store.edit((text) => ({ ok: true, text: text.replace("One", "Two") }));
+    await settled();
+    expect(told).toBe(1);
+    writeFileSync(path, readFileSync(path, "utf8").replace("Two", "Three"));
+    await settled();
+    expect(store.config?.title).toBe("Three");
+    expect(told).toBe(2);
+    store.close();
+  });
+
   it("edits a file that has problems, but adds none", async () => {
     const { store } = await start(minimal.replace("- type: clock", "- type: toaster\n      - type: clock"));
     expect(store.problems).toHaveLength(1);

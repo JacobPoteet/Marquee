@@ -27,7 +27,7 @@ Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them al
 
 To move an existing setup across, quit Marquee from the tray, copy your `config` folder and `.env` into `%APPDATA%\Marquee`, and start it again.
 
-The app listens on this PC only, so the wall edits with no code. Set `HOST=0.0.0.0` in `.env` to open the wall from other screens on your network; they need `MARQUEE_EDIT_CODE` to edit. Links on tiles open in your default browser.
+The app listens on this PC only, so the wall edits with no code. It answers only to `localhost` and `127.0.0.1`. Set `HOST=0.0.0.0` in `.env` to open the wall from other screens on your network; they need `MARQUEE_EDIT_CODE` to edit. Links on tiles open in your default browser.
 
 ## Run it as a server
 

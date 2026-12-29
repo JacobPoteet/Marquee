@@ -44,12 +44,15 @@ export type AppOptions = {
   setup?: Setup;
   // Whether .env has a name, for the keys of a widget added from the wall.
   held?: (name: string) => boolean;
+  // Whether only this machine can reach the server, as in the desktop app
+  // until .env opens it to the network.
+  private?: boolean;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), setup, held = () => false, version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), setup, held = () => false, private: onlyHere = false, version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -62,6 +65,16 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     if (c.req.method !== "GET" && c.req.method !== "HEAD" && site !== undefined && site !== "same-origin" && site !== "none") return c.json({ error: "Changes only come from the wall's own page" }, 403);
     await next();
   });
+
+  // Another site can point its own name at this address, and a browser then
+  // takes its page for the wall's. When only this machine should see the wall,
+  // a request under any other name gets nothing.
+  if (onlyHere) {
+    app.use("/api/*", async (c, next) => {
+      if (!byOwnName(c)) return c.json({ error: "Open the wall at http://localhost, or set HOST in .env to use another name" }, 403);
+      await next();
+    });
+  }
 
   app.get("/api/health", (c) => c.json({ ok: true, version, build, built }));
 
@@ -171,8 +184,6 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       // Which client build this server serves. A screen still running an
       // older one reloads, so an upgrade reaches a wall nobody touches.
       await stream.writeSSE({ event: "hello", data: JSON.stringify({ build }) });
-      await stream.writeSSE({ event: "config", data: JSON.stringify(store.state) });
-      await stream.writeSSE({ event: "widgets", data: JSON.stringify(runtime.states) });
       const unsubscribeConfig = store.subscribe((state) => {
         void stream.writeSSE({ event: "config", data: JSON.stringify(state) });
       });
@@ -185,6 +196,9 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
         unsubscribeConfig();
         unsubscribeWidgets();
       });
+      // Sent once listening, so nothing that changes meanwhile is missed.
+      await stream.writeSSE({ event: "config", data: JSON.stringify(store.state) });
+      await stream.writeSSE({ event: "widgets", data: JSON.stringify(runtime.states) });
       // A ping every 25 s keeps proxies from closing an idle stream, and lets
       // the screen notice a stream that died without closing.
       while (open) {
@@ -197,7 +211,9 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // Editing from the wall. Every change needs the cookie that /api/edit/unlock
   // sets once the browser gives the edit code from .env.
   const COOKIE = "marquee_edit";
-  const unlocked = (c: Context) => gate.allows(getCookie(c, COOKIE), clientAddress(c));
+  // Being on this machine counts only under its own name; under another, a
+  // browser needs the cookie.
+  const unlocked = (c: Context) => gate.allows(getCookie(c, COOKIE), byOwnName(c) ? clientAddress(c) : undefined);
 
   app.get("/api/edit", (c) => c.json({ enabled: gate.enabled, unlocked: unlocked(c) }));
 
@@ -292,7 +308,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // in the files. A key itself never comes back out, and only a browser on
   // this machine that asks for it as this machine may send one, so it never
   // crosses the network in the clear.
-  const atHome = (c: Context) => isLoopback(clientAddress(c)) && LOCAL_NAMES.has(new URL(c.req.url).hostname);
+  const atHome = (c: Context) => isLoopback(clientAddress(c)) && byOwnName(c);
 
   if (setup) {
     app.use("/api/setup/*", async (c, next) => {
@@ -469,6 +485,7 @@ export function builtAt(clientRoot: string | null): string | null {
 // What this machine calls itself. A page from elsewhere can point its own name
 // at this address, and then its requests look like the wall's.
 const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const byOwnName = (c: Context) => LOCAL_NAMES.has(new URL(c.req.url).hostname);
 
 // The address the request came from, for counting wrong edit codes per
 // device. Forwarded headers are not trusted: anyone can set them, and a

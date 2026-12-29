@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parse, parseDocument, Scalar } from "yaml";
 import { z } from "zod";
@@ -11,6 +11,8 @@ import { providers as registeredProviders } from "../widgets/providers.ts";
 import type { WidgetType } from "../widgets/schemas.ts";
 import { ENV_REF, keyAt, readConfig, walk } from "./config.ts";
 import type { EnvFile } from "./env-file.ts";
+import { within } from "./guard.ts";
+import { replaceFile } from "./replace-file.ts";
 import { features as registeredFeatures, SETTINGS, type Feature } from "./features.ts";
 import type { ConfigStore } from "./store.ts";
 
@@ -159,7 +161,8 @@ export class Setup {
     if (!widget) return { tested: false, error: null };
     if (widget.type === "unready") return widget.why === "keys" ? { tested: false, error: null } : { tested: true, error: widget.text };
     try {
-      const data = await provider.fetch(widget, AbortSignal.timeout(TEST_MS), new Map());
+      const signal = AbortSignal.timeout(TEST_MS);
+      const data = await within(signal, provider.fetch(widget, signal, new Map()));
       return { tested: true, error: slot.need?.failed?.(data, path) ?? null };
     } catch (error) {
       return { tested: true, error: error instanceof Error && error.name !== "TimeoutError" ? error.message : "No answer in 15 seconds" };
@@ -258,7 +261,7 @@ export class Setup {
   }
 
   async #keep(): Promise<void> {
-    if (this.#own) await writeFile(this.#file, `${JSON.stringify(this.#saved, null, 2)}\n`, "utf8").catch(() => undefined);
+    if (this.#own) await replaceFile(this.#file, `${JSON.stringify(this.#saved, null, 2)}\n`).catch(() => undefined);
   }
 }
 

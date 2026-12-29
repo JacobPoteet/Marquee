@@ -149,6 +149,30 @@ describe("WidgetRuntime", () => {
     expect(runtime.states["0.0"]).toEqual({ status: "error", error: "Unauthorized", every: 1000 });
   });
 
+  it("gives up on a fetch that ignores its signal, and checks again", async () => {
+    let calls = 0;
+    start({ clock: { every: () => 10_000, fetch: () => (++calls === 1 ? new Promise(() => {}) : Promise.resolve({ n: calls })) } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.0"]).toMatchObject({ status: "error", error: "No answer in time" });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(runtime.states["0.0"]).toMatchObject({ status: "ok", data: { n: 2 } });
+  });
+
+  it("carries on when a provider's rule throws, and says so once", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const boom = () => {
+      throw new Error("bad data");
+    };
+    let n = 0;
+    start({ clock: { every: () => 10_000, fetch: async () => ({ n: ++n }), next: boom, listen: boom, idle: boom, turn: boom, news: boom, activity: { level: boom, grow: boom }, spotlight: { has: boom, start: boom } } }, "pages: [{ name: Home, widgets: [{ type: clock }, { type: clock, show: standby }] }]");
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(runtime.states["0.0"]).toMatchObject({ status: "ok", data: { n: 5 } });
+    const told = warn.mock.calls.map(([message]) => String(message));
+    expect(told).toContain("clock: activity failed: bad data");
+    expect(new Set(told).size).toBe(told.length);
+    warn.mockRestore();
+  });
+
   it("times out a fetch that never answers", async () => {
     const fetch = (_: unknown, signal: AbortSignal) =>
       new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));

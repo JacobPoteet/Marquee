@@ -6,6 +6,7 @@ import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
 import { isTicker, span } from "../widgets/placement.ts";
+import { Boundary } from "./Boundary.tsx";
 import { Backdrop, useWallpaper, type Theme } from "./Backdrop.tsx";
 import { isNight } from "../shared/sun.ts";
 import { followedPhase, placeOf } from "../shared/wallpaper.ts";
@@ -288,7 +289,11 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
           {status === "stale" ? (
             <Age since={state?.updatedAt} reason={state?.error} />
           ) : (
-            Aside && status === "ok" && <Aside {...props} />
+            Aside && status === "ok" && (
+              <Boundary of={state} fallback={null}>
+                <Aside {...props} />
+              </Boundary>
+            )
           )}
         </div>
       ) : null}
@@ -300,7 +305,17 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
       ) : waiting ? (
         <span className="tile-waiting">Loading</span>
       ) : (
-        <View {...props} />
+        <Boundary
+          of={state ?? configured}
+          fallback={
+            <div className="tile-problem">
+              <span className="tile-problem-head">Can't draw this</span>
+              <span className="tile-problem-reason">Marquee tries again when there is something new.</span>
+            </div>
+          }
+        >
+          <View {...props} />
+        </Boundary>
       )}
     </section>
   );

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Daily } from "./daily.ts";
-import { DayOne, envFor, findDayOne, markdownOf, quoteOf, runner } from "./dayone.ts";
+import { DayOne, envFor, findDayOne, markdownOf, quoteOf, runner, type Run } from "./dayone.ts";
 import { yearBook } from "./fake-epub.ts";
 import { Journal } from "./journal.ts";
 import { Proofreader, runner as claude } from "./proofread.ts";
@@ -57,6 +57,26 @@ describe("the journal", () => {
     expect(Object.values(told().entries!)).toEqual([{ journal: "j1", date: "2026-07-04T11:30:00.000Z", zone: expect.any(String), tag: "morning", body: "The fog lifted.  \nThen the birds." }]);
     expect(await journal.info(DAY)).toMatchObject({ text: "", sent: { state: "there", words: 6 } });
     expect(kept().pages[0]!.text).toBe("");
+  });
+
+  it("keeps what another window typed while the page was being saved", async () => {
+    const { store, daily } = await setup();
+    const sent: (string | undefined)[] = [];
+    const run: Run = async (args, options) => {
+      if (args[0] === "list") return JSON.stringify({ items: [{ id: "j1", name: "journal" }] });
+      if (args[0] === "outbox") return JSON.stringify({ items: [] });
+      if (args[0] !== "entry") return "";
+      sent.push(options?.input);
+      // Typed while Day One's tool is taking the page.
+      await journal.keep(DAY, "The fog lifted");
+      return JSON.stringify({ outbox_id: "o1" });
+    };
+    const journal = new Journal(store, daily, { dayone: new DayOne(run) });
+    await journal.keep(DAY, "The fog");
+    expect(await journal.save(DAY)).toEqual({ ok: true });
+    await journal.idle();
+    expect(sent).toEqual(["The fog"]);
+    expect(await journal.info(DAY)).toMatchObject({ text: "The fog lifted", sent: { state: "there", words: 2 } });
   });
 
   it("heads the entry with the passage's title, unless told not to", async () => {
