@@ -39,6 +39,11 @@
   animation: tile-arrive 1.1s var(--calm) calc(var(--at, 0) * 70ms + 200ms) backwards;
 }
 
+/* From the page, the tiles wait until its words have gone. */
+.screen.is-arriving.is-after .tile {
+  animation-delay: calc(var(--at, 0) * 70ms + 480ms);
+}
+
 /* Opening the page from the wall. Each tile fades by itself, since fading the
    whole screen would switch off the frosting behind them. */
 .screen.is-leaving .tile {
@@ -94,12 +99,32 @@
 
 .dp-page:focus { outline: none; }
 
-/* Shade under the words that sit straight on the wallpaper. */
+/* The shades. Each is a layer of its own, so its grain (grain.ts) is part of it
+   before the screen rounds the two together. */
+.dp-page::before,
+.dp-page::after,
+.dp-veil {
+  background-size: var(--grain-size), auto;
+  image-rendering: pixelated;
+  will-change: opacity;
+}
+
+/* Shade under the words that sit straight on the wallpaper. Its stops follow a
+   curve, since the eye finds the spot where a straight one starts or ends. */
 .dp-page::before {
   content: "";
   position: fixed;
   inset: 0;
-  background: linear-gradient(90deg, rgb(20 20 19 / 0.12) 30%, rgb(20 20 19 / 0.68) 66%);
+  background-image: var(--grain), linear-gradient(
+    90deg,
+    rgb(20 20 19 / 0.12) 16%,
+    rgb(20 20 19 / 0.155) 25%,
+    rgb(20 20 19 / 0.25) 34%,
+    rgb(20 20 19 / 0.4) 43%,
+    rgb(20 20 19 / 0.55) 52%,
+    rgb(20 20 19 / 0.645) 61%,
+    rgb(20 20 19 / 0.68) 70%
+  );
   opacity: 0;
   transition: opacity 1.8s ease;
   animation: dp-fade 1.4s ease backwards;
@@ -112,7 +137,15 @@
   content: "";
   position: fixed;
   inset: 0;
-  background: radial-gradient(48rem 26rem at 50% 47%, rgb(20 20 19 / 0.42), transparent);
+  background-image: var(--grain), radial-gradient(
+    54rem 30rem at 50% 47%,
+    rgb(20 20 19 / 0.42),
+    rgb(20 20 19 / 0.375) 20%,
+    rgb(20 20 19 / 0.27) 40%,
+    rgb(20 20 19 / 0.145) 60%,
+    rgb(20 20 19 / 0.045) 80%,
+    rgb(20 20 19 / 0)
+  );
   pointer-events: none;
   animation: dp-fade 3s ease backwards;
 }
@@ -160,12 +193,12 @@
   opacity: 0;
   transform: translateY(-0.8rem);
   animation: none;
-  transition: opacity 0.7s ease, transform 1.1s var(--calm);
+  transition: opacity 0.5s ease, transform 1.1s var(--calm);
 }
 
 .dp.is-leaving .dp-page .dp-sheet {
   transform: scale(0.98);
-  transition-duration: 0.9s, 1.1s;
+  transition-duration: 0.7s, 1.1s;
 }
 
 .dp.is-leaving .dp-page .dp-sheet .dp-part { opacity: 1; transform: none; }
@@ -473,15 +506,16 @@
 .dp-veil {
   position: fixed;
   inset: 0;
-  background: rgb(20 20 19 / 0.5);
+  background-color: rgb(20 20 19 / 0.5);
+  background-image: var(--grain);
   backdrop-filter: blur(0.5rem);
   -webkit-backdrop-filter: blur(0.5rem);
   animation: dp-fade 1.6s ease backwards;
-  transition: background 1.6s ease;
+  transition: background-color 1.6s ease;
 }
 
 /* Small type needs a steadier ground than one line in the middle does. */
-.dp-writing.is-ink .dp-veil { background: rgb(20 20 19 / 0.64); }
+.dp-writing.is-ink .dp-veil { background-color: rgb(20 20 19 / 0.64); }
 
 .dp-writing > :not(.dp-veil) { position: relative; }
 
@@ -543,30 +577,44 @@
   transition: offset-distance 0.3s linear;
 }
 
-.is-gliding :is(.dp-gone, .dp-sun) { transition-duration: 2.6s; transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+.is-gliding :is(.dp-gone, .dp-sun, .dp-low) { transition-duration: 2.6s; transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
 
 .dp-sun-in {
-  animation: dp-sunup 2.6s var(--calm) 0.5s backwards;
-  transition: transform 3.2s ease 1.6s, opacity 2.6s ease 2s;
+  animation: dp-sunup 4s var(--calm) 0.5s backwards;
+  transition: transform 4.5s ease-in-out 1.8s;
 }
 
 @keyframes dp-sunup {
-  from { opacity: 0; transform: translateY(46px); }
+  from { transform: translateY(46px); }
 }
 
-/* About six breaths a minute, for whoever falls in with it. */
-.dp-halo { animation: dp-breathe 10s ease-in-out infinite; }
-
-@keyframes dp-breathe {
-  0%, 100% { transform: scale(0.88); opacity: 0.75; }
-  42% { transform: scale(1.18); opacity: 1; }
+/* Low light spreads along the land, and thins as the sun climbs. Nothing here
+   moves by itself: it sits at the edge of the eye of someone writing. */
+.dp-air {
+  transform: scale(calc(1.7 - 0.6 * var(--height)), calc(0.8 + 0.3 * var(--height)));
+  opacity: calc(1 - 0.4 * var(--height));
+  transition: opacity 3s ease;
 }
+
+.dp-corona { opacity: calc(0.75 + 0.25 * var(--height)); transition: opacity 3s ease; }
+
+.dp-low {
+  opacity: calc(1 - 2.6 * var(--height));
+  transform: translateX(var(--x));
+  transition: transform 0.3s linear, opacity 3s ease;
+  animation: dp-fade 3s ease 1.6s backwards;
+}
+
+/* The sun steps back as soon as someone types. */
+.is-ink.is-quiet .dp-air { opacity: 0.45; }
+.is-ink.is-quiet .dp-corona { opacity: 0.5; }
 
 /* The time is up: the light spreads along the horizon, and once the page is
    saved the sun goes down into it. */
 .dp-dusk { opacity: 0; transition: opacity 5s ease; }
 .dp-writing.is-done .dp-dusk { opacity: 1; }
-.dp-writing.is-kept .dp-sun-in { transform: translateY(30px); opacity: 0; }
+.dp-writing.is-kept .dp-sun-in { transform: translateY(48px); }
+.dp-writing.is-kept :is(.dp-air, .dp-corona, .dp-low) { opacity: 0; transition-delay: 3s; }
 
 .dp-prompt {
   position: absolute;
@@ -802,7 +850,7 @@
 
 /* A phone or a tall screen: one column that scrolls, the time first. */
 @media (max-aspect-ratio: 1/1), (max-width: 700px) {
-  .dp-page::before { background: rgb(20 20 19 / 0.5); }
+  .dp-page::before { background: var(--grain) 0 0 / var(--grain-size), rgb(20 20 19 / 0.5); }
 
   .dp-grid {
     height: auto;
@@ -833,17 +881,17 @@
   .dp-sun-in,
   .dp-sky line { animation: dp-fade 0.4s ease; }
 
-  .dp-halo,
   .dp-paper textarea { animation: none; }
 
   .dp.is-leaving .dp-page :is(.dp-part, .dp-sheet),
   .screen.is-leaving .tile,
-  .dp-writing.is-kept .dp-sun-in { transform: none; }
+  .dp-writing.is-kept .dp-sun-in { transform: none; opacity: 0; }
 
   .dp-sky,
   .dp .dp-left { transition: none; }
 
-  .is-gliding :is(.dp-gone, .dp-sun) { transition: none; }
+  .is-gliding :is(.dp-gone, .dp-sun, .dp-low) { transition: none; }
+  .dp-sun-in { transition: none; }
 
   .dp-note .dp-disc { animation: none; }
 
