@@ -11,6 +11,7 @@ import type { EditApi } from "../useEdit.ts";
 import { CALM, Fold, lessMotion, Soft, useQuiet, useTravel } from "./calm.tsx";
 import { clockFormat, doneShare, isDone, timeParts, timerWords, type Timer } from "./rules.ts";
 import type { DailyApi } from "./useDaily.ts";
+import { falloff, sunAt } from "./sun.ts";
 import { useHand, type JournalApi } from "./useJournal.ts";
 import { useNow } from "./useNow.ts";
 
@@ -178,31 +179,66 @@ function Sky({ timer, now }: { timer: Timer; now: number }) {
   const [glide, setGlide] = useState({ share, to: share, until: 0 });
   if (glide.share !== share) setGlide(Math.abs(share - glide.share) > 0.02 ? { share, to: share, until: now + GLIDE_MS } : { ...glide, share });
   const gliding = now < glide.until;
+  const at = gliding ? glide.to : share;
+  const path = { offsetPath: `path("${ARC}")` };
+  const sun = sunAt(at);
+  const look = { "--share": at, "--x": `${sun.x}px`, "--height": sun.height, "--top": sun.top, "--bottom": sun.bottom, "--glow": sun.glow } as CSSProperties;
   return (
-    <svg viewBox="0 0 1000 434" aria-hidden="true" className={gliding ? "is-gliding" : undefined} style={{ "--share": gliding ? glide.to : share } as CSSProperties}>
+    <svg viewBox="0 0 1000 434" aria-hidden="true" className={gliding ? "is-gliding" : undefined} style={look}>
       <defs>
-        <radialGradient id="dp-halo">
-          <stop offset="0" stopColor="#ffe9bd" stopOpacity=".85" />
-          <stop offset=".35" stopColor="#ffdca4" stopOpacity=".35" />
-          <stop offset="1" stopColor="#ffdca4" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id="dp-dusk" cx=".5" cy="1" r=".5">
-          <stop offset="0" stopColor="#ffd9a0" stopOpacity=".34" />
-          <stop offset=".5" stopColor="#f3b98a" stopOpacity=".11" />
-          <stop offset="1" stopColor="#f3b98a" stopOpacity="0" />
-        </radialGradient>
+        <Light id="dp-air" peak={0.34} />
+        <Light id="dp-corona" peak={0.6} tight={5} />
+        <Light id="dp-low" peak={0.9} tight={3} />
+        <Light id="dp-dusk" peak={0.3} cy={1} r={0.5} color="#ffc995" />
+        <linearGradient id="dp-face" x2="0" y2="1">
+          <stop offset=".1" stopColor="var(--top)" />
+          <stop offset=".95" stopColor="var(--bottom)" />
+        </linearGradient>
+        <clipPath id="dp-above">
+          <rect x="-1000" y="-1000" width="3000" height="1400" />
+        </clipPath>
+        {/* Light spills a little way over the edge of the land. */}
+        <linearGradient id="dp-spill" gradientUnits="userSpaceOnUse" x1="0" y1="380" x2="0" y2="470">
+          {falloff(1, 3).map(({ offset, opacity }) => (
+            <stop key={offset} offset={offset} stopColor="#fff" stopOpacity={opacity} />
+          ))}
+        </linearGradient>
+        <mask id="dp-haze" maskUnits="userSpaceOnUse" x="-1000" y="-1000" width="3000" height="1500">
+          <rect x="-1000" y="-1000" width="3000" height="1500" fill="url(#dp-spill)" />
+        </mask>
       </defs>
       <rect className="dp-dusk" x="-200" y="-360" width="1400" height="760" fill="url(#dp-dusk)" />
       <path className="dp-track" d={ARC} />
       <path className="dp-gone" d={ARC} pathLength="1" />
-      <line x1="0" y1="400" x2="1000" y2="400" />
-      <g className="dp-sun" style={{ offsetPath: `path("${ARC}")` }}>
-        <g className="dp-sun-in">
-          <circle className="dp-halo" r="90" fill="url(#dp-halo)" />
-          <circle r="17" fill="#fbe6bf" />
+      <g mask="url(#dp-haze)">
+        <g className="dp-sun" style={path}>
+          <g className="dp-sun-in">
+            <circle className="dp-air" r="210" fill="url(#dp-air)" />
+            <circle className="dp-corona" r="62" fill="url(#dp-corona)" />
+          </g>
         </g>
       </g>
+      {/* The land hides whatever part of the sun is under the horizon. */}
+      <g clipPath="url(#dp-above)">
+        <g className="dp-sun" style={path}>
+          <g className="dp-sun-in">
+            <circle r="21" fill="url(#dp-face)" />
+          </g>
+        </g>
+      </g>
+      <line x1="0" y1="400" x2="1000" y2="400" />
+      <ellipse className="dp-low" cy="400" rx="190" ry="2.2" fill="url(#dp-low)" />
     </svg>
+  );
+}
+
+function Light({ id, peak, tight, color = "var(--glow)", cy = 0.5, r = 0.5 }: { id: string; peak: number; tight?: number; color?: string; cy?: number; r?: number }) {
+  return (
+    <radialGradient id={id} cy={cy} r={r}>
+      {falloff(peak, tight).map(({ offset, opacity }) => (
+        <stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
+      ))}
+    </radialGradient>
   );
 }
 

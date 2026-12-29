@@ -199,6 +199,7 @@ const WALL_LEAVES_MS = 700;
 // opens over them they fade as they were, rather than vanish.
 function Screen({ ticker, arrives, children }: { ticker: boolean; arrives: boolean; children: ReactNode }) {
   const [arriving, setArriving] = useState(arrives);
+  const [after] = useState(() => document.querySelector(".dp") !== null);
   useEffect(() => {
     const id = setTimeout(() => setArriving(false), 2600);
     return () => clearTimeout(id);
@@ -210,7 +211,7 @@ function Screen({ ticker, arrives, children }: { ticker: boolean; arrives: boole
     return () => clearTimeout(id);
   }, [present, remove]);
   return (
-    <div className={`screen${ticker ? " screen-ticker" : ""}${arriving ? " is-arriving" : ""}${present ? "" : " is-leaving"}`} inert={!present}>
+    <div className={`screen${ticker ? " screen-ticker" : ""}${arriving ? " is-arriving" : ""}${after ? " is-after" : ""}${present ? "" : " is-leaving"}`} inert={!present}>
       {children}
     </div>
   );

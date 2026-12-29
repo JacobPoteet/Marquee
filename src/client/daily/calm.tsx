@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, usePresence } from "motion/react";
-import { useEffect, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { grain, grainSize } from "./grain.ts";
 
 // How the daily page moves: slowly, one thing into the next. The timings that
 // CSS needs are in daily.css.
@@ -22,7 +23,7 @@ export function Layer({ children }: { children: ReactNode }) {
     return () => clearTimeout(id);
   }, [present, remove]);
   return (
-    <div className={`dp${present ? "" : " is-leaving"}`} inert={!present}>
+    <div className={`dp${present ? "" : " is-leaving"}`} inert={!present} style={{ "--grain": grain(), "--grain-size": grainSize() } as CSSProperties}>
       {children}
     </div>
   );
