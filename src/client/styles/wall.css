@@ -1,0 +1,345 @@
+/*
+  The wall: frosted tiles in front of a full-screen nature photo, set in
+  Instrument Serif and Instrument Sans, in warm greys with olive and clay.
+  Sizes are in rem, and the root font scales with the screen, so a 1080p and
+  a 1440p monitor show the same layout. Text inside a tile scales with the
+  tile through container query units.
+*/
+
+@theme {
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans Variable", system-ui, "Segoe UI", sans-serif;
+
+  --color-ivory: #faf9f5;
+  --color-slate: #141413;
+  --color-oat: #e3dacc;
+  --color-grey-600: #5e5d59;
+  --color-grey-400: #b0aea5;
+  --color-grey-300: #d1cfc5;
+  --color-olive: #4f6634;
+  /* Olive for small status dots, which read as grey in the darker olive. */
+  --color-olive-light: #649230;
+  /* Deep enough to hold 4.5:1 as small text on ivory glass over a dark photo. */
+  --color-clay: #9a4329;
+  --color-clay-light: #d97757;
+}
+
+/* Ivory glass by default; `tiles: slate` in the config switches the set. */
+:root {
+  /* Opaque enough that grey and clay small text keep 4.5:1 over a dark photo. */
+  --tile-bg: rgb(250 249 245 / 0.88);
+  --tile-edge: rgb(31 30 29 / 0.12);
+  --tile-ink: var(--color-slate);
+  --tile-sub: var(--color-grey-600);
+  --tile-well: rgb(255 255 255 / 0.62);
+  --tile-well-hover: rgb(255 255 255 / 0.95);
+  --tile-mark: var(--color-slate);
+  --tile-mark-ink: var(--color-ivory);
+  /* A light that is on: warm oat, not clay, which is kept for trouble. */
+  --tile-lit: rgb(227 218 204 / 0.95);
+  --up: var(--color-olive);
+  --down: var(--color-clay);
+}
+
+:root[data-tiles="slate"] {
+  --tile-bg: rgb(20 20 19 / 0.66);
+  --tile-edge: rgb(250 249 245 / 0.14);
+  --tile-ink: var(--color-ivory);
+  --tile-sub: #c2c0b6;
+  --tile-well: rgb(250 249 245 / 0.08);
+  --tile-well-hover: rgb(250 249 245 / 0.18);
+  --tile-mark: var(--color-ivory);
+  --tile-mark-ink: var(--color-slate);
+  --tile-lit: rgb(227 218 204 / 0.24);
+  --up: #a9bf8a;
+  --down: #e8957a;
+}
+
+html {
+  /* 16px on a 1080-pixel-tall screen, growing and shrinking with it, times
+     the Windows app's text size (Settings.tsx). */
+  font-size: calc(clamp(11px, calc(100vmin / 67.5), 28px) * var(--text-scale, 1));
+  /* The Windows app's own window colour, so nothing flashes as it opens. */
+  background: var(--color-slate);
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--tile-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Focus is ink, not clay: clay means trouble, and clay-light on ivory glass
+   fell short of 3:1. */
+:focus-visible {
+  outline: 2px solid var(--tile-ink);
+  outline-offset: 2px;
+}
+
+/* Rows and chips sit flush in tiles that clip their overflow, so their ring
+   is drawn inside them where nothing cuts it off. */
+.bookmark:focus-visible,
+.lab-chip:focus-visible,
+.lab-alert:focus-visible,
+.stk-row:focus-visible,
+.stk-story:focus-visible,
+.mv-row:focus-visible,
+.news-row:focus-visible,
+.news-top:focus-visible,
+.news-pinned:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Sheets and banners are ivory whatever the tile set. */
+.sheet :focus-visible,
+.notice :focus-visible {
+  outline-color: var(--color-slate);
+}
+
+/* Background */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.backdrop > img,
+.backdrop > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A new photo fades in over the last; FADE_MS in Backdrop.tsx matches. */
+.backdrop > .backdrop-in {
+  animation: backdrop-in 4s ease both;
+}
+
+/* A dynamic wallpaper frame's small copy, blurred, while the frame loads. */
+.backdrop > .backdrop-thumb {
+  filter: blur(24px);
+  transform: scale(1.06);
+}
+
+.backdrop > .backdrop-thumb.is-dimmed {
+  filter: blur(24px) brightness(0.5) saturate(0.8);
+}
+
+@keyframes backdrop-in {
+  from { opacity: 0; }
+}
+
+.backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background: #141413;
+}
+
+@keyframes mist {
+  from { transform: translateX(-5rem); }
+  to { transform: translateX(5rem); }
+}
+
+.mist {
+  animation: mist 40s ease-in-out infinite alternate;
+}
+
+/* The grid */
+
+.wall {
+  box-sizing: border-box;
+  height: 100dvh;
+  padding: 2.5rem;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: 1.25rem;
+}
+
+.size-small { grid-column: span 1; grid-row: span 1; }
+.size-wide { grid-column: span 2; grid-row: span 1; }
+.size-tall { grid-column: span 1; grid-row: span 2; }
+.size-large { grid-column: span 2; grid-row: span 2; }
+
+/* Tiles */
+
+.tile {
+  container-type: size;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 2rem;
+  border: 1px solid var(--tile-edge);
+  background: var(--tile-bg);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.tile-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+/* Rolling numbers (Num.tsx) keep the line height of the text around them.
+   NumberFlow pads each number for its fade mask, so the element is held to
+   one line and its digits lifted back by the top padding. */
+number-flow-react {
+  line-height: inherit;
+  height: 1lh;
+  font-variant-numeric: tabular-nums;
+}
+
+number-flow-react::part(number) {
+  margin-top: calc(-2 * round(nearest, 0.125em, 1px));
+}
+
+/* A big figure is the number alone, so it drops the line's strut and sits on
+   its own box, as the plain text did. */
+.clock-digits,
+.arr-number,
+.hole-percent,
+.stk-price,
+.stk-single-price,
+.wx-now-temp,
+.clock-wx-temp {
+  display: flex;
+  align-items: flex-end;
+}
+
+.stk-price {
+  justify-content: flex-end;
+}
+
+/* Space follows activity: tiles slide to their new cells, and one that grew
+   pulses an ink ring four times, then keeps it until the mouse moves. Clay
+   stays for trouble, and a busy tile is not in trouble. */
+
+/* Tiles move on a spring (springs.ts): a growing tile stretches a touch past
+   its new size and settles back. */
+::view-transition-group(*) {
+  animation-duration: var(--spring-move-duration, 350ms);
+  animation-timing-function: var(--spring-move-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  height: 100%;
+  object-fit: cover;
+}
+
+.tile-ring {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tile-ink) 45%, transparent);
+  animation: tile-ring 1.2s ease-in-out 4;
+}
+
+@keyframes tile-ring {
+  50% { box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--tile-ink) 25%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+
+  .tile-ring { animation: none; }
+}
+
+/* Tile states, shared by every widget with live data */
+
+.tile-error {
+  box-shadow: inset 0 0 0 2px var(--down);
+}
+
+.tile-problem {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.tile-problem-head {
+  font-family: var(--font-serif);
+  font-size: min(2.75rem, 14cqw);
+  line-height: 1;
+  color: var(--down);
+}
+
+.tile-problem-reason {
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--tile-sub);
+}
+
+/* A widget that waits for a key or a setting is not in trouble, so it keeps the
+   tile's own ink. */
+.tile-needs {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.tile-needs { cursor: pointer; }
+.tile-needs .tile-problem-head { font-size: min(2rem, 12cqw); color: var(--tile-ink); }
+.tile-needs .tile-problem-reason { font-size: min(0.95rem, 7cqw); }
+button.tile-needs .tile-problem-reason { text-decoration: underline; text-underline-offset: 0.15em; }
+
+.tile-waiting {
+  margin-top: auto;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.5rem;
+  color: var(--tile-sub);
+}
+
+/* A stale tile greys its figures, olive and clay included, so an old rise or
+   fall stops reading as news, and says in clay how old they are. */
+.tile-stale > :not(.tile-head) {
+  opacity: 0.6;
+  filter: grayscale(1);
+}
+
+.tile-age {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--down);
+  white-space: nowrap;
+}
+
+/* A tile that scrolls shows its scrollbar only under the mouse, so the wall
+   carries no scrollbars nobody is using. */
+.bookmarks:not(:hover),
+.lab:not(:hover) {
+  scrollbar-color: transparent transparent;
+}
+
+/* Contents that would only just overflow shrink to fit (useFit.ts). */
+.bookmarks > *,
+.lab > * {
+  zoom: var(--fit, 1);
+}

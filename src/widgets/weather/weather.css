@@ -1,0 +1,452 @@
+/* On a phone. What follows may go further. */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  /* Weather: every other hour on a full-width tile, none on a half one. */
+  .wx-wide .wx-hours, .wx-large .wx-hours { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .wx-wide .wx-hours > li:nth-child(even), .wx-large .wx-hours > li:nth-child(even) { display: none; }
+  .wx-tall .wx-hours, .wx-tall .wx-now-more, .wx-tall .wx-day-rain { display: none; }
+  .wx-tall .wx-days > li { grid-template-columns: 2.25rem 1.25rem 1fr; gap: 0.4rem; font-size: 0.9rem; }
+  .wx-day-range { white-space: nowrap; text-align: right; }
+}
+
+/* Weather */
+
+.wx {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.wx-now {
+  display: flex;
+  align-items: center;
+  gap: min(1.1rem, 3cqw);
+}
+
+.wx-now-scene {
+  height: min(6.5rem, 28cqh, 20cqw);
+  aspect-ratio: 4 / 3;
+  flex: none;
+}
+
+.wx-now-temp {
+  font-family: var(--font-serif);
+  font-size: min(5.5rem, 36cqh, 24cqw);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-now-words {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  font-size: 1.05rem;
+  color: var(--tile-sub);
+}
+
+.wx-now-sky {
+  color: var(--tile-ink);
+  font-weight: 600;
+}
+
+.wx-now-more {
+  font-size: 0.95rem;
+}
+
+.wx-hours {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wx-hours > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.wx-hour-at {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+  white-space: nowrap;
+}
+
+.wx-hour-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.wx-hour-temp {
+  font-size: 1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A one-column tile has room for every other hour only. */
+.wx-tall .wx-hours {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.wx-tall .wx-hours > li:nth-child(even) {
+  display: none;
+}
+
+.wx-days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wx-days > li {
+  display: grid;
+  grid-template-columns: 3.5rem 1.5rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1rem;
+}
+
+.wx-day-icon {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.wx-day-rain {
+  font-size: 0.85rem;
+  color: var(--tile-sub);
+}
+
+.wx-day-range {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wx-day-low {
+  font-weight: 400;
+  color: var(--tile-sub);
+}
+
+/* One column: the icon and the figure on a row, the words under them. */
+.wx-small .wx-now,
+.wx-tall .wx-now {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+.wx-small .wx-now-temp,
+.wx-tall .wx-now-temp {
+  font-size: min(5.5rem, 34cqw, 30cqh);
+}
+
+.wx-small .wx-now-scene,
+.wx-tall .wx-now-scene {
+  height: min(5rem, 22cqw);
+}
+
+.wx-small .wx-now-words,
+.wx-tall .wx-now-words {
+  flex-basis: 100%;
+}
+
+/* Weather icon motion. Slow loops that read from across the room, in
+   transform and opacity only so a low-power screen keeps up. Every part
+   rests where the still drawing puts it, so an icon with no motion class,
+   or a screen that asks for reduced motion, shows the plain figure.
+   .wx-motion-full: the tile's now icon and the clock's. .wx-motion-subtle:
+   the hourly row, where only rain, snow and fog stir, slowly. --wx-phase
+   (a negative delay set per icon) keeps a row of like icons out of step. */
+
+.wx-icon {
+  overflow: visible;
+}
+
+.wx-icon * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.wx-motion-full .wx-rays {
+  animation: wx-turn 9s linear infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-moon {
+  animation: wx-sway 9s ease-in-out infinite alternate;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-star {
+  animation: wx-twinkle 5s ease-in-out infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-star + .wx-star {
+  animation-duration: 7s;
+  animation-delay: calc(var(--wx-phase, 0s) - 2.5s);
+}
+
+.wx-motion-full.wx-icon-partly .wx-cloud,
+.wx-motion-full.wx-icon-cloudy .wx-cloud,
+.wx-motion-full.wx-icon-fog .wx-cloud {
+  animation: wx-drift 7s ease-in-out infinite alternate;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full.wx-icon-cloudy .wx-cloud {
+  animation:
+    wx-drift 11s ease-in-out infinite alternate,
+    wx-bob 4.5s ease-in-out infinite alternate;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-mist {
+  animation: wx-slide 6s ease-in-out infinite alternate;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-mist + .wx-mist {
+  animation-delay: calc(var(--wx-phase, 0s) - 6s);
+}
+
+.wx-motion-full .wx-drop {
+  animation: wx-fall 1.5s linear infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-drop:nth-of-type(3) { animation-delay: calc(var(--wx-phase, 0s) - 0.5s); }
+.wx-motion-full .wx-drop:nth-of-type(4) { animation-delay: calc(var(--wx-phase, 0s) - 1s); }
+
+.wx-motion-full.wx-icon-drizzle .wx-drop {
+  animation-name: wx-fall-short;
+  animation-duration: 3s;
+}
+
+.wx-motion-full.wx-icon-drizzle .wx-drop:nth-of-type(3) { animation-delay: calc(var(--wx-phase, 0s) - 1s); }
+.wx-motion-full.wx-icon-drizzle .wx-drop:nth-of-type(4) { animation-delay: calc(var(--wx-phase, 0s) - 2s); }
+
+.wx-motion-full .wx-flake {
+  animation: wx-snow 5s linear infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-full .wx-flake:nth-of-type(2) { animation-delay: calc(var(--wx-phase, 0s) - 1.7s); }
+.wx-motion-full .wx-flake:nth-of-type(3) { animation-delay: calc(var(--wx-phase, 0s) - 3.4s); }
+
+.wx-motion-full .wx-bolt {
+  animation: wx-flash 6s linear infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+/* The hourly row: the same falls and slides, slower and shorter. */
+.wx-motion-subtle .wx-drop {
+  animation: wx-fall-subtle 3.6s linear infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-subtle .wx-drop:nth-of-type(3) { animation-delay: calc(var(--wx-phase, 0s) - 1.2s); }
+.wx-motion-subtle .wx-drop:nth-of-type(4) { animation-delay: calc(var(--wx-phase, 0s) - 2.4s); }
+
+.wx-motion-subtle .wx-flake {
+  animation: wx-snow-subtle 7s linear infinite;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-subtle .wx-flake:nth-of-type(2) { animation-delay: calc(var(--wx-phase, 0s) - 2.3s); }
+.wx-motion-subtle .wx-flake:nth-of-type(3) { animation-delay: calc(var(--wx-phase, 0s) - 4.6s); }
+
+.wx-motion-subtle .wx-mist {
+  animation: wx-slide-near 8s ease-in-out infinite alternate;
+  animation-delay: var(--wx-phase, 0s);
+}
+
+.wx-motion-subtle .wx-mist + .wx-mist {
+  animation-delay: calc(var(--wx-phase, 0s) - 8s);
+}
+
+/* The rays are eight-fold, so an eighth of a turn loops without a seam. */
+@keyframes wx-turn {
+  to { transform: rotate(45deg); }
+}
+
+@keyframes wx-sway {
+  from { transform: rotate(-11deg); }
+  to { transform: rotate(11deg); }
+}
+
+@keyframes wx-twinkle {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 0.9; }
+}
+
+@keyframes wx-drift {
+  from { transform: translateX(-2.2px); }
+  to { transform: translateX(2.2px); }
+}
+
+/* Cloudy's bob runs on the separate translate property, on its own clock,
+   so the cloud wanders on a slow loop rather than a line. */
+@keyframes wx-bob {
+  from { translate: 0 -0.6px; }
+  to { translate: 0 0.6px; }
+}
+
+@keyframes wx-slide {
+  from { transform: translateX(-2.5px); }
+  to { transform: translateX(2.5px); }
+}
+
+@keyframes wx-slide-near {
+  from { transform: translateX(-1.4px); }
+  to { transform: translateX(1.4px); }
+}
+
+/* Drops leave the cloud's base and fade before the edge, along their slant. */
+@keyframes wx-fall {
+  0% { transform: translate(0.8px, -3px); opacity: 0; }
+  20% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { transform: translate(-0.8px, 3px); opacity: 0; }
+}
+
+@keyframes wx-fall-short {
+  0% { transform: translate(0.75px, -2.4px); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(-0.75px, 2.4px); opacity: 0; }
+}
+
+@keyframes wx-fall-subtle {
+  0% { transform: translate(0.6px, -2px); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(-0.6px, 2px); opacity: 0; }
+}
+
+@keyframes wx-snow {
+  0% { transform: translate(0, -4.5px); opacity: 0; }
+  20% { opacity: 1; }
+  25% { transform: translate(0.9px, -2.25px); }
+  50% { transform: translate(0, 0); }
+  75% { transform: translate(-0.9px, 1.5px); opacity: 1; }
+  100% { transform: translate(0, 3px); opacity: 0; }
+}
+
+@keyframes wx-snow-subtle {
+  0% { transform: translate(0, -3.5px); opacity: 0; }
+  20% { opacity: 1; }
+  25% { transform: translate(0.7px, -1.75px); }
+  50% { transform: translate(0, 0); }
+  75% { transform: translate(-0.7px, 1.2px); opacity: 1; }
+  100% { transform: translate(0, 2.4px); opacity: 0; }
+}
+
+/* The bolt rests dim and flickers bright once every cycle. */
+@keyframes wx-flash {
+  0%, 80%, 100% { opacity: 0.45; }
+  82% { opacity: 1; }
+  84% { opacity: 0.55; }
+  86% { opacity: 1; }
+  90% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-icon * { animation: none !important; }
+  .wx-stars { display: none; }
+}
+
+/* The living sky (Sky.tsx): the weather now as a line drawing in the tile's
+   ink. Only the storm's bolt is clay, the colour the wall keeps for trouble,
+   so a clear day stays quiet. Motion is transform and opacity only, and every
+   part rests where the still drawing puts it. */
+
+.sky {
+  --sky-bolt: var(--color-clay-light);
+  display: block;
+  overflow: hidden;
+  color: var(--tile-ink);
+}
+
+.sky-bolt { stroke: var(--sky-bolt); opacity: 0; }
+/* Drizzle is dots: a bolder cap reads at the clock's size. */
+.sky-rain-drizzle .sky-drop { stroke-width: 3.6; }
+.sky-flake-body { stroke-width: 2.2; }
+
+.sky-turn,
+.sky-rays,
+.sky-moon,
+.sky-flake-body {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* Each loop that swings starts half way through, at the resting place. */
+.sky-drift { animation: sky-drift var(--sky-drift) ease-in-out var(--sky-start) infinite alternate; }
+.sky-turn { animation: sky-turn 60s linear infinite; }
+.sky-rays { animation: sky-breathe 3.5s ease-in-out -1.75s infinite alternate; }
+.sky-moon { animation: sky-sway 12s ease-in-out -6s infinite alternate; }
+.sky-star { animation: sky-twinkle var(--sky-twinkle) ease-in-out var(--sky-start) infinite alternate; }
+.sky-drop { animation: sky-rain var(--sky-fall) linear var(--sky-start) infinite; }
+.sky-flake { animation: sky-snow var(--sky-fall) linear var(--sky-start) infinite; }
+.sky-flake-body { animation: sky-turn var(--sky-spin) linear infinite; }
+.sky-bolt { animation: sky-bolt 5s linear infinite; }
+
+@keyframes sky-drift {
+  from { transform: translateX(calc(var(--sky-by) * -1)); }
+  to { transform: translateX(var(--sky-by)); }
+}
+
+@keyframes sky-turn {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sky-breathe {
+  from { transform: scale(0.94); }
+  to { transform: scale(1.06); }
+}
+
+@keyframes sky-sway {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+
+@keyframes sky-twinkle {
+  from { opacity: 0.15; }
+  to { opacity: 1; }
+}
+
+@keyframes sky-rain {
+  0% { transform: translate(var(--sky-x0), var(--sky-y0)); opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--sky-x1), var(--sky-y1)); opacity: 0; }
+}
+
+@keyframes sky-snow {
+  0% { transform: translateY(var(--sky-y0)); opacity: 0; }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(var(--sky-y1)); opacity: 0; }
+}
+
+/* Lightning: the bolt flickers in, twice, and goes. */
+@keyframes sky-bolt {
+  0%, 76%, 100% { opacity: 0; }
+  77% { opacity: 1; }
+  79% { opacity: 0.25; }
+  81% { opacity: 1; }
+  88% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky * { animation: none !important; }
+  .sky .sky-bolt { opacity: 1; }
+}

@@ -1,0 +1,217 @@
+/* Next background: sits in the wall's bottom-left margin, clear of the tiles,
+   and shows only while the pointer moves or it has focus. */
+
+.backdrop-next {
+  position: fixed;
+  z-index: 5;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(250 249 245 / 0.82);
+  color: var(--color-slate);
+  box-shadow: 0 0.25rem 0.75rem rgb(20 20 19 / 0.25);
+  cursor: pointer;
+}
+
+/* Over the photo, a ring of either colour can vanish, so it is both. */
+.backdrop-next:focus-visible {
+  outline: 2px solid var(--color-slate);
+  outline-offset: 0;
+  box-shadow: 0 0 0 4px var(--color-ivory);
+}
+
+.backdrop-next:hover {
+  background: var(--color-ivory);
+}
+
+.backdrop-next svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Something in Setup to look at: the gear stays up, faint, with a dot. */
+.wants-look::after {
+  content: "";
+  position: absolute;
+  top: -0.05rem;
+  right: -0.05rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-clay-light);
+  box-shadow: 0 0 0 2px var(--color-ivory);
+}
+
+/* The near layer (useAwake.ts): controls that show only while someone is at
+   the screen, or while one of them has keyboard focus. */
+.near {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+
+:root[data-awake] .near,
+.near:focus-visible,
+.near:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.near.wants-look { opacity: 0.6; }
+:root[data-awake] .near.wants-look { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .near { transition: none; }
+}
+
+/* Cut-off text (ScrollText): one line that slides to show its end and back,
+   like a long track title on an iPod. It rests at each end, fades back to
+   the start, and fades at the edge it is cut at. The element keeps its own font and overflow: hidden. */
+
+/* Its overflow would clip a g or y under a tight line height, so it takes
+   room above and below the line and gives it back to the layout. */
+.scroll-text {
+  padding-block: 0.15em;
+  margin-block: -0.15em;
+}
+
+.scroll-text-inner {
+  display: inline-block;
+}
+
+.scroll-text.is-scrolling {
+  text-overflow: clip;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1.5em), transparent);
+}
+
+.scroll-text.is-scrolling > .scroll-text-inner {
+  animation: scroll-text var(--scroll-loop) linear var(--scroll-start) infinite;
+}
+
+/* Rest, slide to the end (1.5em past the cut, so the end clears the fade),
+   rest, then fade out and fade back in at the start rather than sliding back. */
+@keyframes scroll-text {
+  0%, 15% { transform: translateX(0); opacity: 1; animation-timing-function: ease-in-out; }
+  75% { transform: translateX(calc(var(--scroll-by) - 1.5em)); opacity: 1; }
+  88% { transform: translateX(calc(var(--scroll-by) - 1.5em)); opacity: 1; animation-timing-function: ease-in; }
+  92% { transform: translateX(calc(var(--scroll-by) - 1.5em)); opacity: 0; }
+  92.01% { transform: translateX(0); opacity: 0; animation-timing-function: ease-out; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+
+/* Still, it is cut off with an ellipsis as before. */
+@media (prefers-reduced-motion: reduce) {
+  .scroll-text-inner { display: inline; }
+  .scroll-text.is-scrolling { text-overflow: ellipsis; mask-image: none; }
+  .scroll-text.is-scrolling > .scroll-text-inner { animation: none; }
+}
+
+/* Banners: they float over the wall so the last good layout stays visible. */
+
+.notice {
+  position: fixed;
+  z-index: 10;
+  box-sizing: border-box;
+  border-radius: 1.25rem;
+  background: rgb(250 249 245 / 0.94);
+  color: var(--color-slate);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 0.75rem 2rem rgb(20 20 19 / 0.25);
+}
+
+.notice-error {
+  top: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(52rem, calc(100vw - 2.5rem));
+  padding: 1.1rem 1.5rem;
+  border: 2px solid var(--color-clay);
+}
+
+.notice-error strong {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 1.75rem;
+  color: var(--color-clay);
+}
+
+.notice-error ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.notice-offline {
+  right: 1.25rem;
+  bottom: 1.25rem;
+  padding: 0.6rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-clay-light);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.loading {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 2.5rem;
+  color: var(--color-ivory);
+  /* Most opens are over before there is anything to say. */
+  animation: backdrop-in 0.8s ease 1.5s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mist, .dot { animation: none; }
+  .backdrop > .backdrop-in { animation: none; }
+}
+
+/* A phone or a portrait screen stacks the tiles two across and scrolls. */
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  html { font-size: calc(15px * var(--text-scale, 1)); }
+  .wall {
+    height: auto;
+    min-height: 100dvh;
+    padding: 1rem;
+    gap: 0.75rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: auto;
+    align-content: start;
+  }
+  .size-wide, .size-large { grid-column: span 2; }
+  .size-tall, .size-large { grid-row: span 1; }
+  /* Tiles take their content's height here, so they measure width only. */
+  .tile { container-type: inline-size; min-height: 11rem; }
+}

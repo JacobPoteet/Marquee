@@ -1,0 +1,132 @@
+/* Cameras: UniFi Protect snapshots, the featured one big. Every frame keeps
+   the cameras' 16:9 shape, so nothing is cropped; the tile is always square. */
+/* The pictures and nothing else, centred in the room the tile has. */
+.cam {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.8rem;
+}
+
+/* A small tile centres its one frame. */
+.cam-small {
+  justify-content: center;
+}
+
+.cam-thumbs {
+  flex: none;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(var(--cam-count), minmax(0, 1fr));
+}
+
+.cam-thumbs > li {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.cam-shot {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  background: var(--color-slate);
+  outline: 0 solid var(--color-clay-light);
+  transition: outline-width 300ms ease;
+}
+
+.cam-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Something is there: the frame goes clay. */
+.cam-shot.is-live {
+  outline-width: 0.3rem;
+  outline-offset: -0.3rem;
+}
+
+.cam-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-grey-400);
+  font-size: 1.2rem;
+}
+
+.cam-shot.is-offline .cam-blank {
+  color: var(--color-clay-light);
+}
+
+.cam-shot figcaption {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  padding: 2.4rem 1rem 0.7rem;
+  background: linear-gradient(to top, rgb(20 20 19 / 0.72), rgb(20 20 19 / 0));
+  color: var(--color-ivory);
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.cam-shot.is-big figcaption {
+  padding: 3rem 1.2rem 0.9rem;
+  font-size: 1.4rem;
+}
+
+.cam-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cam-shot.is-big .cam-name {
+  font-family: var(--font-serif);
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.cam-event {
+  flex: none;
+  padding: 0.2rem 0.7rem;
+  border-radius: 99rem;
+  background: var(--color-clay);
+  color: var(--color-ivory);
+  white-space: nowrap;
+}
+
+.cam-event.is-corner {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  font-size: 1.05rem;
+}
+
+.cam-empty {
+  margin: auto;
+  color: var(--tile-sub);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cam-shot {
+    transition: none;
+  }
+}

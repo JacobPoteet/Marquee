@@ -1,0 +1,292 @@
+/* Editing bookmarks */
+
+.tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* `all: unset` unsets the focus ring, so these put it back. */
+.bookmark-name-button:focus-visible,
+.bookmark-remove:focus-visible {
+  outline: 2px solid var(--tile-ink);
+  outline-offset: 2px;
+}
+
+.bookmark-handle {
+  flex: none;
+  color: var(--color-grey-400);
+  letter-spacing: -0.15em;
+}
+
+.bookmark-name-button {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  cursor: text;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bookmark-rename {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: inherit;
+  background: var(--tile-well-hover);
+  border: 1.5px solid var(--tile-ink);
+  border-radius: 0.5rem;
+  padding: 0.15rem 0.4rem;
+}
+
+.bookmark-remove {
+  all: unset;
+  flex: none;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: 0 0.2rem;
+  color: var(--down);
+}
+
+.bookmark-mark-icon {
+  background: #fff;
+  overflow: hidden;
+}
+
+.bookmark-mark img {
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+
+.pill {
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 0.5rem 1.05rem;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  color: var(--color-slate);
+  background: rgb(255 255 255 / 0.7);
+}
+
+.pill-dark {
+  background: var(--color-slate);
+  color: var(--color-ivory);
+}
+
+.pill-dashed {
+  background: transparent;
+  border: 1.5px dashed var(--color-grey-400);
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.notice-message {
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.55rem 0.6rem 0.55rem 1.2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sheet {
+  /* Tailwind's reset zeroes the margin that centres a modal dialog. */
+  margin: auto;
+  border: none;
+  padding: 0;
+  border-radius: 1.75rem;
+  width: min(30rem, calc(100vw - 2rem));
+  background: rgb(250 249 245 / 0.96);
+  color: var(--color-slate);
+  box-shadow: 0 1.25rem 3rem rgb(20 20 19 / 0.35);
+}
+
+.sheet::backdrop {
+  background: rgb(20 20 19 / 0.35);
+  backdrop-filter: blur(4px);
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.5rem 1.6rem;
+}
+
+.sheet-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 2rem;
+  line-height: 1.05;
+}
+
+.sheet-text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--color-grey-600);
+}
+
+.sheet-error {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-clay);
+}
+
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.field {
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid var(--color-grey-400);
+  background: #fff;
+  color: var(--color-slate);
+}
+
+.field:focus {
+  border-color: var(--color-slate);
+  outline: none;
+}
+
+.field-small {
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  width: 9rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--color-slate);
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.preview .bookmark-mark {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.preview-name {
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  border: none;
+  border-bottom: 1px dashed var(--color-grey-400);
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.preview-name:focus {
+  outline: none;
+  border-bottom-color: var(--color-slate);
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* A tile's status beside its name. */
+.tile-aside {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Editing a tracked list: tickers, teams (widgets/EditList.tsx) */
+
+.ticker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.ticker-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.9rem;
+  background: #fff;
+  border: 1.5px solid transparent;
+  cursor: grab;
+}
+
+.ticker-row.is-dragging {
+  opacity: 0.4;
+}
+
+.ticker-row.is-over {
+  border-color: var(--color-slate);
+}
+
+.ticker-symbol {
+  font-weight: 700;
+}
+
+.ticker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-grey-600);
+  font-size: 0.9rem;
+}
+
+.ticker-row .bookmark-remove:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ticker-add {
+  display: flex;
+  gap: 0.5rem;
+}

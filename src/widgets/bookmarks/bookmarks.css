@@ -1,0 +1,120 @@
+/* Bookmarks */
+
+.bookmarks {
+  flex: 1;
+  min-height: 0;
+  /* More bookmarks than the tile holds scroll inside it rather than vanish. */
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  align-content: start;
+  gap: 0.6rem;
+}
+
+.bookmarks-grouped {
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: 1.25rem;
+}
+
+.bookmark-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.bookmark-group h3 {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--tile-sub);
+}
+
+.bookmark {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.9rem;
+  background: var(--tile-well);
+  transition: background 0.2s;
+}
+
+.bookmark:hover {
+  background: var(--tile-well-hover);
+}
+
+.bookmark-mark {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  display: grid;
+  place-items: center;
+  background: var(--tile-mark);
+  color: var(--tile-mark-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.bookmark-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bookmark-name,
+.bookmark-host {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bookmark-name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.bookmark-host {
+  font-size: 0.8rem;
+  color: var(--tile-sub);
+}
+
+/* The widget menu's bookmark editor (widgets/bookmarks/View.tsx) */
+
+.bm-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.bm-list {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  min-height: 2.5rem;
+}
+
+.bm-group .wm-label {
+  margin: 0 0 0.35rem;
+}
+
+.bm-host {
+  flex: 0 1 auto;
+  max-width: 40%;
+}
+
+.bm-message {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ticker-add .field {
+  flex: 1;
+  min-width: 0;
+}
