@@ -155,6 +155,18 @@
           "default": true,
           "type": "boolean"
         },
+        "journal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "heading": {
+          "default": true,
+          "type": "boolean"
+        },
         "calendar": {
           "default": true,
           "type": "boolean"

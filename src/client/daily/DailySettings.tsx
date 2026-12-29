@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { dailySchema, dayOf, type DailyInfo, type DailySettings as Change } from "../../shared/daily.ts";
+import type { DayOneJournals } from "../../shared/journal.ts";
 import type { DashboardConfig } from "../../shared/schema.ts";
 import { useUnlock } from "../../widgets/EditSheet.tsx";
 import { Choice } from "../Choice.tsx";
@@ -23,7 +24,7 @@ export function DailySettings({ config, edit, onBook, onWall }: { config: Dashbo
   // The first change writes the `daily:` block, which on its own would turn
   // the page on; choosing an opening is not asking for that.
   const set = (change: Change) => gated(() => void edit.sendDaily(config.daily ? change : { enabled: false, ...change }).then(setProblem));
-  const check = (key: "enabled" | "bell" | "calendar" | "weather" | "overnight", label: string) => (
+  const check = (key: "enabled" | "bell" | "heading" | "calendar" | "weather" | "overnight", label: string) => (
     <label className="check">
       <input type="checkbox" checked={daily[key]} disabled={!edit.enabled} onChange={(event) => set({ [key]: event.target.checked })} />
       {label}
@@ -83,6 +84,27 @@ export function DailySettings({ config, edit, onBook, onWall }: { config: Dashbo
             <span className="st-label">Writing time</span>
             <Choice options={with_(MINUTES, daily.minutes).map((key) => ({ key, label: `${key} min` }))} value={daily.minutes} label="Writing time" onPick={(minutes) => set({ minutes })} />
           </div>
+          <WriteIn key={daily.journal ?? ""} journal={daily.journal} disabled={!edit.enabled} unlocked={edit.unlocked} onPick={(journal) => set({ journal })} />
+          {daily.journal && (
+            <>
+              <div className="st-row">
+                <label className="st-label" htmlFor="st-tag">
+                  Tag each entry
+                </label>
+                <input
+                  id="st-tag"
+                  key={daily.tag ?? ""}
+                  className="field field-small"
+                  defaultValue={daily.tag ?? ""}
+                  placeholder="None"
+                  disabled={!edit.enabled}
+                  onBlur={(event) => event.target.value.trim() !== (daily.tag ?? "") && set({ tag: event.target.value.trim() || null })}
+                  onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+                />
+              </div>
+              {check("heading", "Head each entry with the passage’s title")}
+            </>
+          )}
           {check("bell", "Ring a soft bell when the time is up")}
           <div className="st-row">
             <span className="st-label">Beside the passage</span>
@@ -129,6 +151,44 @@ export function DailySettings({ config, edit, onBook, onWall }: { config: Dashbo
       )}
       {dialog}
     </>
+  );
+}
+
+// Where the writing goes. Only the PC that runs Marquee can list the journals,
+// so any other screen leaves this out.
+function WriteIn({ journal, disabled, unlocked, onPick }: { journal: string | undefined; disabled: boolean; unlocked: boolean; onPick: (journal: string | null) => void }) {
+  const id = useId();
+  const [found, setFound] = useState<DayOneJournals | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/journal/journals")
+      .then((response) => (response.ok ? (response.json() as Promise<DayOneJournals>) : null))
+      .then((next) => live && next && setFound(next))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [unlocked]);
+  if (!found) return null;
+  // A name two journals share says nothing, so those go by their id.
+  const keyOf = ({ id, name }: { id: string; name: string }) => (found.journals.filter((other) => other.name.toLowerCase() === name.toLowerCase()).length > 1 ? id : name);
+  const current = found.journals.find((each) => each.id === journal || each.name.toLowerCase() === journal?.toLowerCase());
+  return (
+    <div className="st-row">
+      <label className="st-label" htmlFor={id}>
+        Write in
+        <span className="sheet-text dp-about">{found.problem ?? "By hand, or on the page and into a Day One journal."}</span>
+      </label>
+      <select id={id} className="field field-small" value={current ? keyOf(current) : (journal ?? "")} disabled={disabled || (found.journals.length === 0 && !journal)} onChange={(event) => onPick(event.target.value || null)}>
+        <option value="">By hand</option>
+        {journal && !current && <option value={journal}>{journal}</option>}
+        {found.journals.map((each) => (
+          <option key={each.id} value={keyOf(each)}>
+            {each.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 

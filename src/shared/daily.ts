@@ -25,6 +25,12 @@ export const dailySchema = z.object({
   minutes: z.number().int().min(1).max(120).default(10),
   // One soft bell when the writing time is up.
   bell: z.boolean().default(true),
+  // Where the writing goes: the name of a Day One journal, or its id. Set, the
+  // timer opens a page to type on. Unset, the writing is by hand.
+  journal: z.string().min(1).optional(),
+  // A tag for each entry, and whether the passage's title heads it.
+  tag: z.string().min(1).optional(),
+  heading: z.boolean().default(true),
   // What sits beside the passage.
   calendar: z.boolean().default(true),
   weather: z.boolean().default(true),
@@ -44,6 +50,10 @@ export const dailySettings = z
     opening: dailySchema.shape.opening.unwrap(),
     minutes: dailySchema.shape.minutes.unwrap(),
     bell: dailySchema.shape.bell.unwrap(),
+    // Null takes them out again.
+    journal: dailySchema.shape.journal.unwrap().nullable(),
+    tag: dailySchema.shape.tag.unwrap().nullable(),
+    heading: dailySchema.shape.heading.unwrap(),
     calendar: dailySchema.shape.calendar.unwrap(),
     weather: dailySchema.shape.weather.unwrap(),
     overnight: dailySchema.shape.overnight.unwrap(),

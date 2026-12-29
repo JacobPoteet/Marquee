@@ -1,0 +1,281 @@
+import { randomBytes } from "node:crypto";
+import { readFile, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { isDay } from "../shared/daily.ts";
+import { wordsIn, type DayOneJournals, type JournalInfo, type Sent } from "../shared/journal.ts";
+import type { Daily } from "./daily.ts";
+import { DayOne, DayOneError } from "./dayone.ts";
+import type { ConfigStore } from "./store.ts";
+
+// What was written on the daily page: kept in journal.json beside
+// dashboard.yaml as it is typed, handed to Day One when it is saved, and
+// dropped only once Day One no longer lists it as waiting to be sent. Until
+// then that file may be the only copy, so one that will not parse is never
+// written over.
+
+const page = z.object({
+  day: z.string().refine(isDay),
+  // The entry's id in Day One, chosen here, so saving twice makes one entry.
+  id: z.string(),
+  began: z.string(),
+  text: z.string(),
+  words: z.number(),
+  state: z.enum(["draft", "waiting", "there", "refused"]),
+  // What Day One calls it while it waits to be sent.
+  outbox: z.string().nullable(),
+  problem: z.string().nullable(),
+});
+const saved = z.object({ pages: z.array(page) });
+type Page = z.infer<typeof page>;
+
+const MIN = 60_000;
+// How long to wait before each new try, the last one from then on.
+const TRIES_MS = [MIN, 5 * MIN, 15 * MIN, 30 * MIN];
+// Days a page already in Day One is remembered, for the word count.
+const REMEMBERED = 3;
+
+export type Outcome = { ok: true } | { ok: false; error: string };
+
+type Options = {
+  // Whether the config is your own. Nothing is written beside the example.
+  own?: boolean;
+  dayone?: DayOne;
+  now?: () => number;
+};
+
+export class Journal {
+  #store: ConfigStore;
+  #daily: Daily;
+  #own: boolean;
+  #dayone: DayOne;
+  #now: () => number;
+  #pages: Page[] = [];
+  #loaded: Promise<void> | null = null;
+  // Writes run one after another, each with everything known by then.
+  #writes: Promise<void> = Promise.resolve();
+  #sending: Promise<void> | null = null;
+  // Something was saved while a sync was already under way.
+  #more = false;
+  #tries = 0;
+  #timer: NodeJS.Timeout | null = null;
+
+  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), now = Date.now }: Options = {}) {
+    this.#store = store;
+    this.#daily = daily;
+    this.#own = own;
+    this.#dayone = dayone;
+    this.#now = now;
+  }
+
+  // Picks up whatever was still waiting when Marquee last stopped.
+  async start(): Promise<void> {
+    await this.#load();
+    if (this.#waiting().length > 0) void this.#send();
+  }
+
+  close(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = null;
+  }
+
+  // Done once nothing is being sent.
+  async idle(): Promise<void> {
+    while (this.#sending) await this.#sending;
+  }
+
+  async info(day: string): Promise<JournalInfo> {
+    await this.#load();
+    const last = this.#pages.filter((each) => each.day === day && each.state !== "draft").at(-1);
+    return {
+      day,
+      text: this.#draft(day)?.text ?? "",
+      sent: last ? { state: this.#stateOf(last), words: last.words, problem: last.problem } : null,
+      left: this.#pages.filter((each) => each.day < day && each.state === "draft").map(({ day, words }) => ({ day, words })),
+    };
+  }
+
+  // The words so far. Clearing them all forgets the page.
+  async keep(day: string, text: string): Promise<Outcome> {
+    return this.#guard(async () => {
+      this.#keep(day, text);
+      await this.#write();
+    });
+  }
+
+  // Hands a day's page to Day One. It is safe on this PC when this answers;
+  // sending it on takes a while and may have to wait for the network.
+  async save(day: string): Promise<Outcome> {
+    return this.#guard(async () => {
+      const draft = this.#draft(day);
+      if (!draft) throw new DayOneError("There is nothing to save yet");
+      const { journal: wanted, tag, heading } = this.#store.config?.daily ?? {};
+      if (!wanted) throw new DayOneError("Choose a Day One journal in Settings first");
+      const journal = await this.#dayone.journal(wanted);
+      const title = heading ? (await this.#daily.info(day)).passage?.title : undefined;
+      const { text } = draft;
+      const outbox = await this.#dayone.write({
+        id: draft.id,
+        journal: journal.id,
+        at: draft.began,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        text: title ? `# ${title.replace(/\s+/g, " ").trim()}\n\n${text}` : text,
+        ...(tag ? { tag } : {}),
+      });
+      Object.assign(draft, { state: "waiting", outbox, problem: null });
+      await this.#write();
+      this.#tries = 0;
+      void this.#send();
+    });
+  }
+
+  // Another go at a page Day One turned down.
+  async retry(day: string): Promise<Outcome> {
+    return this.#guard(async () => {
+      const refused = this.#pages.filter((each) => each.day === day && each.state === "refused");
+      for (const each of refused) {
+        if (each.outbox) await this.#dayone.retry(each.outbox);
+        Object.assign(each, { state: "waiting", problem: null });
+      }
+      await this.#write();
+      this.#tries = 0;
+      if (this.#waiting().length > 0) void this.#send();
+    });
+  }
+
+  async journals(): Promise<DayOneJournals> {
+    try {
+      return { journals: await this.#dayone.journals(), problem: null };
+    } catch (error) {
+      return { journals: [], problem: `${wordsOf(error)}.` };
+    }
+  }
+
+  #draft(day: string): Page | undefined {
+    return this.#pages.find((each) => each.day === day && each.state === "draft");
+  }
+
+  #waiting(): Page[] {
+    return this.#pages.filter((each) => each.state === "waiting");
+  }
+
+  #stateOf(each: Page): Sent["state"] {
+    if (each.state === "waiting") return this.#sending ? "sending" : "waiting";
+    return each.state === "refused" ? "refused" : "there";
+  }
+
+  #keep(day: string, text: string): void {
+    const draft = this.#draft(day);
+    if (text.trim() === "") {
+      this.#pages = this.#pages.filter((each) => each !== draft);
+      return;
+    }
+    const words = wordsIn(text);
+    if (draft) Object.assign(draft, { text, words });
+    else this.#pages.push({ day, id: randomBytes(16).toString("hex").toUpperCase(), began: new Date(this.#now()).toISOString(), text, words, state: "draft", outbox: null, problem: null });
+  }
+
+  // One sync at a time, for everything waiting. What is still queued after it
+  // is tried again later.
+  #send(): Promise<void> {
+    if (this.#sending) {
+      this.#more = true;
+      return this.#sending;
+    }
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = null;
+    this.#sending = this.#sync().finally(() => {
+      this.#sending = null;
+      if (this.#waiting().length === 0) {
+        this.#tries = 0;
+        this.#more = false;
+        return;
+      }
+      if (this.#more) {
+        this.#more = false;
+        void this.#send();
+        return;
+      }
+      this.#timer = setTimeout(() => void this.#send(), TRIES_MS[Math.min(this.#tries++, TRIES_MS.length - 1)]);
+      this.#timer.unref();
+    });
+    return this.#sending;
+  }
+
+  async #sync(): Promise<void> {
+    try {
+      const sending = this.#waiting();
+      await this.#dayone.sync().catch((error: unknown) => console.warn(`journal: ${wordsOf(error)}`));
+      const queued = new Map((await this.#dayone.queued()).map((item) => [item.id, item]));
+      for (const each of sending) {
+        const item = queued.get(each.outbox ?? "");
+        // Gone from the queue: Day One has it, and so the words can go.
+        if (!item) Object.assign(each, { state: "there", text: "", outbox: null });
+        else if (item.status === "failed") Object.assign(each, { state: "refused", problem: item.problem?.slice(0, 200) ?? null });
+      }
+      await this.#write();
+    } catch (error) {
+      console.warn(`journal: ${wordsOf(error)}`);
+    }
+  }
+
+  async #guard(action: () => Promise<void>): Promise<Outcome> {
+    if (!this.#own) return { ok: false, error: "Marquee is showing the example dashboard. Copy config.example to config first" };
+    try {
+      await this.#load();
+      await action();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: wordsOf(error) };
+    }
+  }
+
+  get #file(): string {
+    return join(this.#store.dir, "journal.json");
+  }
+
+  #load(): Promise<void> {
+    this.#loaded ??= this.#read().catch((error: unknown) => {
+      // Asked again next time, once someone has seen to the file.
+      this.#loaded = null;
+      throw error;
+    });
+    return this.#loaded;
+  }
+
+  async #read(): Promise<void> {
+    if (!this.#own) return;
+    let text: string;
+    try {
+      text = await readFile(this.#file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw new DayOneError("journal.json cannot be read");
+    }
+    try {
+      this.#pages = saved.parse(JSON.parse(text)).pages;
+    } catch {
+      throw new DayOneError("journal.json is damaged. Mend it or move it away");
+    }
+  }
+
+  // Written beside and then moved into place, so a power cut leaves the old
+  // file or the new one and never half of either.
+  #write(): Promise<void> {
+    const since = new Date(this.#now() - REMEMBERED * 24 * 60 * MIN).toISOString();
+    this.#pages = this.#pages.filter((each) => each.state !== "there" || each.began > since);
+    this.#writes = this.#writes
+      .catch(() => undefined)
+      .then(async () => {
+        const beside = `${this.#file}.new`;
+        await writeFile(beside, `${JSON.stringify({ pages: this.#pages }, null, 1)}\n`, "utf8");
+        await rename(beside, this.#file);
+      })
+      .catch(() => {
+        throw new DayOneError("Marquee could not save journal.json");
+      });
+    return this.#writes;
+  }
+}
+
+const wordsOf = (error: unknown) => (error instanceof DayOneError ? error.message : "Something went wrong with the journal");

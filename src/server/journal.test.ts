@@ -1,0 +1,148 @@
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { Daily } from "./daily.ts";
+import { DayOne, envFor, findDayOne, markdownOf, runner } from "./dayone.ts";
+import { yearBook } from "./fake-epub.ts";
+import { Journal } from "./journal.ts";
+import { ConfigStore } from "./store.ts";
+
+const yaml = "daily: { journal: journal, tag: morning }\npages: [{ name: Home, widgets: [{ type: clock }] }]\n";
+const DAY = "2026-07-04";
+type Fake = { offline?: boolean; refuses?: boolean; signedOut?: boolean; entries?: Record<string, { journal: string; date: string; tag: string; body: string }>; queue?: unknown[]; sent?: string[] };
+
+const open: Journal[] = [];
+afterEach(() => {
+  for (const journal of open.splice(0)) journal.close();
+});
+
+async function setup({ text = yaml, fake = {} as Fake, own = true } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "marquee-journal-"));
+  const path = join(dir, "dashboard.yaml");
+  writeFileSync(path, text);
+  const known = join(dir, "fake-dayone.json");
+  const pretend = (next: Fake) => writeFileSync(known, JSON.stringify({ ...told(), ...next }));
+  const told = (): Fake => (existsSync(known) ? (JSON.parse(readFileSync(known, "utf8")) as Fake) : {});
+  pretend(fake);
+  const store = new ConfigStore(path, {});
+  await store.reload();
+  const daily = new Daily(store);
+  const start = () => {
+    const journal = new Journal(store, daily, { own, dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), now: () => Date.parse("2026-07-04T11:30:00Z") });
+    open.push(journal);
+    return journal;
+  };
+  const kept = () => JSON.parse(readFileSync(join(dir, "journal.json"), "utf8")) as { pages: { text: string; state: string }[] };
+  return { dir, store, daily, journal: start(), start, pretend, told, kept };
+}
+
+describe("the journal", () => {
+  it("keeps the words as they are typed, over a restart, and forgets a cleared page", async () => {
+    const { journal, start, kept } = await setup();
+    expect(await journal.keep(DAY, "The fog")).toEqual({ ok: true });
+    await journal.keep(DAY, "The fog lifted");
+    expect(await start().info(DAY)).toMatchObject({ text: "The fog lifted", sent: null });
+    await journal.keep(DAY, "  ");
+    expect(kept().pages).toEqual([]);
+  });
+
+  it("hands a page to Day One once, dated when it was begun, and drops the words only then", async () => {
+    const { journal, told, kept } = await setup();
+    await journal.keep(DAY, "The fog lifted.\nThen the birds.");
+    expect(await journal.save(DAY)).toEqual({ ok: true });
+    expect(kept().pages[0]).toMatchObject({ state: "waiting", text: "The fog lifted.\nThen the birds." });
+    await journal.idle();
+    expect(Object.values(told().entries!)).toEqual([{ journal: "j1", date: "2026-07-04T11:30:00.000Z", zone: expect.any(String), tag: "morning", body: "The fog lifted.  \nThen the birds." }]);
+    expect(await journal.info(DAY)).toMatchObject({ text: "", sent: { state: "there", words: 6 } });
+    expect(kept().pages[0]!.text).toBe("");
+  });
+
+  it("heads the entry with the passage's title, unless told not to", async () => {
+    const { journal, daily, store, told } = await setup();
+    await daily.addBook(yearBook());
+    const title = (await daily.info(DAY)).passage!.title;
+    await journal.keep(DAY, "One");
+    await journal.save(DAY);
+    await journal.idle();
+    await store.edit((text) => ({ ok: true, text: text.replace("tag: morning", "heading: false") }));
+    await journal.keep(DAY, "Two");
+    await journal.save(DAY);
+    await journal.idle();
+    expect(Object.values(told().entries!).map((entry) => entry.body)).toEqual([`# ${title}\n\nOne`, "Two"]);
+  });
+
+  it("does not take a sync's word for it: offline, the page waits, and goes after a restart", async () => {
+    const { journal, start, pretend, told, kept } = await setup({ fake: { offline: true } });
+    await journal.keep(DAY, "No signal here");
+    expect(await journal.save(DAY)).toEqual({ ok: true });
+    await journal.idle();
+    expect((await journal.info(DAY)).sent).toMatchObject({ state: "waiting", words: 3 });
+    expect(kept().pages[0]!.text).toBe("No signal here");
+    pretend({ offline: false });
+    const again = start();
+    await again.start();
+    await again.idle();
+    expect((await again.info(DAY)).sent?.state).toBe("there");
+    expect(told().sent).toHaveLength(1);
+  });
+
+  it("keeps the words of a page Day One turned down, and tries again when asked", async () => {
+    const { journal, pretend, kept } = await setup({ fake: { refuses: true } });
+    await journal.keep(DAY, "Too honest");
+    await journal.save(DAY);
+    await journal.idle();
+    expect((await journal.info(DAY)).sent).toMatchObject({ state: "refused", problem: "server rejected entry update" });
+    expect(kept().pages[0]!.text).toBe("Too honest");
+    pretend({ refuses: false });
+    expect(await journal.retry(DAY)).toEqual({ ok: true });
+    await journal.idle();
+    expect((await journal.info(DAY)).sent?.state).toBe("there");
+  });
+
+  it("leaves the draft alone when Day One cannot take it, and says what to do", async () => {
+    const { journal, store } = await setup({ fake: { signedOut: true } });
+    await journal.keep(DAY, "Still mine");
+    expect(await journal.save(DAY)).toEqual({ ok: false, error: expect.stringContaining("dayone setup") });
+    expect(await journal.journals()).toEqual({ journals: [], problem: expect.stringContaining("dayone setup") });
+    expect(await journal.info(DAY)).toMatchObject({ text: "Still mine", sent: null });
+    expect(await journal.save("2026-07-05")).toEqual({ ok: false, error: "There is nothing to save yet" });
+    const missing = new Journal(store, new Daily(store), { dayone: new DayOne(runner({ PATH: "" })) });
+    await missing.info(DAY);
+    expect(await missing.save(DAY)).toEqual({ ok: false, error: expect.stringContaining("npm install") });
+  });
+
+  it("offers an earlier day's words that were never saved", async () => {
+    const { journal } = await setup();
+    await journal.keep("2026-07-03", "Fell asleep here");
+    expect(await journal.info(DAY)).toMatchObject({ text: "", left: [{ day: "2026-07-03", words: 3 }] });
+  });
+
+  it("never writes over a file it cannot read, or beside the example", async () => {
+    const { journal, dir } = await setup();
+    writeFileSync(join(dir, "journal.json"), "{ half");
+    expect(await journal.keep(DAY, "New")).toEqual({ ok: false, error: expect.stringContaining("damaged") });
+    expect(readFileSync(join(dir, "journal.json"), "utf8")).toBe("{ half");
+    const example = await setup({ own: false });
+    expect(await example.journal.keep(DAY, "New")).toMatchObject({ ok: false });
+    expect(existsSync(join(example.dir, "journal.json"))).toBe(false);
+  });
+});
+
+describe("Day One's command line tool", () => {
+  it("is found behind npm's script on Windows, even when the PATH lacks npm", () => {
+    const exe = "C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@dayone\\cli\\node_modules\\@dayone\\cli-win32-x64\\dayone.exe";
+    expect(findDayOne({ Path: "C:\\Windows", APPDATA: "C:\\Users\\me\\AppData\\Roaming" }, "win32", (path) => path === exe)).toBe(exe);
+    expect(findDayOne({ PATH: "/usr/bin:/opt/bin" }, "linux", (path) => path === "/opt/bin/dayone")).toBe("/opt/bin/dayone");
+    expect(findDayOne({ PATH: "/usr/bin" }, "linux", () => false)).toBeNull();
+  });
+
+  it("is told none of Marquee's keys", () => {
+    expect(envFor({ Path: "x", APPDATA: "y", GITHUB_TOKEN: "secret", MARQUEE_EDIT_CODE: "secret", DAYONE_CONFIG_DIR: "z" })).toEqual({ Path: "x", APPDATA: "y", DAYONE_CONFIG_DIR: "z", DAYONE_NO_UPDATE_NOTIFIER: "1" });
+  });
+
+  it("gets line breaks and indents that Markdown would lose", () => {
+    expect(markdownOf("One\r\ntwo\n\n    three\n\tfour\n")).toBe("One  \ntwo\n\nthree  \nfour");
+    expect(markdownOf("- a\n- b")).toBe("- a  \n- b");
+  });
+});

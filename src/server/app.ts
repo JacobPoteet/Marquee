@@ -19,12 +19,14 @@ import { applyTeamEdit, teamEdit } from "../widgets/sports/edit.ts";
 import { lookupTeam } from "../widgets/sports/espn.ts";
 import { yahooQuote } from "../widgets/stocks/yahoo.ts";
 import { Habits } from "./habits.ts";
-import type { EditGate } from "./edit-gate.ts";
+import { isLoopback, type EditGate } from "./edit-gate.ts";
+import { Journal } from "./journal.ts";
 import type { WidgetRuntime } from "./runtime.ts";
 import { FaviconCache } from "./favicons.ts";
 import { IconCache } from "./icons.ts";
 import { fetchPreview } from "./preview.ts";
 import { dailySettings, isDay } from "../shared/daily.ts";
+import { dayOp, draftOp } from "../shared/journal.ts";
 import { habitOp } from "../widgets/habits/schema.ts";
 import type { ConfigStore } from "./store.ts";
 
@@ -36,12 +38,13 @@ export type AppOptions = {
   favicons?: FaviconCache;
   daily?: Daily;
   habits?: Habits;
+  journal?: Journal;
   version: string;
   // Folder holding the built client. Null in dev, where Vite serves it.
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -326,6 +329,45 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     return result.ok ? c.json(result.book) : c.json({ error: result.error }, 409);
   });
 
+  // The journal. What someone writes in the morning is theirs alone, so these
+  // answer only a browser on this machine that asks for it as this machine,
+  // and only once it may edit. Every other screen writes by hand.
+  app.use("/api/journal/*", async (c, next) => {
+    if (!isLoopback(clientAddress(c)) || !LOCAL_NAMES.has(new URL(c.req.url).hostname)) return c.json({ error: "The journal opens only on the PC that runs Marquee" }, 403);
+    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+    await next();
+    c.header("cache-control", "no-store");
+  });
+
+  app.get("/api/journal/page", async (c) => {
+    const asked = day.safeParse(c.req.query("day"));
+    if (!asked.success) return c.json({ error: "Give a day as YYYY-MM-DD" }, 400);
+    try {
+      return c.json(await journal.info(asked.data));
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : "The journal cannot be read" }, 409);
+    }
+  });
+
+  // The Day One journals there are, for Settings.
+  app.get("/api/journal/journals", async (c) => c.json(await journal.journals()));
+
+  app.post("/api/journal/keep", async (c) => {
+    const body = draftOp.safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: "Send a day and its text" }, 400);
+    const result = await journal.keep(body.data.day, body.data.text);
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
+  for (const step of ["save", "retry"] as const) {
+    app.post(`/api/journal/${step}`, async (c) => {
+      const body = dayOp.safeParse(await c.req.json().catch(() => null));
+      if (!body.success) return c.json({ error: "Send a day as YYYY-MM-DD" }, 400);
+      const result = await journal[step](body.data.day);
+      return result.ok ? c.json(await journal.info(body.data.day)) : c.json({ error: result.error }, 409);
+    });
+  }
+
   // A habit ticked, put off, or gone out to do.
   app.post("/api/habits", async (c) => {
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
@@ -374,6 +416,10 @@ export function builtAt(clientRoot: string | null): string | null {
     return null;
   }
 }
+
+// What this machine calls itself. A page from elsewhere can point its own name
+// at this address, and then its requests look like the wall's.
+const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 // The address the request came from, for counting wrong edit codes per
 // device. Forwarded headers are not trusted: anyone can set them, and a
