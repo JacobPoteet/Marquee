@@ -15,6 +15,9 @@ export type JournalApi = {
   busy: boolean;
   problem: string | null;
   type: (text: string) => void;
+  // Whether this entry answers the day's passage. Each new one starts without.
+  response: boolean;
+  respond: (response: boolean) => void;
   // True once the page is safe with Day One's tool on this PC.
   save: () => Promise<boolean>;
   retry: () => void;
@@ -36,7 +39,7 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Typed and not yet on the server, and the request carrying it.
-  const unkept = useRef<{ day: string; text: string } | null>(null);
+  const unkept = useRef<{ day: string; text: string; response: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flight = useRef<Promise<void>>(Promise.resolve());
 
@@ -74,8 +77,14 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
     if (!on || !day) return;
     let live = true;
     void flight.current.then(() => look(day)).then((next) => {
-      // Words typed while the answer was on its way are the newer ones.
-      if (live) setInfo((current) => (next && unkept.current?.day === day && current ? { ...next, text: current.text } : next));
+      // What was typed or chosen while the answer was on its way is newer, and
+      // the server knows no choice made before the first word.
+      if (live)
+        setInfo((current) => {
+          if (!next || current?.day !== day) return next;
+          if (unkept.current?.day === day) return { ...next, text: current.text, response: current.response };
+          return next.text === "" && current.text === "" ? { ...next, response: current.response } : next;
+        });
     });
     return () => {
       live = false;
@@ -104,11 +113,11 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
     return () => clearInterval(id);
   }, [on, day, state, look]);
 
-  const type = useCallback(
-    (text: string) => {
+  const keep = useCallback(
+    (text: string, response: boolean) => {
       if (!day) return;
-      unkept.current = { day, text };
-      setInfo((current) => current && { ...current, text });
+      unkept.current = { day, text, response };
+      setInfo((current) => current && { ...current, text, response });
       timer.current ??= setTimeout(() => void flush(), KEEP_MS);
     },
     [day, flush],
@@ -135,14 +144,16 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean): 
     left: info.left,
     busy,
     problem,
-    type,
+    type: (text) => keep(text, info.response),
+    response: info.response,
+    respond: (response) => keep(info.text, response),
     save: () => step("save", info.day),
     retry: () => void step("retry", info.day),
     saveLeft: (which) => void step("save", which).then((ok) => ok && setInfo((current) => current && { ...current, left: current.left.filter((each) => each.day !== which) })),
   };
 }
 
-async function send(what: "keep" | "save" | "retry", body: { day: string; text?: string }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
+async function send(what: "keep" | "save" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
   try {
     const response = await fetch(`/api/journal/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
     const answer = (await response.json()) as { error?: string };

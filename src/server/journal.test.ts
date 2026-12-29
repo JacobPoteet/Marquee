@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Daily } from "./daily.ts";
-import { DayOne, envFor, findDayOne, markdownOf, runner } from "./dayone.ts";
+import { DayOne, envFor, findDayOne, markdownOf, quoteOf, runner } from "./dayone.ts";
 import { yearBook } from "./fake-epub.ts";
 import { Journal } from "./journal.ts";
 import { ConfigStore } from "./store.ts";
@@ -70,6 +70,42 @@ describe("the journal", () => {
     await journal.save(DAY);
     await journal.idle();
     expect(Object.values(told().entries!).map((entry) => entry.body)).toEqual([`# ${title}\n\nOne`, "Two"]);
+  });
+
+  it("makes one entry a response to the passage when asked, over a restart, and the next one not", async () => {
+    const { journal, daily, store, start, told } = await setup();
+    await daily.addBook(yearBook());
+    await store.edit((text) => ({ ok: true, text: text.replace("tag: morning", "heading: false") }));
+    const { title } = (await daily.info(DAY)).passage!;
+    await journal.keep(DAY, "I can do a window.", true);
+    const again = start();
+    expect(await again.info(DAY)).toMatchObject({ text: "I can do a window.", response: true });
+    await again.save(DAY);
+    await again.idle();
+    expect(await again.info(DAY)).toMatchObject({ response: false, sent: { words: 5 } });
+    await again.keep(DAY, "Two");
+    await again.save(DAY);
+    await again.idle();
+    const [first, second] = Object.values(told().entries!).map((entry) => entry.body);
+    expect(first).toBe(`# ${title}\n\nI can do a window.\n\n> One plain thought.\n>\n> &nbsp;\n>\n> And another.`);
+    expect(second).toBe("Two");
+  });
+
+  it("still saves the words when the passage has gone", async () => {
+    const { journal, told } = await setup();
+    await journal.keep(DAY, "Words", true);
+    expect(await journal.save(DAY)).toEqual({ ok: true });
+    await journal.idle();
+    expect(Object.values(told().entries!)[0]!.body).toBe("Words");
+  });
+
+  it("reads a page kept before there were responses", async () => {
+    const { dir, start, journal } = await setup();
+    await journal.keep(DAY, "Old");
+    const file = join(dir, "journal.json");
+    writeFileSync(file, readFileSync(file, "utf8").replace(/ *"response": false,\n/, ""));
+    expect(readFileSync(file, "utf8")).not.toContain("response");
+    expect(await start().info(DAY)).toMatchObject({ text: "Old", response: false });
   });
 
   it("does not take a sync's word for it: offline, the page waits, and goes after a restart", async () => {
@@ -144,5 +180,22 @@ describe("Day One's command line tool", () => {
   it("gets line breaks and indents that Markdown would lose", () => {
     expect(markdownOf("One\r\ntwo\n\n    three\n\tfour\n")).toBe("One  \ntwo\n\nthree  \nfour");
     expect(markdownOf("- a\n- b")).toBe("- a  \n- b");
+  });
+
+  it("quotes a passage whole, keeping its italics, lines and lists, and none of its stray marks", () => {
+    const quote = quoteOf({
+      title: "Left out",
+      epigraph: [[{ text: "Begin " }, { text: "small, ", italic: true }, { text: "then rest." }]],
+      source: [{ text: "Anon" }],
+      body: [
+        { kind: "text", runs: [{ text: "5 * 3 [is]\nfifteen" }] },
+        { kind: "item", runs: [{ text: "a cup" }] },
+        { kind: "item", runs: [{ text: "a chair" }] },
+        { kind: "text", runs: [{ text: "1. Not a list" }] },
+        { kind: "text", runs: [{ text: " " }] },
+      ],
+    });
+    const gap = ">\n> &nbsp;\n>";
+    expect(quote.split("\n" + gap + "\n")).toEqual(["> Begin *small,* then rest.", "> Anon", "> 5 \\* 3 \\[is\\]  \n> fifteen", "> - a cup\n> - a chair", "> 1\\. Not a list"]);
   });
 });

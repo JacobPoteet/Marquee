@@ -75,7 +75,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
         <AnimatePresence custom={kept}>
           {mode === "ink" ? (
             <motion.div key="ink" className="dp-ink" variants={INK} initial="away" animate="here" exit="gone">
-              {title && <em>{title}</em>}
+              {title && <em className={journal!.response ? "is-heading" : undefined}>{title}</em>}
               <Ink journal={journal!} onSave={() => void save()} />
             </motion.div>
           ) : (
@@ -123,6 +123,22 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
           {mode === "ink" && (
             <button type="button" className="dp-go dp-go-light" title="Ctrl+Enter" disabled={journal!.words === 0 || journal!.busy} onClick={() => void save()}>
               Save to Day One
+            </button>
+          )}
+          {mode === "ink" && info?.passage && (
+            // Pressed with the mouse, it leaves the caret where it was.
+            <button
+              type="button"
+              role="switch"
+              aria-checked={journal!.response}
+              className="dp-go dp-switch"
+              title="Head this entry with the passage’s title and quote the passage at the end"
+              disabled={journal!.busy}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => journal!.respond(!journal!.response)}
+            >
+              <span aria-hidden="true" />
+              Passage Response
             </button>
           )}
           {mode === "kept" && journal!.sent!.state === "refused" && (

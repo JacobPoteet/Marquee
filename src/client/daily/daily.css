@@ -455,6 +455,30 @@
 .dp-go-light { background: var(--color-ivory); color: var(--color-slate); }
 .dp-go-light:hover { background: #fff; }
 
+/* On or off, for this entry alone. */
+.dp-switch > span {
+  position: relative;
+  flex: none;
+  width: 2.5rem;
+  height: 1.4rem;
+  border-radius: 99rem;
+  background: rgb(250 249 245 / 0.28);
+  transition: background 0.5s ease;
+}
+
+.dp-switch > span::after {
+  content: "";
+  position: absolute;
+  inset: 0.2rem auto 0.2rem 0.2rem;
+  width: 1rem;
+  border-radius: 50%;
+  background: var(--color-ivory);
+  transition: transform 0.5s var(--calm);
+}
+
+.dp-switch[aria-checked="true"] > span { background: #a9bd84; }
+.dp-switch[aria-checked="true"] > span::after { transform: translateX(1.1rem); }
+
 .dp-go svg {
   width: 1.7rem;
   height: 1.7rem;
@@ -658,6 +682,10 @@
 }
 
 .is-quiet .dp-ink em { opacity: 0.4; }
+
+/* The title steps forward when it is going to head the entry. */
+.dp-ink em.is-heading { opacity: 1; }
+.is-quiet .dp-ink em.is-heading { opacity: 0.6; }
 
 /* What was written before fades as it rises, and clears again for reading
    once the pointer moves. */

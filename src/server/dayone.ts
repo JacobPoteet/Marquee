@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
+import type { Passage, Run as Words } from "../shared/daily.ts";
 import type { DayOneJournal } from "../shared/journal.ts";
 
 // Day One's own command line tool, @dayone/cli, which holds the sign-in and
@@ -21,7 +22,8 @@ const SYNC_MS = 10 * 60_000;
 
 export type Run = (args: string[], options?: { input?: string; timeout?: number }) => Promise<string>;
 
-export type Entry = { id: string; journal: string; at: string; zone: string; text: string; tag?: string };
+// `title` heads the entry and `passage` is quoted under the words.
+export type Entry = { id: string; journal: string; at: string; zone: string; text: string; tag?: string; title?: string; passage?: Passage };
 export type Queued = { id: string; status: string; problem: string | null };
 
 const journals = z.object({ items: z.array(z.looseObject({ id: z.string(), name: z.string().nullish() })) });
@@ -56,7 +58,7 @@ export class DayOne {
   async write(entry: Entry): Promise<string> {
     const args = ["entry", "write", "--journal-id", entry.journal, "--entry-id", entry.id, "--date", entry.at, "--time-zone", entry.zone, "--body-stdin"];
     if (entry.tag) args.push(`--tag=${entry.tag}`);
-    return read(written, await this.#run(args, { input: markdownOf(entry.text) })).outbox_id;
+    return read(written, await this.#run(args, { input: bodyOf(entry) })).outbox_id;
   }
 
   // What is still waiting to be sent, or was turned down.
@@ -75,6 +77,46 @@ export class DayOne {
     await this.#run(["outbox", "retry", "--id", id]);
   }
 }
+
+function bodyOf({ title, text, passage }: Entry): string {
+  return [title && `# ${plain(title.replace(/\s+/g, " ").trim())}`, markdownOf(text), passage && quoteOf(passage)].filter(Boolean).join("\n\n");
+}
+
+// The passage as one block quote, in the order the daily page shows it. Its
+// title is left out, since it heads the entry.
+export function quoteOf({ epigraph, source, body }: Passage): string {
+  const blocks = [...epigraph.map((runs) => ({ kind: "text", runs })), { kind: "text", runs: source }, ...body];
+  let quote = "";
+  let before = "";
+  for (const { kind, runs } of blocks) {
+    const words = runsOf(runs);
+    if (!words) continue;
+    // Day One's tool drops an empty line inside a quote, and the paragraphs
+    // would run together. A line that holds a space of its own stays.
+    if (before) quote += before === "item" && kind === "item" ? "\n" : "\n>\n> &nbsp;\n>\n";
+    quote += `> ${kind === "item" ? "- " : ""}${words}`;
+    before = kind;
+  }
+  return quote;
+}
+
+function runsOf(runs: readonly Words[]): string {
+  const words = runs
+    .map(({ text, italic }) => {
+      // Stars only work right against the words, so the spaces go outside.
+      const [, lead = "", inside = "", trail = ""] = /^(\s*)(.*?)(\s*)$/s.exec(text)!;
+      return italic && inside ? `${lead}*${plain(inside)}*${trail}` : lead + plain(inside) + trail;
+    })
+    .join("")
+    .replace(/[^\S\n]+/g, " ")
+    .trim()
+    .replace(/ ?\n\s*/g, "  \n> ");
+  // A paragraph that opens like a list is still a paragraph.
+  return words.replace(/^([-+])(?= )/, "\\$1").replace(/^(\d+)([.)])(?= )/, "$1\\$2");
+}
+
+// Printed words, with nothing in them left to mean Markdown.
+const plain = (text: string) => text.replace(/[\\`*_[\]<>#~=|&!]/g, "\\$&");
 
 // The CLI reads Markdown, where one line break is only a space and four
 // spaces make code. Someone typing a journal means neither.
