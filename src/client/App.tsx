@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, usePresence } from "motion/react";
 import { widgetId, type Widget, type WidgetState, type WidgetStates } from "../shared/schema.ts";
+import { catalogOf } from "../widgets/catalog.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
 import { engineName } from "../widgets/search/match.ts";
@@ -20,11 +21,13 @@ import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
 import { WallpaperPanel } from "./Wallpapers.tsx";
 import { SettingsButton, useDesktop, useDesktopEffects } from "./Settings.tsx";
+import { SetupSheet, useSetup } from "./Setup.tsx";
 
 export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
   const edit = useEdit(refresh);
   const config = state?.config ?? null;
+  const setup = useSetup(edit, state);
   useAwake();
 
   // The daily page and the opening come before the wall, which waits off the
@@ -113,9 +116,10 @@ export function App() {
         config={config}
         edit={edit}
         onBook={daily.refresh}
+        setup={setup}
         widgets={
           pageWidgets
-            ? { widgets: pageWidgets, states: widgets, hidden, turns: config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }, edit }
+            ? { widgets: pageWidgets, states: widgets, hidden, turns: config?.director?.spotlight === false ? null : { stay: config?.director?.stay ?? 15, clutter: config?.director?.clutter ?? "balanced" }, edit, setup }
             : null
         }
         wallpaper={
@@ -134,6 +138,7 @@ export function App() {
           />
         }
       />
+      <SetupSheet setup={setup} edit={edit} ready={onWall} />
       <DailyButton daily={daily} />
       {pageWidgets && <HabitsButton data={habitsOn(pageWidgets, widgets)} edit={edit} left={daily.on ? "4.5rem" : "2.5rem"} />}
       <DailyNote daily={daily} raised={tickers.length > 0} />
@@ -256,7 +261,7 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
   // The view draws at the size the wall gave the tile, which follows activity.
   const widget = place && place.size !== configured.size ? ({ ...configured, size: place.size } as Widget) : configured;
   const view = views[widget.type];
-  const title = widget.title ?? view.title;
+  const title = widget.title ?? (widget.type === "unready" ? catalogOf(widget.of)?.name : view.title);
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
   const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page, states };
@@ -333,7 +338,7 @@ function useNow(intervalMs: number): number {
 function ConfigErrors({ errors }: { errors: string[] }) {
   return (
     <div className="notice notice-error" role="alert">
-      <strong>dashboard.yaml has {errors.length === 1 ? "a problem" : `${errors.length} problems`}</strong>
+      <strong>Marquee cannot read dashboard.yaml, so this is the last good version</strong>
       <ul>
         {errors.map((error) => (
           <li key={error}>{error}</li>

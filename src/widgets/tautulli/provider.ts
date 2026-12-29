@@ -33,6 +33,9 @@ type Library = { section_type?: string; count?: string | number };
 export const tautulliProvider: Provider<Tautulli> = {
   every: (widget) => widget.every * 1000,
   secret: ["key"],
+  keys: [
+    { path: "key", env: "TAUTULLI_KEY", label: "Tautulli API key", from: "In Tautulli, open Settings, Web Interface and copy the API key." },
+  ],
   // Busy while anyone streams, and for 2 min after the last one stops.
   activity: {
     level: (_widget, data) => ((data as TautulliData).streams.length > 0 ? "active" : "quiet"),

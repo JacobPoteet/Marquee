@@ -10,6 +10,9 @@ type Homebridge = WidgetOf<"homebridge">;
 export const homebridgeProvider: Provider<Homebridge> = {
   every: (widget) => widget.every * 1000,
   secret: ["password"],
+  keys: [
+    { path: "password", env: "HOMEBRIDGE_PASSWORD", label: "Homebridge password", from: "The password of the Homebridge UI user named in this widget's settings. Leave it if the UI's login is off.", optional: true },
+  ],
   // Busy for two minutes after a door, window or lock changes; an alert while
   // one stays open or unlocked past `alert` minutes, or a sensor finds a leak,
   // smoke or carbon monoxide.

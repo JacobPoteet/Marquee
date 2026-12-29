@@ -23,6 +23,9 @@ export const protectProvider: Provider<Protect> = {
   every: (widget) => widget.every * 1000,
   next: (widget, data) => ((data as ProtectData).cameras.some((c) => c.event && live(c.event, Date.now())) ? FAST_MS : widget.every * 1000),
   secret: ["key"],
+  keys: [
+    { path: "key", env: "PROTECT_KEY", label: "UniFi API key", from: "In UniFi OS, open Settings, Control Plane, Integrations and make an API key." },
+  ],
   // An alert for two minutes after the doorbell rings; busy while a camera
   // sees what `motion` counts, and a minute after.
   activity: {

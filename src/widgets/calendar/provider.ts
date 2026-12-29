@@ -18,6 +18,17 @@ const NEWS_AHEAD = 12 * 60 * MIN;
 export const calendarProvider: Provider<Calendar> = {
   every: (widget) => widget.every * MIN,
   secret: ["calendars.*.url"],
+  keys: [
+    {
+      path: "calendars.*.url",
+      env: "CAL",
+      named: true,
+      label: "calendar address",
+      from: "In Google Calendar, open Settings, pick the calendar, and copy its Secret address in iCal format. Any other calendar's ICS address works too.",
+      link: "https://calendar.google.com/calendar/r/settings",
+      failed: (data) => ((data as CalendarData).failed.length > 0 ? `No answer from ${(data as CalendarData).failed.join(", ")}` : null),
+    },
+  ],
   async fetch(widget, signal) {
     // A day either side of the days shown, so a screen in another time zone
     // than the server still finds its own today.

@@ -26,6 +26,10 @@ const HOT = 0.9;
 export const proxmoxProvider: Provider<Proxmox> = {
   every: (widget) => widget.every * 1000,
   secret: ["token_secret", "token_id"],
+  keys: [
+    { path: "token_id", env: "PROXMOX_TOKEN_ID", label: "Proxmox token ID", from: "In Proxmox, open Datacenter, Permissions, API Tokens and add one with the PVEAuditor role on /. Its ID looks like marquee@pve!wall.", plain: true },
+    { path: "token_secret", env: "PROXMOX_TOKEN_SECRET", label: "Proxmox token secret", from: "Proxmox shows the secret once, as you make the token." },
+  ],
   // CPU or memory above 90% for 5 min, until 2 min under.
   activity: {
     level: (_widget, data) => {

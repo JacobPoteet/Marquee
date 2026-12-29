@@ -5,10 +5,12 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.ts";
 import { Daily } from "./daily.ts";
 import { EditGate, MIN_CODE_LENGTH } from "./edit-gate.ts";
+import { EnvFile } from "./env-file.ts";
 import { Habits } from "./habits.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
 import { WidgetRuntime } from "./runtime.ts";
 import { Journal } from "./journal.ts";
+import { Setup } from "./setup.ts";
 import { ConfigStore } from "./store.ts";
 import { habitsProvider } from "../widgets/habits/provider.ts";
 import { providers } from "../widgets/providers.ts";
@@ -28,9 +30,9 @@ const desktop = process.env.MARQUEE_DESKTOP === "1";
 const root = resolve(import.meta.dirname, "../..");
 const home = resolveHome(process.env, process.cwd());
 
-if (desktop) for (const file of seedHome(home, root)) console.log(`Created ${file}`);
-const envFile = join(home, ".env");
-if (existsSync(envFile)) process.loadEnvFile(envFile);
+const made = desktop ? seedHome(home, root) : [];
+for (const file of made) console.log(`Created ${file}`);
+const envFile = new EnvFile(join(home, ".env"), process.env);
 
 // In dev, PORT is the page's port (Vite's) and the API takes the one
 // tools/dev.ts found free, so the two never collide.
@@ -44,12 +46,13 @@ const config = pickConfig(home, root, process.env);
 if (config.example) console.warn("No config/dashboard.yaml yet; showing config.example/dashboard.yaml.");
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
 
-const store = new ConfigStore(config.path, process.env);
+const store = new ConfigStore(config.path, process.env, { keep: !config.example });
 const state = await store.reload();
 store.watch();
 
 console.log(`Marquee ${version} reading ${relative(process.cwd(), config.path) || config.path}`);
 for (const error of state.errors) console.warn(`  config: ${error}`);
+for (const problem of store.problems) console.warn(`  config: ${problem.note}`);
 
 const clientRoot = dev ? null : join(root, "dist", "client");
 if (clientRoot && !existsSync(clientRoot)) {
@@ -73,7 +76,13 @@ store.subscribe((_, next) => runtime.apply(next));
 const daily = new Daily(store, !config.example);
 const journal = new Journal(store, daily, { own: !config.example });
 journal.start().catch((error: unknown) => console.warn(`journal: ${error instanceof Error ? error.message : "cannot be read"}`));
-const app = createApp({ store, gate, runtime, daily, habits, journal, version, clientRoot });
+const setup = new Setup(store, envFile, { own: !config.example, fresh: made.some((file) => file === config.path), onKey: () => gate.setCode(process.env.MARQUEE_EDIT_CODE) });
+// A key or the edit code changed by hand in .env counts at once too.
+envFile.watch(() => {
+  gate.setCode(process.env.MARQUEE_EDIT_CODE);
+  void store.reload();
+});
+const app = createApp({ store, gate, runtime, daily, habits, journal, setup, held: (name) => Boolean(process.env[name]), version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

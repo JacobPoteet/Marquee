@@ -295,6 +295,22 @@ number-flow-react::part(number) {
   color: var(--tile-sub);
 }
 
+/* A widget that waits for a key or a setting is not in trouble, so it keeps the
+   tile's own ink. */
+.tile-needs {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.tile-needs { cursor: pointer; }
+.tile-needs .tile-problem-head { font-size: min(2rem, 12cqw); color: var(--tile-ink); }
+.tile-needs .tile-problem-reason { font-size: min(0.95rem, 7cqw); }
+button.tile-needs .tile-problem-reason { text-decoration: underline; text-underline-offset: 0.15em; }
+
 .tile-waiting {
   margin-top: auto;
   font-family: var(--font-serif);
@@ -621,6 +637,19 @@ number-flow-react::part(number) {
   stroke-linejoin: round;
 }
 
+/* Something in Setup to look at: the gear stays up, faint, with a dot. */
+.wants-look::after {
+  content: "";
+  position: absolute;
+  top: -0.05rem;
+  right: -0.05rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-clay-light);
+  box-shadow: 0 0 0 2px var(--color-ivory);
+}
+
 /* The near layer (useAwake.ts): controls that show only while someone is at
    the screen, or while one of them has keyboard focus. */
 .near {
@@ -635,6 +664,9 @@ number-flow-react::part(number) {
   opacity: 1;
   pointer-events: auto;
 }
+
+.near.wants-look { opacity: 0.6; }
+:root[data-awake] .near.wants-look { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .near { transition: none; }
@@ -5440,6 +5472,87 @@ number-flow-react::part(number) {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+/* Setup (Setup.tsx): keys, notes and the sheet that walks through them. */
+.su-keys,
+.su-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.su-key,
+.su-notes li {
+  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.su-notes li {
+  font-size: 0.95rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.su-label { font-weight: 700; }
+
+.su-used {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--color-grey-600);
+}
+
+.su-state {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-grey-600);
+  white-space: nowrap;
+}
+
+.su-state.is-saved { color: var(--color-olive); }
+.su-state.is-missing { color: var(--color-clay); }
+
+.su-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.su-key .su-form { padding: 0.6rem 0.3rem 0.3rem 0; }
+
+.su-link {
+  font-weight: 600;
+  color: var(--color-slate);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.su-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-grey-600);
+}
+
+.su-type {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.6rem 0.9rem;
+  border: 1.5px solid transparent;
+  border-radius: 0.9rem;
+  background: #fff;
+  color: var(--color-slate);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.su-type:hover,
+.su-type:focus-visible { border-color: var(--color-slate); }
 
 .st-hours {
   display: flex;

@@ -21,6 +21,7 @@ import { Qbittorrent } from "./qbittorrent/View.tsx";
 import { Sports, SportsAside, SportsTeams } from "./sports/View.tsx";
 import { Stocks, StocksAside, StocksSymbols } from "./stocks/View.tsx";
 import { Tautulli, TautulliSummary } from "./tautulli/View.tsx";
+import { UnreadyTile } from "./UnreadyTile.tsx";
 import { Weather } from "./weather/View.tsx";
 
 // What every widget view receives. `state` is present only for widgets with a
@@ -81,4 +82,5 @@ export const views: { [T in WidgetType]: View<T> } = {
   github: { component: Github, aside: GithubSummary, title: "GitHub" },
   lunchspecial: { component: LunchSpecial, aside: LunchSummary, title: "Lunch Special" },
   habits: { component: Habits, aside: HabitsAside, title: "Every day" },
+  unready: { component: UnreadyTile, ownsState: true },
 };

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { dailySchema } from "../shared/daily.ts";
 import { readFileSync } from "node:fs";
-import { yamlProblem, parseConfig, substituteEnv } from "./config.ts";
+import { yamlProblem, parseConfig, readConfig, substituteEnv } from "./config.ts";
+import { ConfigStore } from "./store.ts";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const minimal = `
 pages:
@@ -9,6 +13,95 @@ pages:
     widgets:
       - type: clock
 `;
+
+// A file that asks for more than this version has, or is missing something.
+function read(text: string, env: Record<string, string> = {}) {
+  const reading = readConfig(text, env);
+  if (!reading.ok) throw new Error(reading.errors.join("; "));
+  return { ...reading, widgets: reading.config.pages[0]!.widgets, notes: reading.problems.map((problem) => problem.note) };
+}
+
+describe("readConfig", () => {
+  it("keeps a widget no version has in its place, off the wall, and runs the rest", () => {
+    const { widgets, notes } = read(`pages: [{ name: Home, widgets: [{ type: clock }, { type: toaster, api_key: abc123 }, { type: search }] }]`);
+    expect(widgets.map((widget) => widget.type)).toEqual(["clock", "unready", "search"]);
+    expect(widgets[1]).toMatchObject({ of: "toaster", why: "unknown", show: "off", given: {} });
+    expect(notes).toEqual(["This version of Marquee has no widget called \u201ctoaster\u201d. It may need a newer one."]);
+    expect(JSON.stringify([widgets, notes])).not.toContain("abc123");
+  });
+
+  it("guesses at a slip of the hand", () => {
+    expect(read(`pages: [{ name: Home, widgets: [{ type: tautuli }, { type: clock, sise: large }] }]`).notes).toEqual([expect.stringContaining("Did you mean tautulli?"), expect.stringContaining("Did you mean size?")]);
+  });
+
+  it("falls back to a setting's default when it cannot use the value", () => {
+    const { widgets, config, notes } = read(minimal.replace("type: clock", "type: clock\n        size: huge\n        format: 24h") + "theme: sepia\ndirector: { gap: soon, idle: 5 }\n");
+    expect(widgets[0]).toMatchObject({ type: "clock", size: "large", format: "24h" });
+    expect(config).toMatchObject({ theme: "light", director: { gap: 20, idle: 5 } });
+    expect(notes).toHaveLength(3);
+  });
+
+  it("holds a widget back for its key alone, and keeps its settings for the form", () => {
+    const { widgets, clientConfig, problems } = read(`pages: [{ name: Home, widgets: [{ type: github, size: wide, hide: [private], token: "\${GITHUB_TOKEN}" }, { type: clock }] }]`);
+    expect(widgets[0]).toMatchObject({ type: "unready", of: "github", why: "keys", text: "Needs your GitHub token", size: "wide", show: "always", given: { hide: ["private"], stale_days: 14 } });
+    expect(widgets[1]).toMatchObject({ type: "clock" });
+    expect(problems.map((problem) => problem.kind)).toEqual(["key"]);
+    expect(clientConfig.pages[0]!.widgets[0]).toEqual(widgets[0]);
+  });
+
+  it("asks for the key of one part of a widget, rather than drop the part", () => {
+    const { widgets, problems } = read(`pages: [{ name: Home, widgets: [{ type: arr, sonarr: { url: "http://s.lan" }, radarr: { url: "http://r.lan", key: r } }] }]`);
+    expect(widgets[0]).toMatchObject({ why: "keys", text: "Needs your Sonarr API key" });
+    expect(problems.map((problem) => problem.kind)).toEqual(["key"]);
+  });
+
+  it("treats a key left out, or blank in .env, as one still to come", () => {
+    const text = (key: string) => `pages: [{ name: Home, widgets: [{ type: tautulli, url: "http://t.lan"${key} }] }]`;
+    expect(read(text("")).widgets[0]).toMatchObject({ why: "keys", text: "Needs your Tautulli API key" });
+    expect(read(text(', key: "${K}"'), { K: "" }).widgets[0]).toMatchObject({ why: "keys", text: "Needs your Tautulli API key" });
+  });
+
+  it("never sends a secret to a screen from a widget that cannot run", () => {
+    const { widgets, clientConfig } = read(`pages: [{ name: Home, widgets: [{ type: arr, days: 99, sonarr: { url: "http://s.lan", key: plain-secret, kee: typo-secret }, radarr: { url: "http://r.lan", key: "\${R}" } }, { type: qbittorrent, clients: [{ url: nonsense, username: admin-secret, password: "\${QB}" }] }] }]`, { QB: "env-secret" });
+    expect(widgets.map((widget) => widget.type)).toEqual(["unready", "unready"]);
+    const sent = JSON.stringify(clientConfig);
+    for (const secret of ["plain-secret", "typo-secret", "admin-secret", "env-secret"]) expect(sent).not.toContain(secret);
+  });
+
+  it("says what is wrong with a setting that has no default", () => {
+    expect(read(`pages: [{ name: Home, widgets: [{ type: pihole }, { type: pihole, url: nope }] }]`).widgets).toMatchObject([
+      { why: "value", text: "Needs its address" },
+      { why: "value", text: "url: Invalid URL" },
+    ]);
+  });
+
+  it("gives up only on a file that is no dashboard", () => {
+    for (const text of ["pages: [", "", "title: Mine", "pages: []", "pages: [3]"]) expect(readConfig(text, {}).ok, text).toBe(false);
+  });
+});
+
+describe("ConfigStore", () => {
+  const start = async (text: string, dir = mkdtempSync(join(tmpdir(), "marquee-store-"))) => {
+    writeFileSync(join(dir, "dashboard.yaml"), text);
+    const store = new ConfigStore(join(dir, "dashboard.yaml"), {}, { keep: true });
+    await store.reload();
+    return { store, dir };
+  };
+
+  it("starts on the last good file while this one is broken", async () => {
+    const { dir } = await start(minimal);
+    const { store } = await start("pages: [", dir);
+    expect(store.state.config?.pages[0]?.name).toBe("Home");
+    expect(store.state.errors[0]).toMatch(/^YAML:/);
+  });
+
+  it("edits a file that has problems, but adds none", async () => {
+    const { store } = await start(minimal.replace("- type: clock", "- type: toaster\n      - type: clock"));
+    expect(store.problems).toHaveLength(1);
+    expect(await store.edit((text) => ({ ok: true, text: text.replace("- type: clock", "- { type: clock, size: wide }") }))).toEqual({ ok: true });
+    expect(await store.edit((text) => ({ ok: true, text: text.replace("wide", "huge") }))).toMatchObject({ ok: false, error: expect.stringContaining("Clock: size") });
+  });
+});
 
 describe("parseConfig", () => {
   it("fills defaults for a minimal file", () => {

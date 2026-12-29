@@ -3,11 +3,14 @@ import { CLUTTER, widgetId, type Clutter, type Widget, type WidgetStates } from 
 import type { Field, FieldValue, Fields, ShowMode, WidgetFields } from "../shared/fields.ts";
 import { views, type EditorProps } from "../widgets/views.ts";
 import { useUnlock } from "../widgets/EditSheet.tsx";
+import { catalogOf } from "../widgets/catalog.ts";
+import { AddWidget } from "./AddWidget.tsx";
+import { KeyList, type SetupState } from "./Setup.tsx";
 import type { EditApi } from "./useEdit.ts";
 
 // The settings window's Widgets tab: every widget on the page, switched
-// always, standby or off, dragged into the order the wall packs them in, and
-// each one's settings. It is behind the edit code, and every change lands in
+// always, standby or off, dragged into the order the wall packs them in, a way
+// to add one, and each one's settings and keys. It is behind the edit code, and every change lands in
 // dashboard.yaml.
 
 export type WidgetsProps = {
@@ -19,6 +22,7 @@ export type WidgetsProps = {
   // the wall, or null while the config has turns switched off.
   turns: { stay: number; clutter: Clutter } | null;
   edit: EditApi;
+  setup: SetupState;
 };
 
 // The list stays shut until this browser has entered the edit code.
@@ -38,7 +42,8 @@ export function WidgetsPanel(props: WidgetsProps & Opened) {
 }
 
 // The widget whose own settings are open, by its place on the page.
-type Opened = { settings: number | null; onSettings: (index: number | null) => void };
+// `adding` is the list of types to add, or the form for one of them.
+type Opened = { settings: number | null; onSettings: (index: number | null) => void; adding: string | true | null; onAdding: (adding: string | true | null) => void };
 
 const MODES: { mode: ShowMode; label: string }[] = [
   { mode: "always", label: "Always" },
@@ -55,9 +60,12 @@ const CLUTTERS: Record<Clutter, { label: string; about: string }> = {
   full: { label: "Full", about: "As many standby tiles as fit." },
 };
 
-const nameOf = (widget: Widget) => widget.title ?? views[widget.type].title ?? `${widget.type.charAt(0).toUpperCase()}${widget.type.slice(1)}`;
+// The type the file gives, for a widget that cannot run yet as well.
+const typeOf = (widget: Widget): string => (widget.type === "unready" ? widget.of : widget.type);
+const viewOf = (widget: Widget) => views[(widget.type === "unready" && widget.of in views ? widget.of : widget.type) as Widget["type"]];
+const nameOf = (widget: Widget) => widget.title ?? viewOf(widget).title ?? catalogOf(typeOf(widget))?.name ?? typeOf(widget);
 
-function WidgetMenu({ widgets, states, hidden, turns, edit, settings, onSettings }: WidgetsProps & Opened) {
+function WidgetMenu({ widgets, states, hidden, turns, edit, setup, settings, onSettings, adding, onAdding }: WidgetsProps & Opened) {
   const [forms, setForms] = useState<WidgetFields[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,6 +118,20 @@ function WidgetMenu({ widgets, states, hidden, turns, edit, settings, onSettings
     void run(index, { op: "move", index: at }).then((problem) => !problem && setFocus(at));
   };
 
+  if (adding !== null) {
+    return (
+      <AddWidget
+        first={adding === true ? null : adding}
+        edit={edit}
+        onBack={() => onAdding(null)}
+        onAdded={() => {
+          onAdding(null);
+          onSettings(widgets.length);
+        }}
+      />
+    );
+  }
+
   if (settings !== null && widgets[settings]) {
     return (
       <WidgetSettings
@@ -120,6 +142,7 @@ function WidgetMenu({ widgets, states, hidden, turns, edit, settings, onSettings
         states={states}
         form={forms?.[settings] ?? null}
         edit={edit}
+        setup={setup}
         onBack={() => onSettings(null)}
       />
     );
@@ -172,27 +195,34 @@ function WidgetMenu({ widgets, states, hidden, turns, edit, settings, onSettings
                 <span className="wm-title">{name}</span>
                 <span className="wm-status">{statusOf(widget, index, widgets, states, hidden)}</span>
               </span>
-              <span className="wm-modes" role="group" aria-label={`Show ${name}`}>
-                {MODES.map(({ mode, label }) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`wm-mode${widget.show === mode ? " is-on" : ""}`}
-                    aria-pressed={widget.show === mode}
-                    disabled={busy}
-                    onClick={() => widget.show !== mode && void run(index, { op: "show", show: mode })}
-                  >
-                    {label}
+              {!(widget.type === "unready" && widget.why === "unknown") && (
+                <>
+                  <span className="wm-modes" role="group" aria-label={`Show ${name}`}>
+                    {MODES.map(({ mode, label }) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        className={`wm-mode${widget.show === mode ? " is-on" : ""}`}
+                        aria-pressed={widget.show === mode}
+                        disabled={busy}
+                        onClick={() => widget.show !== mode && void run(index, { op: "show", show: mode })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </span>
+                  <button type="button" className="pill wm-open" onClick={() => onSettings(index)} aria-label={`${name} settings`}>
+                    Settings
                   </button>
-                ))}
-              </span>
-              <button type="button" className="pill wm-open" onClick={() => onSettings(index)} aria-label={`${name} settings`}>
-                Settings
-              </button>
+                </>
+              )}
             </li>
           );
         })}
       </ol>
+      <button type="button" className="pill pill-dashed wm-add" onClick={() => onAdding(true)}>
+        Add a widget
+      </button>
       {turns && widgets.some((widget) => widget.show === "standby") && (
         <div className="wm-turns">
           <div className="wm-stay">
@@ -232,6 +262,7 @@ function WidgetMenu({ widgets, states, hidden, turns, edit, settings, onSettings
 
 // A line under each name saying where the tile is now.
 export function statusOf(widget: Widget, index: number, widgets: readonly Widget[], states: WidgetStates, hidden: ReadonlySet<number>): string {
+  if (widget.type === "unready" && (widget.show !== "off" || widget.why === "unknown")) return widget.text;
   if (widget.show === "off") return "Off the wall";
   const shown = !hidden.has(index);
   if (widget.show === "standby") {
@@ -256,6 +287,7 @@ type SettingsProps = {
   states: WidgetStates;
   form: WidgetFields | null;
   edit: EditApi;
+  setup: SetupState;
   onBack: () => void;
 };
 
@@ -263,15 +295,19 @@ type SettingsProps = {
 // controls, or a row of controls per row.
 type DraftPlain = string | boolean;
 type DraftRecord = Record<string, DraftPlain>;
-type DraftValue = DraftPlain | DraftRecord | DraftRecord[];
+export type DraftValue = DraftPlain | DraftRecord | DraftRecord[];
 type Draft = Record<string, DraftValue>;
 
 // One widget's settings, built from its schema. A field left empty goes back
 // to its default; a field set in .env shows locked.
-function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: SettingsProps) {
+function WidgetSettings({ widget, index, widgets, states, form, edit, setup, onBack }: SettingsProps) {
   const name = nameOf(widget);
-  const view = views[widget.type];
-  const values = widget as unknown as Record<string, unknown>;
+  const view = viewOf(widget);
+  // One that cannot run yet has no editor of its own to open: its form holds
+  // what the file says so far.
+  const editor = widget.type === "unready" ? undefined : view.editor;
+  const values = widget.type === "unready" ? widget.given : (widget as unknown as Record<string, unknown>);
+  const keys = (setup.info?.keys ?? []).filter((key) => key.widget === index);
   const initial = (field: Field): DraftValue => draftOf(field, values[field.key]);
   const [draft, setDraft] = useState<Draft>({});
   const [error, setError] = useState<string | null>(null);
@@ -280,7 +316,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: 
   const [editing, setEditing] = useState(false);
 
   // The widget's own editor covers its key, such as stocks' symbols.
-  const fields = (form?.fields ?? []).filter((field) => ((field.key !== "replaces" && field.key !== "rotate") || widget.show === "standby") && field.key !== view.editor?.key);
+  const fields = (form?.fields ?? []).filter((field) => ((field.key !== "replaces" && field.key !== "rotate") || widget.show === "standby") && field.key !== editor?.key);
   const changed = fields.filter((field) => field.key in draft && JSON.stringify(draft[field.key]) !== JSON.stringify(initial(field)));
 
   const save = async (event: FormEvent) => {
@@ -308,8 +344,8 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: 
   };
 
   // Keys the widget's own editor covers need no pointer to the file.
-  const elsewhere = (form?.elsewhere ?? []).filter((key) => key !== view.editor?.key);
-  const Editor = view.editor?.component as ComponentType<EditorProps<Widget["type"]>> | undefined;
+  const elsewhere = (form?.elsewhere ?? []).filter((key) => key !== editor?.key);
+  const Editor = editor?.component as ComponentType<EditorProps<Widget["type"]>> | undefined;
 
   return (
     <>
@@ -322,6 +358,12 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: 
           <p className="sheet-text">Loading the settings</p>
         ) : (
           <div className="wm-fields">
+            {widget.type === "unready" && widget.why === "value" && <p className="sheet-error wm-wide">{widget.text}</p>}
+            {keys.length > 0 && (
+              <div className="wm-wide">
+                <KeyList keys={keys} setup={setup} edit={edit} />
+              </div>
+            )}
             {fields.map((field) =>
               field.key === "replaces" ? (
                 <Replaces
@@ -346,7 +388,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: 
         {Editor && (
           <div className="wm-editors">
             <button type="button" className="pill" onClick={() => setEditing(true)}>
-              {view.editor!.label}
+              {editor!.label}
             </button>
           </div>
         )}
@@ -367,7 +409,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, onBack }: 
   );
 }
 
-function FieldRow({ id, field, value, onChange }: { id: string; field: Field; value: DraftValue; onChange: (value: DraftValue) => void }) {
+export function FieldRow({ id, field, value, onChange }: { id: string; field: Field; value: DraftValue; onChange: (value: DraftValue) => void }) {
   if (field.locked) {
     return (
       <div className={`wm-field${field.kind === "group" || field.kind === "rows" ? " wm-wide" : ""}`}>
@@ -557,9 +599,9 @@ function RowsField({ id, field, value, onChange }: { id: string; field: Field; v
 function Replaces({ index, widgets, value, onChange }: { index: number; widgets: readonly Widget[]; value: string[]; onChange: (next: string[]) => void }) {
   const choices = widgets.flatMap((widget, at) => {
     if (at === index || widget.show !== "always") return [];
-    const shared = widgets.filter((other) => other.type === widget.type).length > 1;
-    const key = shared && widget.title ? widget.title : widget.type;
-    return [{ key, name: nameOf(widget), matches: (entry: string) => entry === widget.type || entry === widget.title }];
+    const shared = widgets.filter((other) => typeOf(other) === typeOf(widget)).length > 1;
+    const key = shared && widget.title ? widget.title : typeOf(widget);
+    return [{ key, name: nameOf(widget), matches: (entry: string) => entry === typeOf(widget) || entry === widget.title }];
   });
   const rank = (choice: (typeof choices)[number]) => value.findIndex(choice.matches);
   return (
@@ -606,7 +648,7 @@ function recordOf(field: Field, value: unknown): DraftRecord {
   return Object.fromEntries(field.fields!.map((inner) => [inner.key, draftOf(inner, record[inner.key] ?? (inner.follows && record[inner.follows])) as DraftPlain]));
 }
 
-const blankRecord = (field: Field): DraftRecord => recordOf(field, {});
+export const blankRecord = (field: Field): DraftRecord => recordOf(field, {});
 
 // What the form sends for a field: null goes back to the default. Undefined
 // means a number field holds something that is not one.
@@ -620,7 +662,8 @@ export function valueOf(field: Field, draft: DraftValue): FieldValue | undefined
     for (const row of draft as DraftRecord[]) {
       const record = recordValue(field, row);
       if (!record) return undefined;
-      if (Object.keys(record).length) rows.push(record);
+      // A row with nothing to show may still hold a key.
+      if (Object.keys(record).length || field.keyed) rows.push(record);
     }
     return rows.length || !field.optional ? rows : null;
   }

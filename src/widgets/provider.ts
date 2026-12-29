@@ -23,6 +23,9 @@ export type Provider<W extends Widget = Widget> = {
   // nested `sonarr.key`, or `clients.*.password` for every item of a list.
   // Values written as ${NAME} are stripped too, whatever their key.
   secret?: readonly string[];
+  // How to come by each path in `secret`, so Marquee can ask for it, test it
+  // and keep it in .env. A test fails for a secret with no entry here.
+  keys?: readonly KeyNeed[];
   // Files the tile shows that need a credential to fetch, such as posters
   // behind an API key. A screen asks for /api/widgets/<id>/assets/<name>,
   // and the provider fetches it with the widget's own credentials. Return
@@ -57,6 +60,29 @@ export type Provider<W extends Widget = Widget> = {
   // the night. Asked only as the page opens, so it may call upstream, or read
   // what `memory` kept.
   recap?: (widget: W, night: { since: number; until: number; data: unknown; memory: Map<string, unknown>; signal: AbortSignal }) => Recap[] | Promise<Recap[]>;
+};
+
+// One credential a widget takes.
+export type KeyNeed = {
+  // As in `secret`.
+  path: string;
+  // The name it is kept under in .env. With `named`, the name of the row it
+  // sits in follows, as in CAL_HOME.
+  env: string;
+  named?: boolean;
+  // Follows "your": "GitHub token".
+  label: string;
+  // Where to get it, in a sentence or two, and the page that has it.
+  from: string;
+  link?: string;
+  // The widget runs without it.
+  optional?: boolean;
+  // Not hidden as it is typed, such as a username.
+  plain?: boolean;
+  // What is wrong with this key, from data the widget fetched with it, for a
+  // widget that shows the rest when one part fails. `path` is where the key
+  // sits, with the row's number in place of `*`.
+  failed?: (data: unknown, path: string[]) => string | null;
 };
 
 export type News = { key: string; quiet?: boolean };

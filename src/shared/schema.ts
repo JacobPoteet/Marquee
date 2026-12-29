@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { WidgetState } from "../widgets/provider.ts";
-import { widgetSchema } from "../widgets/schemas.ts";
+import { widgetSchema, type Widget } from "../widgets/schemas.ts";
 import { dailySchema } from "./daily.ts";
 
 // The shape of dashboard.yaml. The server validates the file against it, and
@@ -98,11 +98,14 @@ export const configSchema = z.object({
 });
 
 export type Clutter = (typeof CLUTTER)[number];
-export type DashboardConfig = z.infer<typeof configSchema>;
+// As the server reads it: a widget that cannot run yet keeps its place on the
+// page as an `unready` one, which the file itself never holds.
+export type DashboardConfig = Omit<z.infer<typeof configSchema>, "pages"> & { pages: { name: string; widgets: Widget[] }[] };
 
 // What GET /api/config returns and what the `config` SSE event carries.
-// `errors` lists what is wrong with the file on disk. When the file breaks
-// after a good load, `config` keeps the last good version so the screen stays up.
+// `errors` says why the file on disk cannot be read at all, such as broken
+// YAML; `config` then keeps the last good version so the screen stays up. A
+// part of it Marquee cannot use is no error: /api/setup has a note of it.
 // This copy has every secret stripped; only the server holds the full config.
 export type ConfigState = {
   config: DashboardConfig | null;

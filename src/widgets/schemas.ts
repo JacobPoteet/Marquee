@@ -18,13 +18,16 @@ import { sportsSchema } from "./sports/schema.ts";
 import { stocksSchema } from "./stocks/schema.ts";
 import { tautulliSchema } from "./tautulli/schema.ts";
 import { weatherSchema } from "./weather/schema.ts";
+import type { Unready } from "./unready.ts";
 
 // Every widget type's config schema. Adding a widget: make its folder under
 // src/widgets/<type>/ with schema.ts and View.tsx (and provider.ts if it
-// fetches data), then list it here, in providers.ts if it has one, and in views.ts.
+// fetches data), then list it here, in catalog.ts, in providers.ts if it has a
+// provider, and in views.ts.
 export const widgetSchema = z.discriminatedUnion("type", [clockSchema, bookmarksSchema, homelabSchema, arrSchema, qbittorrentSchema, tautulliSchema, piholeSchema, proxmoxSchema, weatherSchema, stocksSchema, newsSchema, searchSchema, homebridgeSchema, protectSchema, sportsSchema, calendarSchema, githubSchema, lunchspecialSchema, habitsSchema]);
 
-export type Widget = z.infer<typeof widgetSchema>;
+// What a page holds: a widget as its schema reads it, or one that cannot run yet.
+export type Widget = z.infer<typeof widgetSchema> | Unready;
 export type WidgetType = Widget["type"];
 export type WidgetOf<T extends WidgetType> = Extract<Widget, { type: T }>;
 
