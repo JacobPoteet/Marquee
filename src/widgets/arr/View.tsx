@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import { ADDED_MS, type AppResult, type ArrData, type Upcoming } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { Num } from "../Num.tsx";
 import { motion } from "motion/react";
 import { press } from "../press.tsx";
+import { useNow } from "../../client/useNow.ts";
 
 // One big number, or why there isn't one.
 type Stat = { app: string; url: string; label: string; value: number } | { app: string; url: string; error: string };
@@ -19,7 +19,9 @@ function stat<T>(app: string, url: string, label: string, result: AppResult<T>, 
 // hour after an import the whole tile becomes the list of what was added.
 export function Arr({ widget, state }: ViewProps<"arr">) {
   const data = state?.data as ArrData | undefined;
-  const now = useNow();
+  // A minute at a time, so the list gives way to the numbers once its
+  // imports are half an hour old.
+  const now = useNow(60_000);
   if (!data) return null;
 
   const added = (data.added ?? []).filter((item) => now - Date.parse(item.at) < ADDED_MS);
@@ -82,17 +84,6 @@ function summary(data: ArrData): string {
   if (parts.length === 0) return "Nothing wanted or queued";
   const text = parts.join(", ");
   return text[0]!.toUpperCase() + text.slice(1);
-}
-
-// The clock the tile reads, a minute at a time, so "4 min ago" moves on and
-// the list gives way to the numbers once its imports are half an hour old.
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
 }
 
 // What Sonarr and Radarr imported in the last half hour, in place of the

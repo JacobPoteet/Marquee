@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { HomelabData, ServiceStatus } from "./schema.ts";
 import { useFit } from "../useFit.ts";
 import { motion } from "motion/react";
 import { arrive, press } from "../press.tsx";
 import { transition } from "../../client/springs.ts";
+import { useNow } from "../../client/useNow.ts";
 
 type Service = ViewProps<"homelab">["widget"]["services"][number];
 type Row = { service: Service; status: ServiceStatus | undefined };
@@ -79,13 +80,4 @@ function ServiceIcon({ service }: { service: Service }) {
   if (!service.icon || failed) return null;
   const src = /^https?:\/\//.test(service.icon) ? service.icon : `/api/icons/${encodeURIComponent(service.icon)}`;
   return <img className="lab-icon" src={src} alt="" loading="lazy" onError={() => setFailed(true)} />;
-}
-
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }

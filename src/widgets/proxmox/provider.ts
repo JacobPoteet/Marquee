@@ -1,5 +1,4 @@
-import https from "node:https";
-import http from "node:http";
+import { json, request, under } from "../net.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { ProxmoxData } from "./schema.ts";
@@ -87,53 +86,11 @@ export function summarise(resources: Resource[], storageName?: string): ProxmoxD
   };
 }
 
-// node:https rather than fetch, so a self-signed certificate can be allowed
-// for this one request without turning checks off for the whole process.
-function get<T>(widget: Proxmox, path: string, signal: AbortSignal): Promise<T> {
-  const base = widget.url.endsWith("/") ? widget.url : `${widget.url}/`;
-  const url = new URL(path, base);
-  const client = url.protocol === "https:" ? https : http;
-  return new Promise((resolve, reject) => {
-    const request = client.request(
-      url,
-      {
-        method: "GET",
-        signal,
-        rejectUnauthorized: widget.verify_tls,
-        headers: { authorization: `PVEAPIToken=${widget.token_id}=${widget.token_secret}`, accept: "application/json" },
-      },
-      (response) => {
-        // The line dropped part way through the answer.
-        response.on("error", reject);
-        let body = "";
-        response.setEncoding("utf8");
-        response.on("data", (chunk: string) => {
-          body += chunk;
-        });
-        response.on("end", () => {
-          const status = response.statusCode ?? 0;
-          if (status === 401) return reject(new Error("Token refused: check token_id and token_secret"));
-          if (status === 403) return reject(new Error("Token lacks permission: give it PVEAuditor on /"));
-          if (status < 200 || status >= 300) return reject(new Error(`Answered ${status}${response.statusMessage ? `: ${response.statusMessage}` : ""}`));
-          try {
-            resolve((JSON.parse(body) as { data: T }).data);
-          } catch {
-            reject(new Error("Answered with something other than JSON"));
-          }
-        });
-      },
-    );
-    request.on("error", (error: Error & { code?: string }) => {
-      if (signal.aborted) return reject(new Error("No answer in time"));
-      const reason: Record<string, string> = {
-        ECONNREFUSED: "Refused the connection",
-        ENOTFOUND: "Name not found",
-        DEPTH_ZERO_SELF_SIGNED_CERT: "Self-signed certificate; set verify_tls: false",
-        SELF_SIGNED_CERT_IN_CHAIN: "Self-signed certificate; set verify_tls: false",
-        UNABLE_TO_VERIFY_LEAF_SIGNATURE: "Certificate not trusted; set verify_tls: false",
-      };
-      reject(new Error(reason[error.code ?? ""] ?? error.message ?? "Request failed"));
-    });
-    request.end();
-  });
+async function get<T>(widget: Proxmox, path: string, signal: AbortSignal): Promise<T> {
+  const headers = { authorization: `PVEAPIToken=${widget.token_id}=${widget.token_secret}`, accept: "application/json" };
+  const answer = await request(under(widget.url, path), { headers, verify: widget.verify_tls, signal });
+  if (answer.status === 401) throw new Error("Token refused: check token_id and token_secret");
+  if (answer.status === 403) throw new Error("Token lacks permission: give it PVEAuditor on /");
+  if (answer.status < 200 || answer.status >= 300) throw new Error(`Answered ${answer.status}${answer.reason ? `: ${answer.reason}` : ""}`);
+  return json<{ data: T }>(answer).data;
 }

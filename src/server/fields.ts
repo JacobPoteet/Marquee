@@ -3,7 +3,7 @@ import { isAlias, isMap, isScalar, isSeq, parseDocument, YAMLSeq, type Document,
 import { providers } from "../widgets/providers.ts";
 import { widgetTypes, type WidgetType } from "../widgets/schemas.ts";
 import { catalogOf } from "../widgets/catalog.ts";
-import type { EditResult } from "../widgets/bookmarks/edit.ts";
+import { editYaml, type EditResult } from "./edit-yaml.ts";
 import { showModes } from "../widgets/placement.ts";
 import type { Field, FieldValue, Fields, Plain, WidgetFields } from "../shared/fields.ts";
 import { CLUTTER } from "../shared/schema.ts";
@@ -11,6 +11,7 @@ import type { Addable } from "../shared/setup.ts";
 import type { Provider } from "../widgets/provider.ts";
 import { readConfig } from "./config.ts";
 import { widgetJson as schemas, type Json } from "./known.ts";
+import { isRecord } from "../shared/util.ts";
 
 // The widget menu's settings forms, built from each widget type's schema, and
 // the edits the menu makes. A form never holds a secret: a field a provider
@@ -245,48 +246,48 @@ export type WidgetEdit = z.infer<typeof widgetEdit>;
 // ConfigStore.edit validates the result before it writes.
 // `held` says whether .env has a name already, for a new widget's keys.
 export function applyWidgetEdit(text: string, edit: WidgetEdit, held: (name: string) => boolean = () => false): EditResult {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  if (edit.op.op === "turns") {
-    for (const key of ["stay", "clutter"] as const) if (edit.op[key] !== undefined) doc.setIn(["director", key], edit.op[key]);
-    return { ok: true, text: doc.toString({ lineWidth: 0 }) };
-  }
-  const widgets = doc.getIn(["pages", edit.page, "widgets"], true);
-  if (!isSeq(widgets)) return { ok: false, error: "Edit this page's widgets in dashboard.yaml" };
-  if (edit.op.op === "add") return add(doc, widgets, edit.op, held);
-  const widget = widgets.items[edit.widget];
-  if (!isMap(widget)) return { ok: false, error: "That widget is not on the page" };
-  const type = widget.get("type") as WidgetType;
-  if (!schemas.has(type)) return { ok: false, error: "That widget has no type Marquee knows" };
+  return editYaml(text, (doc) => {
+    if (edit.op.op === "turns") {
+      for (const key of ["stay", "clutter"] as const) if (edit.op[key] !== undefined) doc.setIn(["director", key], edit.op[key]);
+      return null;
+    }
+    const widgets = doc.getIn(["pages", edit.page, "widgets"], true);
+    if (!isSeq(widgets)) return "Edit this page's widgets in dashboard.yaml";
+    if (edit.op.op === "add") return add(doc, widgets, edit.op, held);
+    const widget = widgets.items[edit.widget];
+    if (!isMap(widget)) return "That widget is not on the page";
+    const type = widget.get("type") as WidgetType;
+    if (!schemas.has(type)) return "That widget has no type Marquee knows";
 
-  const op = edit.op;
-  switch (op.op) {
-    case "show": {
-      // The type's own default leaves the key out, as a fresh config would.
-      const fallback = schemas.get(type)?.properties?.show?.default ?? "always";
-      if (op.show === fallback) widget.delete("show");
-      else widget.set("show", op.show);
-      break;
-    }
-    case "set": {
-      const problem = setValues(doc, widget, type, op.values);
-      if (problem) return { ok: false, error: problem };
-      break;
-    }
-    case "move": {
-      // The yaml library hangs the first widget's comment on the list
-      // itself. Give it back to that widget, so the comment moves with it.
-      const first = widgets.items[0];
-      if (widgets.commentBefore && isMap(first) && !first.commentBefore) {
-        first.commentBefore = widgets.commentBefore;
-        widgets.commentBefore = undefined;
+    const op = edit.op;
+    switch (op.op) {
+      case "show": {
+        // The type's own default leaves the key out, as a fresh config would.
+        const fallback = schemas.get(type)?.properties?.show?.default ?? "always";
+        if (op.show === fallback) widget.delete("show");
+        else widget.set("show", op.show);
+        break;
       }
-      const [moved] = widgets.items.splice(edit.widget, 1);
-      widgets.items.splice(Math.min(op.index, widgets.items.length), 0, moved);
-      break;
+      case "set": {
+        const problem = setValues(doc, widget, type, op.values);
+        if (problem) return problem;
+        break;
+      }
+      case "move": {
+        // The yaml library hangs the first widget's comment on the list
+        // itself. Give it back to that widget, so the comment moves with it.
+        const first = widgets.items[0];
+        if (widgets.commentBefore && isMap(first) && !first.commentBefore) {
+          first.commentBefore = widgets.commentBefore;
+          widgets.commentBefore = undefined;
+        }
+        const [moved] = widgets.items.splice(edit.widget, 1);
+        widgets.items.splice(Math.min(op.index, widgets.items.length), 0, moved);
+        break;
+      }
     }
-  }
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+    return null;
+  });
 }
 
 // Sets a widget's fields from a form, or says what is wrong with one.
@@ -312,14 +313,14 @@ function setValues(doc: Document, widget: YAMLMap, type: WidgetType, values: Rec
 
 // Puts a new widget last on the page. A key .env already has, from a widget
 // that was here before, is used again; any other waits to be pasted.
-function add(doc: Document, widgets: YAMLSeq, { type, values }: { type: WidgetType; values: Record<string, FieldValue> }, held: (name: string) => boolean): EditResult {
+function add(doc: Document, widgets: YAMLSeq, { type, values }: { type: WidgetType; values: Record<string, FieldValue> }, held: (name: string) => boolean): string | null {
   const widget = doc.createNode({ type }) as YAMLMap;
   const { fields } = fieldsOf(type);
   for (const [key, first] of Object.entries(catalogOf(type)?.start ?? {})) {
     if (!(key in values) && !fields.some((field) => field.key === key)) widget.set(key, doc.createNode(first));
   }
   const problem = setValues(doc, widget, type, values);
-  if (problem) return { ok: false, error: problem };
+  if (problem) return problem;
   for (const { path, env } of keysOf(type)) {
     if (path.includes(".") || !held(env)) continue;
     const name = doc.createNode(`\${${env}}`);
@@ -329,7 +330,7 @@ function add(doc: Document, widgets: YAMLSeq, { type, values }: { type: WidgetTy
   // `widgets: []`, written on one line, would squeeze it in there.
   if (widgets.items.length === 0) widgets.flow = false;
   widgets.items.push(widget);
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+  return null;
 }
 
 // The widget types there are to add, by name, each with the settings to fill
@@ -343,8 +344,6 @@ export function addable(): Addable[] {
   });
   return types.sort((a, b) => a.name.localeCompare(b.name));
 }
-
-const isRecord = (next: unknown): next is Fields => typeof next === "object" && next !== null && !Array.isArray(next);
 
 function valueProblem(field: Field, next: Exclude<FieldValue, null>): string | null {
   if (field.kind === "group") return isRecord(next) ? recordProblem(field, next) : `${field.label} takes a group of settings`;

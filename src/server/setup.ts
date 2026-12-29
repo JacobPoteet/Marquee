@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parse, parseDocument, Scalar } from "yaml";
+import { parse, Scalar } from "yaml";
 import { z } from "zod";
 import { WELCOME, type Key, type KeyResult, type Offer, type SetupInfo, type SetupOp } from "../shared/setup.ts";
-import type { EditResult } from "../widgets/bookmarks/edit.ts";
+import { editYaml, type EditResult } from "./edit-yaml.ts";
 import { catalog, catalogOf } from "../widgets/catalog.ts";
 import type { KeyNeed, Provider, Providers } from "../widgets/provider.ts";
 import { providers as registeredProviders } from "../widgets/providers.ts";
@@ -15,6 +15,8 @@ import { within } from "./guard.ts";
 import { replaceFile } from "./replace-file.ts";
 import { features as registeredFeatures, SETTINGS, type Feature } from "./features.ts";
 import type { ConfigStore } from "./store.ts";
+import { isRecord } from "../shared/util.ts";
+import { describe } from "../widgets/net.ts";
 
 // Setting Marquee up from the app: which keys it has and lacks, taking a new
 // one, and what in your files it did not understand. A key comes in and never
@@ -160,12 +162,12 @@ export class Setup {
     const widget = reading.ok ? reading.config.pages[0]?.widgets[0] : undefined;
     if (!widget) return { tested: false, error: null };
     if (widget.type === "unready") return widget.why === "keys" ? { tested: false, error: null } : { tested: true, error: widget.text };
+    const signal = AbortSignal.timeout(TEST_MS);
     try {
-      const signal = AbortSignal.timeout(TEST_MS);
       const data = await within(signal, provider.fetch(widget, signal, new Map()));
       return { tested: true, error: slot.need?.failed?.(data, path) ?? null };
     } catch (error) {
-      return { tested: true, error: error instanceof Error && error.name !== "TimeoutError" ? error.message : "No answer in 15 seconds" };
+      return { tested: true, error: signal.aborted ? "No answer in 15 seconds" : describe(error) };
     }
   }
 
@@ -276,7 +278,6 @@ const nameish = (text: string) =>
     .replace(/^_+|_+$/g, "") || "1";
 
 type Raw = Record<string, unknown>;
-const isRecord = (value: unknown): value is Raw => typeof value === "object" && value !== null && !Array.isArray(value);
 
 // The file as plain values, or nothing while its YAML is broken.
 function plainly(text: string): unknown {
@@ -317,20 +318,19 @@ function placesOf(widget: Raw, steps: string[]): { path: string[]; row?: string 
 
 // Points a widget's key at its name in .env.
 export function applyKey(text: string, { page, widget, path, type }: { page: number; widget: number; path: string[]; type: string }, name: string): EditResult {
-  const doc = parseDocument(text);
-  const base = ["pages", page, "widgets", widget];
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  // Someone may have moved the widgets since the file was read.
-  if (doc.getIn([...base, "type"]) !== type) return { ok: false, error: "That widget has moved or gone. Open this again" };
-  const held = new Scalar(`\${${name}}`);
-  held.type = Scalar.QUOTE_DOUBLE;
-  doc.setIn([...base, ...path.map((step) => (/^\d+$/.test(step) ? Number(step) : step))], held);
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+  return editYaml(text, (doc) => {
+    const base = ["pages", page, "widgets", widget];
+    // Someone may have moved the widgets since the file was read.
+    if (doc.getIn([...base, "type"]) !== type) return "That widget has moved or gone. Open this again";
+    const held = new Scalar(`\${${name}}`);
+    held.type = Scalar.QUOTE_DOUBLE;
+    doc.setIn([...base, ...path.map((step) => (/^\d+$/.test(step) ? Number(step) : step))], held);
+    return null;
+  });
 }
 
 function applyPlace(text: string, { latitude, longitude }: { latitude: number; longitude: number }): EditResult {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  doc.setIn(["location"], doc.createNode({ latitude, longitude }));
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+  return editYaml(text, (doc) => {
+    doc.setIn(["location"], doc.createNode({ latitude, longitude }));
+  });
 }

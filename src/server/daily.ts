@@ -1,8 +1,8 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { isMap, isScalar, parseDocument } from "yaml";
+import { isMap, isScalar } from "yaml";
 import type { Book, DailyInfo, DailySettings } from "../shared/daily.ts";
-import type { EditResult } from "../widgets/bookmarks/edit.ts";
+import { editYaml, type EditResult } from "./edit-yaml.ts";
 import { BookError, passageFor, readDailyBook, type DailyBook } from "./epub.ts";
 import { replaceFile } from "./replace-file.ts";
 import type { ConfigStore } from "./store.ts";
@@ -113,22 +113,22 @@ function slug(title: string): string {
 
 // Writes settings under `daily:`, leaving every other line as it was.
 export function applyDailyEdit(text: string, change: DailySettings & { book?: string }): EditResult {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  const daily: unknown = doc.get("daily", true);
-  if (!isMap(daily)) {
-    // `daily:` with every key commented out is null.
-    if (daily !== undefined && !(isScalar(daily) && daily.value === null)) return { ok: false, error: "Edit daily in dashboard.yaml" };
-    const map = doc.createNode({});
-    if (isScalar(daily)) {
-      map.commentBefore = daily.commentBefore;
-      map.comment = daily.comment;
+  return editYaml(text, (doc) => {
+    const daily: unknown = doc.get("daily", true);
+    if (!isMap(daily)) {
+      // `daily:` with every key commented out is null.
+      if (daily !== undefined && !(isScalar(daily) && daily.value === null)) return "Edit daily in dashboard.yaml";
+      const map = doc.createNode({});
+      if (isScalar(daily)) {
+        map.commentBefore = daily.commentBefore;
+        map.comment = daily.comment;
+      }
+      doc.set("daily", map);
     }
-    doc.set("daily", map);
-  }
-  for (const [key, value] of Object.entries(change)) {
-    if (value === null) doc.deleteIn(["daily", key]);
-    else if (value !== undefined) doc.setIn(["daily", key], value);
-  }
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+    for (const [key, value] of Object.entries(change)) {
+      if (value === null) doc.deleteIn(["daily", key]);
+      else if (value !== undefined) doc.setIn(["daily", key], value);
+    }
+    return null;
+  });
 }

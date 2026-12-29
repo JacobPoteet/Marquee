@@ -1,6 +1,7 @@
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import { describe } from "../net.ts";
 
 // One up/down check. An HTTP service counts as up when it answers with any
 // status below 500: an app that asks for a login is still running. TLS
@@ -36,7 +37,7 @@ function checkHttp(target: string, signal: AbortSignal, timeoutMs: number): Prom
       request.destroy();
       resolve({ up: false, reason: "No answer" });
     });
-    request.on("error", (error) => resolve({ up: false, reason: describe(error) }));
+    request.on("error", (error) => resolve({ up: false, reason: why(error) }));
     request.end();
   });
 }
@@ -57,25 +58,8 @@ function checkTcp(target: string, signal: AbortSignal, timeoutMs: number): Promi
       socket.destroy();
       resolve({ up: false, reason: "No answer" });
     });
-    socket.once("error", (error) => resolve({ up: false, reason: describe(error) }));
+    socket.once("error", (error) => resolve({ up: false, reason: why(error) }));
   });
 }
 
-function describe(error: Error & { code?: string }): string {
-  switch (error.code) {
-    case "ECONNREFUSED":
-      return "Refused the connection";
-    case "ENOTFOUND":
-    case "EAI_AGAIN":
-      return "Name not found";
-    case "EHOSTUNREACH":
-    case "ENETUNREACH":
-      return "Host unreachable";
-    case "ECONNRESET":
-      return "Connection dropped";
-    case "ABORT_ERR":
-      return "No answer";
-    default:
-      return error.message || "Check failed";
-  }
-}
+const why = (error: Error & { code?: string }): string => (error.code === "ABORT_ERR" ? "No answer" : describe(error));

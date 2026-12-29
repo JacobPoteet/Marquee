@@ -1,3 +1,4 @@
+import { under } from "../net.ts";
 import type { Asset, Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { Stream, StreamMode, TautulliData } from "./schema.ts";
@@ -127,7 +128,7 @@ async function libraryCounts(widget: Tautulli, signal: AbortSignal, memory: Map<
 }
 
 function endpoint(widget: Tautulli, cmd: string, params: Record<string, string> = {}): URL {
-  const url = new URL("api/v2", widget.url.endsWith("/") ? widget.url : `${widget.url}/`);
+  const url = under(widget.url, "api/v2");
   url.search = new URLSearchParams({ apikey: widget.key, cmd, ...params }).toString();
   return url;
 }
@@ -135,14 +136,7 @@ function endpoint(widget: Tautulli, cmd: string, params: Record<string, string> 
 // Tautulli answers 200 with { response: { result: "error", message } } for a
 // bad key or command, and puts the payload in response.data.
 async function call<T>(widget: Tautulli, cmd: string, signal: AbortSignal): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(endpoint(widget, cmd), { headers: { accept: "application/json" }, signal });
-  } catch (error) {
-    if (signal.aborted) throw new Error("No answer in time");
-    const code = (error as { cause?: { code?: string } }).cause?.code;
-    throw new Error(code === "ECONNREFUSED" ? "Refused the connection" : code === "ENOTFOUND" ? "Name not found" : "Can't reach Tautulli");
-  }
+  const response = await fetch(endpoint(widget, cmd), { headers: { accept: "application/json" }, signal });
   if (response.status === 401) throw new Error("API key refused");
   if (!response.ok) throw new Error(`Answered ${response.status}`);
   const body = (await response.json()) as { response?: { result?: string; message?: string; data?: T } };

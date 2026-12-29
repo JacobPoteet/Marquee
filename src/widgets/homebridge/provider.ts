@@ -1,5 +1,4 @@
-import http from "node:http";
-import https from "node:https";
+import { json, once, request, under, type Answer } from "../net.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { arrange, level, type LayoutRoom, type Seen, type Service } from "./accessories.ts";
@@ -34,8 +33,6 @@ export const homebridgeProvider: Provider<Homebridge> = {
   },
 };
 
-type Answer = { status: number; body: string };
-
 // Calls the UI's API with a token kept in the widget's memory. The UI hands
 // out tokens that last its session timeout, eight hours by default; a 401
 // means it expired, so Marquee logs in once more and asks again.
@@ -58,24 +55,16 @@ class Api {
       token = await this.#login();
       answer = await this.#send("GET", path, token);
     }
-    if (answer.status === 400 && /insecure mode/i.test(answer.body)) {
+    if (answer.status === 400 && /insecure mode/i.test(answer.body.toString("utf8"))) {
       throw new Error("Accessory control is off: turn on Enable UI Accessory Control in Homebridge's Startup & Environment settings, then restart it");
     }
     if (answer.status < 200 || answer.status >= 300) throw new Error(`Answered ${answer.status}${message(answer.body)}`);
-    try {
-      return JSON.parse(answer.body) as T;
-    } catch {
-      throw new Error("Answered with something other than JSON");
-    }
+    return json<T>(answer);
   }
 
   // Both calls of one check share a login.
   #login(): Promise<string> {
-    const pending = this.#memory.get("login") as Promise<string> | undefined;
-    if (pending) return pending;
-    const login = this.#doLogin().finally(() => this.#memory.delete("login"));
-    this.#memory.set("login", login);
-    return login;
+    return once(this.#memory, "login", () => this.#doLogin());
   }
 
   async #doLogin(): Promise<string> {
@@ -89,64 +78,27 @@ class Api {
     if (answer.status === 412) throw new Error("This user has two-factor sign-in; give Marquee a UI user without it");
     if (answer.status === 429) throw new Error("Too many logins; the Homebridge UI is making Marquee wait");
     if (answer.status < 200 || answer.status >= 300) throw new Error(`Login answered ${answer.status}${message(answer.body)}`);
-    const token = (JSON.parse(answer.body) as { access_token?: string }).access_token;
+    const token = json<{ access_token?: string }>(answer).access_token;
     if (!token) throw new Error("The Homebridge UI gave no token");
     this.#memory.set("token", token);
     return token;
   }
 
-  // node:https rather than fetch, so a self-signed certificate can be allowed
-  // for this one request without turning checks off for the whole process.
   #send(method: "GET" | "POST", path: string, token?: string, body?: unknown): Promise<Answer> {
-    const base = this.#widget.url.endsWith("/") ? this.#widget.url : `${this.#widget.url}/`;
-    const url = new URL(path, base);
-    const client = url.protocol === "https:" ? https : http;
-    const signal = this.#signal;
-    const payload = body === undefined ? undefined : JSON.stringify(body);
-    return new Promise((resolve, reject) => {
-      const request = client.request(
-        url,
-        {
-          method,
-          signal,
-          rejectUnauthorized: this.#widget.verify_tls,
-          headers: {
-            accept: "application/json",
-            ...(token ? { authorization: `Bearer ${token}` } : {}),
-            ...(payload !== undefined ? { "content-type": "application/json", "content-length": Buffer.byteLength(payload) } : {}),
-          },
-        },
-        (response) => {
-          // The line dropped part way through the answer.
-          response.on("error", reject);
-          let text = "";
-          response.setEncoding("utf8");
-          response.on("data", (chunk: string) => {
-            text += chunk;
-          });
-          response.on("end", () => resolve({ status: response.statusCode ?? 0, body: text }));
-        },
-      );
-      request.on("error", (error: Error & { code?: string }) => {
-        if (signal.aborted) return reject(new Error("No answer in time"));
-        const reason: Record<string, string> = {
-          ECONNREFUSED: "Refused the connection",
-          ENOTFOUND: "Name not found",
-          DEPTH_ZERO_SELF_SIGNED_CERT: "Self-signed certificate; set verify_tls: false",
-          SELF_SIGNED_CERT_IN_CHAIN: "Self-signed certificate; set verify_tls: false",
-          UNABLE_TO_VERIFY_LEAF_SIGNATURE: "Certificate not trusted; set verify_tls: false",
-        };
-        reject(new Error(reason[error.code ?? ""] ?? "Can't reach the Homebridge UI"));
-      });
-      request.end(payload);
-    });
+    const { url, verify_tls } = this.#widget;
+    const headers = {
+      accept: "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    };
+    return request(under(url, path), { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), verify: verify_tls, signal: this.#signal });
   }
 }
 
 // The UI's errors are NestJS's { statusCode, message }.
-function message(body: string): string {
+function message(body: Buffer): string {
   try {
-    const parsed = JSON.parse(body) as { message?: unknown };
+    const parsed = JSON.parse(body.toString("utf8")) as { message?: unknown };
     return typeof parsed.message === "string" ? `: ${parsed.message}` : "";
   } catch {
     return "";

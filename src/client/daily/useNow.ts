@@ -1,12 +1,8 @@
-import { useEffect, useState } from "react";
 import { pretend } from "../pretend.ts";
+import { useNow as useClock } from "../useNow.ts";
 
-// The time, looked at every so often. `real` leaves out `?at=`, for counting.
+// The time on the daily page. `real` leaves out `?at=`, for counting.
 export function useNow(everyMs: number, real = false): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
+  const now = useClock(everyMs);
   return real ? now : pretend(now);
 }

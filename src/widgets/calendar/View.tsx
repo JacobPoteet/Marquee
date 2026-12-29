@@ -1,5 +1,5 @@
 import type { ViewProps } from "../views.ts";
-import { useNow } from "../news/View.tsx";
+import { useNow } from "../../client/useNow.ts";
 import { endMs, nothingOn, startMs, upcoming } from "./times.ts";
 import type { Widget, WidgetStates } from "../../shared/schema.ts";
 import type { CalendarData, CalendarEvent } from "./schema.ts";

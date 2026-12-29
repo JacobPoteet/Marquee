@@ -23,6 +23,7 @@ import { useLayout, type Placement } from "./useLayout.ts";
 import { WallpaperPanel } from "./Wallpapers.tsx";
 import { SettingsButton, useDesktop, useDesktopEffects } from "./Settings.tsx";
 import { SetupSheet, useSetup } from "./Setup.tsx";
+import { useNow } from "./useNow.ts";
 
 export function App() {
   const { state, widgets, connected, refresh } = useConfigState();
@@ -339,15 +340,6 @@ function Age({ since, reason }: { since: string | undefined; reason: string | un
 function every(ms: number): string {
   const seconds = Math.round(ms / 1000);
   return seconds < 60 ? `${seconds} s` : `${Math.round(seconds / 60)} min`;
-}
-
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }
 
 function ConfigErrors({ errors }: { errors: string[] }) {

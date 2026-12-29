@@ -1,3 +1,4 @@
+import { describe, once, under } from "../net.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { ClientStatus, Download, QbittorrentData } from "./schema.ts";
@@ -81,7 +82,7 @@ async function readClient(client: Client, signal: AbortSignal, memory: Map<strin
     }));
     return { status, active };
   } catch (error) {
-    return { status: { ok: false, name: client.name, error: error instanceof Error ? error.message : "Request failed" }, active: [] };
+    return { status: { ok: false, name: client.name, error: describe(error, signal) }, active: [] };
   }
 }
 
@@ -111,32 +112,17 @@ class Session {
     return (await response.json()) as T;
   }
 
-  #url(path: string): URL {
-    const base = this.#client.url.endsWith("/") ? this.#client.url : `${this.#client.url}/`;
-    return new URL(path, base);
-  }
-
-  async #send(path: string, sid: string | undefined, init: RequestInit = {}): Promise<Response> {
-    try {
-      return await fetch(this.#url(path), {
-        ...init,
-        signal: this.#signal,
-        headers: { accept: "application/json", ...(sid ? { cookie: `SID=${sid}` } : {}), ...init.headers },
-      });
-    } catch (error) {
-      if (this.#signal.aborted) throw new Error("No answer in time");
-      const code = (error as { cause?: { code?: string } }).cause?.code;
-      throw new Error(code === "ECONNREFUSED" ? "Refused the connection" : code === "ENOTFOUND" ? "Name not found" : "Can't reach it");
-    }
+  #send(path: string, sid: string | undefined, init: RequestInit = {}): Promise<Response> {
+    return fetch(under(this.#client.url, path), {
+      ...init,
+      signal: this.#signal,
+      headers: { accept: "application/json", ...(sid ? { cookie: `SID=${sid}` } : {}), ...init.headers },
+    });
   }
 
   // Shares a login between the two calls of one check.
   #login(): Promise<string> {
-    const pending = this.#memory.get(`${this.#key} login`) as Promise<string> | undefined;
-    if (pending) return pending;
-    const login = this.#doLogin().finally(() => this.#memory.delete(`${this.#key} login`));
-    this.#memory.set(`${this.#key} login`, login);
-    return login;
+    return once(this.#memory, `${this.#key} login`, () => this.#doLogin());
   }
 
   async #doLogin(): Promise<string> {

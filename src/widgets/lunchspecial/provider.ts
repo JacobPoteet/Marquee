@@ -1,3 +1,4 @@
+import { under } from "../net.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { LunchData } from "./schema.ts";
@@ -84,19 +85,12 @@ async function login(widget: Lunch, signal: AbortSignal): Promise<string> {
   return session;
 }
 
-async function send(widget: Lunch, signal: AbortSignal, path: string, session?: string, init: RequestInit = {}): Promise<Response> {
-  const url = new URL(path, widget.url.endsWith("/") ? widget.url : `${widget.url}/`);
-  try {
-    // A redirect is not followed, so the password only goes to `url`.
-    return await fetch(url, {
-      ...init,
-      signal,
-      redirect: "manual",
-      headers: { accept: "application/json", ...(session ? { cookie: session } : {}), ...init.headers },
-    });
-  } catch (error) {
-    if (signal.aborted) throw new Error("No answer in time");
-    const code = (error as { cause?: { code?: string } }).cause?.code;
-    throw new Error(code === "ECONNREFUSED" ? "Refused the connection" : code === "ENOTFOUND" ? "Name not found" : "Can't reach LunchSpecial");
-  }
+function send(widget: Lunch, signal: AbortSignal, path: string, session?: string, init: RequestInit = {}): Promise<Response> {
+  // A redirect is not followed, so the password only goes to `url`.
+  return fetch(under(widget.url, path), {
+    ...init,
+    signal,
+    redirect: "manual",
+    headers: { accept: "application/json", ...(session ? { cookie: session } : {}), ...init.headers },
+  });
 }
