@@ -30,6 +30,14 @@ describe("readConfig", () => {
     expect(JSON.stringify([widgets, notes])).not.toContain("abc123");
   });
 
+  it("names each widget by its page and type, whatever sits before it", () => {
+    const ids = (...widgets: string[]) => read(`pages: [{ name: Home, widgets: [${widgets.map((widget) => `{ type: ${widget} }`).join(", ")}] }, { name: Two, widgets: [{ type: clock }] }]`).config.pages.map((page) => page.widgets.map((widget) => widget.id));
+    expect(ids("clock", "search", "clock")).toEqual([["0.clock", "0.search", "0.clock-2"], ["1.clock"]]);
+    expect(ids("search", "clock", "github", "clock")).toEqual([["0.search", "0.clock", "0.github", "0.clock-2"], ["1.clock"]]);
+    // Two names no version has never share one, whatever is in them.
+    expect(ids('"clock-2"', "clock", "clock", '"a/b?"', '"a b "')[0]).toEqual(["0.clock-2", "0.clock", "0.clock-3", "0.a-b-", "0.a-b--2"]);
+  });
+
   it("guesses at a slip of the hand", () => {
     expect(read(`pages: [{ name: Home, widgets: [{ type: tautuli }, { type: clock, sise: large }] }]`).notes).toEqual([expect.stringContaining("Did you mean tautulli?"), expect.stringContaining("Did you mean size?")]);
   });

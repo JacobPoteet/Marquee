@@ -145,11 +145,11 @@ describe("tautulli provider", () => {
 
     const config = await (await app.request("/api/config")).text();
     expect(config).not.toContain("good");
-    const poster = (runtime.states["0.0"]!.data as TautulliData).streams[0]!.poster!;
-    const response = await app.request(`/api/widgets/0.0/assets/${poster}`);
+    const poster = (runtime.states["0.tautulli"]!.data as TautulliData).streams[0]!.poster!;
+    const response = await app.request(`/api/widgets/0.tautulli/assets/${poster}`);
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/jpeg");
-    expect((await app.request("/api/widgets/0.0/assets/bm9wZQ")).status).toBe(404);
+    expect((await app.request("/api/widgets/0.tautulli/assets/bm9wZQ")).status).toBe(404);
     expect((await app.request(`/api/widgets/9.9/assets/${poster}`)).status).toBe(404);
     runtime.close();
     store.close();

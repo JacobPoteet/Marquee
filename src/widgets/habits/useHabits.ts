@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { EditApi } from "../../client/useEdit.ts";
-import { widgetId, type Widget, type WidgetStates } from "../../shared/schema.ts";
+import type { Widget, WidgetStates } from "../../shared/schema.ts";
 import { useUnlock } from "../EditSheet.tsx";
 import type { HabitOp, HabitsData, HabitState } from "./schema.ts";
 
@@ -9,8 +9,8 @@ import type { HabitOp, HabitsData, HabitState } from "./schema.ts";
 
 // The first habits widget on the page with anything to show.
 export function habitsOn(widgets: readonly Widget[], states: WidgetStates): HabitsData | null {
-  for (const [i, widget] of widgets.entries()) {
-    const data = widget.type === "habits" ? (states[widgetId(0, i)]?.data as HabitsData | undefined) : undefined;
+  for (const widget of widgets) {
+    const data = widget.type === "habits" ? (states[widget.id]?.data as HabitsData | undefined) : undefined;
     if (data) return data;
   }
   return null;

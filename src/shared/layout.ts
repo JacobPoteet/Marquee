@@ -53,10 +53,10 @@ function busyFor(widget: Widget, grow: TileSize | undefined): TileSize | null {
 
 // A page's widgets as the fitter takes them. Tickers and widgets switched off
 // have no tile in the grid.
-export function itemsOf(widgets: readonly Widget[], idOf: (index: number) => string, standing: (id: string) => Standing | undefined): Item[] {
-  return widgets.flatMap((widget, i): Item[] => {
+export function itemsOf(widgets: readonly Widget[], standing: (id: string) => Standing | undefined): Item[] {
+  return widgets.flatMap((widget): Item[] => {
     if (isTicker(widget) || widget.show === "off") return [];
-    const id = idOf(i);
+    const { id } = widget;
     const { level = "quiet", grow, takes, turn, seat } = standing(id) ?? {};
     const own = shapes[widget.type];
     return [

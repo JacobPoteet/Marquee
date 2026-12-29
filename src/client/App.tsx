@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, usePresence } from "motion/react";
-import { widgetId, type Widget, type WidgetState, type WidgetStates } from "../shared/schema.ts";
+import type { Widget, WidgetState, WidgetStates } from "../shared/schema.ts";
 import { catalogOf } from "../widgets/catalog.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
@@ -51,7 +51,7 @@ export function App() {
   const onWall = daily.stage === "wall" && (act === "settled" || act === "over");
 
   const pageWidgets = onWall ? config?.pages[0]?.widgets : undefined;
-  const { places, hidden, overfull } = useLayout(pageWidgets ?? NONE, widgets, 0, (config?.director?.gap ?? 20) * 1000);
+  const { places, hidden, overfull } = useLayout(pageWidgets ?? NONE, widgets, (config?.director?.gap ?? 20) * 1000);
   // News or stocks shown as a ticker, in a band under the grid.
   const tickers = (pageWidgets ?? NONE).flatMap((widget, index) => (isTicker(widget) && !hidden.has(index) ? [{ widget, index }] : []));
   const [floating, setFloating] = useState<string | null>(null);
@@ -151,11 +151,11 @@ export function App() {
               {config.pages[0].widgets.map((widget, index) =>
                 isTicker(widget) || hidden.has(index) ? null : (
                   <Tile
-                    key={index}
+                    key={widget.id}
                     widget={widget}
                     place={places[index]}
                     index={index}
-                    state={widgets[widgetId(0, index)]}
+                    state={widgets[widget.id]}
                     edit={edit}
                     page={config.pages[0]!.widgets}
                     states={widgets}
@@ -166,7 +166,7 @@ export function App() {
             {tickers.length > 0 && (
               <footer className="tickers">
                 {tickers.map(({ widget, index }) => (
-                  <Tile key={index} widget={widget} place={undefined} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} states={widgets} band />
+                  <Tile key={widget.id} widget={widget} place={undefined} index={index} state={widgets[widget.id]} edit={edit} page={config.pages[0]!.widgets} states={widgets} band />
                 ))}
               </footer>
             )}
@@ -277,7 +277,7 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
       style={{
         gridColumn: place?.col === undefined ? undefined : `${place.col + 1} / span ${span[widget.size].w}`,
         gridRow: place?.row === undefined ? undefined : `${place.row + 1} / span ${span[widget.size].h}`,
-        viewTransitionName: `tile-${index}`,
+        viewTransitionName: `tile-${widget.id.replace(".", "-")}`,
         "--at": index,
       } as CSSProperties}
       aria-label={title ?? widget.type.charAt(0).toUpperCase() + widget.type.slice(1)}

@@ -184,13 +184,13 @@ describe("standby", () => {
   });
 
   it("puts Nothing on under the clock's date while the standby calendar has nothing coming up", () => {
-    const widgets = [{ type: "clock" }, { type: "calendar", show: "standby", days: 3 }] as Widget[];
-    const state = (events: CalendarEvent[]): Record<string, WidgetState> => ({ "0.1": { status: "ok", data: { events, failed: [] } } as WidgetState });
-    expect(calendarLine(widgets, state([yesterday, saturday]), 0, now)).toBe("Nothing on in the next 3 days");
-    expect(calendarLine(widgets, state([lunch]), 0, now)).toBeNull();
-    expect(calendarLine(widgets, {}, 0, now)).toBeNull();
-    const always = [{ type: "clock" }, { type: "calendar", show: "always", days: 3 }] as Widget[];
-    expect(calendarLine(always, state([]), 0, now)).toBeNull();
+    const widgets = [{ id: "0.clock", type: "clock" }, { id: "0.calendar", type: "calendar", show: "standby", days: 3 }] as Widget[];
+    const state = (events: CalendarEvent[]): Record<string, WidgetState> => ({ "0.calendar": { status: "ok", data: { events, failed: [] } } as WidgetState });
+    expect(calendarLine(widgets, state([yesterday, saturday]), now)).toBe("Nothing on in the next 3 days");
+    expect(calendarLine(widgets, state([lunch]), now)).toBeNull();
+    expect(calendarLine(widgets, {}, now)).toBeNull();
+    const always = [{ id: "0.clock", type: "clock" }, { id: "0.calendar", type: "calendar", show: "always", days: 3 }] as Widget[];
+    expect(calendarLine(always, state([]), now)).toBeNull();
   });
 });
 

@@ -183,8 +183,8 @@ describe("a day on the wall", () => {
     return {
       runtime,
       pass,
-      state: () => runtime.states["0.0"]!,
-      data: () => runtime.states["0.0"]!.data as HabitsData,
+      state: () => runtime.states["0.habits"]!,
+      data: () => runtime.states["0.habits"]!.data as HabitsData,
       tick: async (id: string) => {
         done.set(id, new Set([...(done.get(id) ?? []), TODAY]));
         finished = Date.now();

@@ -37,7 +37,7 @@ async function setup({ own = true, gate = EditGate.open(), before = null as stri
   const post = (body: unknown) => app.request("/api/habits", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
   await settle();
-  const state = async () => (await settle(), runtime.states["0.0"]!);
+  const state = async () => (await settle(), runtime.states["0.habits"]!);
   const data = async () => (await state()).data as HabitsData;
   const kept = () => (JSON.parse(readFileSync(file, "utf8")) as { done: Record<string, string[]> }).done;
   return { dir, file, habits, runtime, post, state, data, kept, clock };
@@ -128,7 +128,7 @@ describe("what the wall knows", () => {
   it("reads the calendar's meetings, but not all-day events or long shifts", async () => {
     const event = (start: number, hours: number, allDay = false) => ({ id: "", title: "", calendar: "", location: null, allDay, start: allDay ? "2026-12-28" : new Date(start).toISOString(), end: allDay ? "2026-12-29" : new Date(start + hours * 3_600_000).toISOString() });
     const text = `${yaml}      - { type: calendar, calendars: [{ url: "https://calendar.example/a.ics" }] }\n      - { type: weather, latitude: 1, longitude: 2, units: celsius }\n`;
-    const { habits, runtime } = await setup({ text, states: () => ({ "0.1": { status: "ok", every: 1, data: { events: [event(NOON, 1), event(NOON, 8), event(NOON, 24, true)], failed: [] } } }) });
+    const { habits, runtime } = await setup({ text, states: () => ({ "0.calendar": { status: "ok", every: 1, data: { events: [event(NOON, 1), event(NOON, 8), event(NOON, 24, true)], failed: [] } } }) });
     expect(habits.busy()).toEqual([{ from: NOON, to: NOON + 3_600_000 }]);
     expect([habits.units(), habits.place()]).toEqual(["C", { latitude: 1, longitude: 2 }]);
     runtime.close();

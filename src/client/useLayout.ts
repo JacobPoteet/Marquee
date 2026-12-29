@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { widgetId, type Widget, type WidgetStates } from "../shared/schema.ts";
+import type { Widget, WidgetStates } from "../shared/schema.ts";
 import { area, busySize, isTicker, type TileSize } from "../widgets/placement.ts";
 import { cellsAsked, COLS, fit, grewIn, homeLayout, itemsOf, ROWS, sameLayout, type Item, type Layout, type Standing } from "../shared/layout.ts";
 
@@ -25,33 +25,35 @@ export type Placement = { size: TileSize; col?: number; row?: number; ring: bool
 // standby and waiting, or giving up their place to a standby one.
 export type WallLayout = { places: Array<Placement | undefined>; hidden: ReadonlySet<number>; overfull: { asked: number; cells: number } | null };
 
-export function useLayout(widgets: readonly Widget[], states: WidgetStates, page: number, gapMs = REARRANGE_MS): WallLayout {
+export function useLayout(widgets: readonly Widget[], states: WidgetStates, gapMs = REARRANGE_MS): WallLayout {
   const phone = useMedia(PHONE);
   // Data arrives every few seconds, but the layout changes only with what
   // the director granted, so the fitter runs only when that does.
   const standings = JSON.stringify(
-    widgets.map((_, i): Standing => {
-      const { level, grow, takes, turn, seat } = states[widgetId(page, i)] ?? {};
-      return { level, grow, takes, turn: turn !== undefined, seat };
-    }),
+    Object.fromEntries(
+      widgets.map(({ id }): [string, Standing] => {
+        const { level, grow, takes, turn, seat } = states[id] ?? {};
+        return [id, { level, grow, takes, turn: turn !== undefined, seat }];
+      }),
+    ),
   );
   // A tile in the spotlight grew to show off, and one up for its turn has
   // nothing new, so neither gets a ring.
   const shown = widgets
-    .map((_, i) => {
-      const state = states[widgetId(page, i)];
-      return state?.spotlight || state?.turn === "turn" ? widgetId(page, i) : "";
+    .map(({ id }) => {
+      const state = states[id];
+      return state?.spotlight || state?.turn === "turn" ? id : "";
     })
     .join(",");
   const items = useMemo(() => {
-    const each = JSON.parse(standings) as Standing[];
-    return itemsOf(widgets, (i) => widgetId(page, i), (id) => each[Number(id.split(".")[1])]);
-  }, [widgets, page, standings]);
+    const each = JSON.parse(standings) as Record<string, Standing>;
+    return itemsOf(widgets, (id) => each[id]);
+  }, [widgets, standings]);
   // The wall's shape without levels: when it changes, the config did, and
   // the new layout applies at once.
   // A provider's `grow` changes with the data, so the shape reads the
   // configured busy size, and a grown tile still rings and waits its turn.
-  const shape = widgets.map((w, i) => `${widgetId(page, i)}:${w.size}:${isTicker(w) ? "ticker" : busySize(w)}:${w.shrink}:${w.show}`).join(" ");
+  const shape = widgets.map((w) => `${w.id}:${w.size}:${isTicker(w) ? "ticker" : busySize(w)}:${w.shrink}:${w.show}`).join(" ");
 
   const [applied, setApplied] = useState<{ shape: string; layout: Layout | null } | null>(null);
   const [rings, setRings] = useState<ReadonlySet<string>>(new Set());
@@ -119,7 +121,7 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
   // Back from the fitter's items to one entry per widget.
   const byId = (place: (item: Item) => Placement) => {
     const found = new Map(items.map((item) => [item.id, place(item)]));
-    return widgets.map((_, i) => found.get(widgetId(page, i)));
+    return widgets.map(({ id }) => found.get(id));
   };
   // Without a grid to fit (a phone, or an overfull page), a standby tile that
   // is up shows in its place in the list and the tile it took steps aside.
@@ -127,7 +129,7 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
     const out = new Set<number>();
     const taken = new Set(items.flatMap((item) => (item.standby && (item.level !== "quiet" || item.turn) && item.takes ? [item.takes] : [])));
     widgets.forEach((widget, i) => {
-      const id = widgetId(page, i);
+      const { id } = widget;
       const item = items.find((it) => it.id === id);
       if (widget.show === "off" || taken.has(id) || (item?.standby && item.level === "quiet" && !item.turn)) out.add(i);
       if (isTicker(widget) && widget.show === "standby" && (states[id]?.level ?? "quiet") === "quiet") out.add(i);
@@ -149,7 +151,7 @@ export function useLayout(widgets: readonly Widget[], states: WidgetStates, page
   // On the grid, a widget has a tile exactly when the layout placed it.
   const hidden = new Set<number>();
   widgets.forEach((widget, i) => {
-    const id = widgetId(page, i);
+    const { id } = widget;
     if (isTicker(widget) ? widget.show === "off" || (widget.show === "standby" && (states[id]?.level ?? "quiet") === "quiet") : !(id in layout)) hidden.add(i);
   });
   return { places, hidden, overfull: null };

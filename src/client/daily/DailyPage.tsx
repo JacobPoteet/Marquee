@@ -3,7 +3,6 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { wordCount } from "../../shared/journal.ts";
 import { dateOf, nightOf, recapLines, type Passage, type Recap, type Run } from "../../shared/daily.ts";
 import type { DashboardConfig, Widget, WidgetStates } from "../../shared/schema.ts";
-import { widgetId } from "../../shared/schema.ts";
 import type { Place } from "../../shared/sun.ts";
 import type { CalendarData, CalendarEvent } from "../../widgets/calendar/schema.ts";
 import type { WeatherData } from "../../widgets/weather/location.ts";
@@ -341,7 +340,7 @@ function Today({ agenda, failed }: { agenda: ReturnType<typeof agendaOf>; failed
 
 // Every calendar on the wall, together. Null when it has none.
 function readCalendar(widgets: readonly Widget[], states: WidgetStates): Calendar | null {
-  const found = widgets.flatMap((widget, i) => (widget.type === "calendar" && widget.show !== "off" ? [states[widgetId(0, i)]] : []));
+  const found = widgets.flatMap((widget) => (widget.type === "calendar" && widget.show !== "off" ? [states[widget.id]] : []));
   if (found.length === 0) return null;
   const data = found.flatMap((state) => (state?.data ? [state.data as CalendarData] : []));
   return {
@@ -352,8 +351,8 @@ function readCalendar(widgets: readonly Widget[], states: WidgetStates): Calenda
 }
 
 function readWeather(widgets: readonly Widget[], states: WidgetStates): WeatherData | null {
-  for (const [i, widget] of widgets.entries()) {
-    const data = states[widgetId(0, i)]?.data;
+  for (const widget of widgets) {
+    const data = states[widget.id]?.data;
     if (data && (widget.type === "weather" || (widget.type === "clock" && widget.weather))) return data as WeatherData;
   }
   return null;

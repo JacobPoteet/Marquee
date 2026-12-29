@@ -1,7 +1,7 @@
 import type { ViewProps } from "../views.ts";
 import { useNow } from "../news/View.tsx";
 import { endMs, nothingOn, startMs, upcoming } from "./times.ts";
-import { widgetId, type Widget, type WidgetStates } from "../../shared/schema.ts";
+import type { Widget, WidgetStates } from "../../shared/schema.ts";
 import type { CalendarData, CalendarEvent } from "./schema.ts";
 
 const DAY = 86_400_000;
@@ -135,8 +135,8 @@ function dayName(start: number, now: number, dated = false): string {
 // The line a clock shows under its date while the page's standby calendar
 // has nothing coming up, in place of a tile that says so. Null while the
 // calendar has something to show, or has not loaded.
-export function calendarLine(widgets: readonly Widget[], states: WidgetStates, page: number, now: number): string | null {
-  const calendars = widgets.flatMap((widget, i) => (widget.type === "calendar" && widget.show === "standby" ? [{ widget, state: states[widgetId(page, i)] }] : []));
+export function calendarLine(widgets: readonly Widget[], states: WidgetStates, now: number): string | null {
+  const calendars = widgets.flatMap((widget) => (widget.type === "calendar" && widget.show === "standby" ? [{ widget, state: states[widget.id] }] : []));
   if (calendars.length === 0) return null;
   const empty = calendars.every(({ widget, state }) => state?.status === "ok" && upcoming((state.data as CalendarData).events, widget.days, now).length === 0);
   return empty ? `Nothing on ${nothingOn(Math.min(...calendars.map(({ widget }) => widget.days)))}` : null;

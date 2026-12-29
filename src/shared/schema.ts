@@ -113,7 +113,7 @@ export type ConfigState = {
   loadedAt: string;
 };
 
-// Widget data, keyed by `<page>.<widget index>`. The `widgets` SSE event
-// carries all of it on connect, and a `widget` event one entry as it changes.
+// Widget data, keyed by the widget's id. The `widgets` SSE event carries all of
+// it, on connect and after each `config`, and a `widget` event one entry as it
+// changes.
 export type WidgetStates = Record<string, WidgetState>;
-export const widgetId = (page: number, index: number) => `${page}.${index}`;

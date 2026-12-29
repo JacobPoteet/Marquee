@@ -186,6 +186,8 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       await stream.writeSSE({ event: "hello", data: JSON.stringify({ build }) });
       const unsubscribeConfig = store.subscribe((state) => {
         void stream.writeSSE({ event: "config", data: JSON.stringify(state) });
+        // Whole, so a widget that changed or went leaves none of its old data.
+        void stream.writeSSE({ event: "widgets", data: JSON.stringify(runtime.states) });
       });
       const unsubscribeWidgets = runtime.subscribe((id, state) => {
         void stream.writeSSE({ event: "widget", data: JSON.stringify({ id, state }) });

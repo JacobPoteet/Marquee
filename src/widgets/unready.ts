@@ -2,8 +2,8 @@ import type { ShowMode, TileSize } from "./placement.ts";
 
 // A widget dashboard.yaml asks for that cannot run yet: it is missing a key,
 // a setting needs fixing, or this version of Marquee has no such widget. It
-// keeps the widget's place on the page, since tiles, their data and edits all
-// go by that place, so the rest of the wall carries on around it.
+// keeps the widget's place on the page, since edits go by that place, so the
+// rest of the wall carries on around it.
 export type Unready = {
   type: "unready";
   // The type the file gives, which may be one no version has.

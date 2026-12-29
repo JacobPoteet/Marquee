@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { widgetId } from "../../shared/schema.ts";
 import type { EditorProps, ViewProps } from "../views.ts";
 import { EditList } from "../EditList.tsx";
 import { useNow } from "../news/View.tsx";
@@ -37,7 +36,7 @@ export function SportsTeams({ widget, page, index, edit, onClose }: EditorProps<
 // How many games each size lists. A large tile shows the first big.
 const ROOM = { small: 1, wide: 1, tall: 3, large: 4 } as const;
 
-export function Sports({ widget, state, page, index }: ViewProps<"sports">) {
+export function Sports({ widget, state }: ViewProps<"sports">) {
   const data = state?.data as SportsData | undefined;
   const now = useNow(30_000);
   if (!data) return null;
@@ -49,7 +48,7 @@ export function Sports({ widget, state, page, index }: ViewProps<"sports">) {
       </div>
     );
   }
-  const asset = (name: string) => `/api/widgets/${widgetId(page, index)}/assets/${name}`;
+  const asset = (name: string) => `/api/widgets/${widget.id}/assets/${name}`;
   const shown = data.games.slice(0, ROOM[widget.size]);
   const more = data.games.length - shown.length;
   return (
