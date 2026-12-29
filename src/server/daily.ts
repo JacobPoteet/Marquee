@@ -125,6 +125,9 @@ export function applyDailyEdit(text: string, change: DailySettings & { book?: st
     }
     doc.set("daily", map);
   }
-  for (const [key, value] of Object.entries(change)) if (value !== undefined) doc.setIn(["daily", key], value);
+  for (const [key, value] of Object.entries(change)) {
+    if (value === null) doc.deleteIn(["daily", key]);
+    else if (value !== undefined) doc.setIn(["daily", key], value);
+  }
   return { ok: true, text: doc.toString({ lineWidth: 0 }) };
 }

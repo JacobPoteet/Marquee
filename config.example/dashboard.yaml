@@ -102,6 +102,10 @@ director:
 #   untouched  minutes before a page nobody touches gives the wall back; 0 never
 #   opening    how Marquee starts: full, short or off
 #   minutes    where the writing timer starts, and bell rings when it ends
+#   journal    a Day One journal to type into, by name. Needs Day One's command
+#              line tool on this machine: npm install -g @dayone/cli, then
+#              dayone setup and dayone sync. Left out, you write by hand
+#   tag        a tag for each entry; heading puts the passage's title on top
 # daily:
 #   book: books/readings.epub
 #   day_start: "04:00"
@@ -110,6 +114,9 @@ director:
 #   opening: full
 #   minutes: 10
 #   bell: true
+#   # journal: Journal
+#   # tag: morning
+#   heading: true
 #   calendar: true
 #   weather: true
 #   overnight: true
@@ -294,8 +301,9 @@ pages:
       # it takes turns on the wall, and comes up first to remind you of one
       # thing still undone, every `again` minutes until `quiet`. The daily
       # page lists them too. For each habit:
-      #   ticks    hand; timer, when the daily page's writing timer runs out;
-      #            or passage, once its passage has been up for a minute
+      #   ticks    hand; timer, when the daily page's writing timer runs out
+      #            or you save the page to Day One; or passage, once its
+      #            passage has been up for a minute
       #   remind   the earliest reminder, or off
       #   outside  true picks the time by the weather, the daylight and the
       #            calendar tile, and gives a last call before dark. It needs

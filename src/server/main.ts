@@ -8,6 +8,7 @@ import { EditGate, MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { Habits } from "./habits.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
 import { WidgetRuntime } from "./runtime.ts";
+import { Journal } from "./journal.ts";
 import { ConfigStore } from "./store.ts";
 import { habitsProvider } from "../widgets/habits/provider.ts";
 import { providers } from "../widgets/providers.ts";
@@ -70,7 +71,9 @@ runtime.apply(store.config);
 store.subscribe((_, next) => runtime.apply(next));
 
 const daily = new Daily(store, !config.example);
-const app = createApp({ store, gate, runtime, daily, habits, version, clientRoot });
+const journal = new Journal(store, daily, { own: !config.example });
+journal.start().catch((error: unknown) => console.warn(`journal: ${error instanceof Error ? error.message : "cannot be read"}`));
+const app = createApp({ store, gate, runtime, daily, habits, journal, version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);
