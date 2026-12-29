@@ -456,7 +456,11 @@
 .stk-crawl-track {
   display: flex;
   width: max-content;
-  animation: stk-crawl linear infinite;
+  animation: crawl linear infinite;
+}
+
+.stk-crawl:hover .stk-crawl-track {
+  animation-play-state: paused;
 }
 
 .stk-crawl-run {
@@ -481,12 +485,6 @@
   font-size: min(2.6rem, 30cqh);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-}
-
-@keyframes stk-crawl {
-  to {
-    transform: translateX(-50%);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -518,4 +516,11 @@
   .stk-crawl-price { font-size: 1.75rem; }
   .stk-crawl { min-height: 3rem; }
   .size-small .stk-session, .size-tall .stk-session { display: none; }
+}
+
+.stk-row:hover .stk-symbol,
+.stk-single:hover .stk-symbol,
+.stk-crawl-item:hover .stk-symbol {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }

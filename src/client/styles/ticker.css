@@ -117,3 +117,10 @@
     display: inline;
   }
 }
+
+/* A crawl holds its run twice and slides by half (useCrawl.ts). */
+@keyframes crawl {
+  to {
+    transform: translateX(-50%);
+  }
+}

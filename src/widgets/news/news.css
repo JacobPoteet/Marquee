@@ -105,11 +105,7 @@
 
 .news-row:hover .news-title,
 .news-top:hover .news-top-title,
-.news-crawl-item:hover .news-crawl-title,
-.stk-row:hover .stk-symbol,
-.stk-single:hover .stk-symbol,
-.stk-crawl-item:hover .stk-symbol,
-.plex-stream:hover .plex-stream-title {
+.news-crawl-item:hover .news-crawl-title {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
@@ -175,11 +171,10 @@
 .news-crawl-track {
   display: flex;
   width: max-content;
-  animation: stk-crawl linear infinite;
+  animation: crawl linear infinite;
 }
 
-.news-crawl:hover .news-crawl-track,
-.stk-crawl:hover .stk-crawl-track {
+.news-crawl:hover .news-crawl-track {
   animation-play-state: paused;
 }
 

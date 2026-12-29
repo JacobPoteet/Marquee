@@ -159,3 +159,8 @@
   font-size: 0.9rem;
   color: var(--tile-sub);
 }
+
+.plex-stream:hover .plex-stream-title {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
