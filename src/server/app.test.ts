@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildId, createApp } from "./app.ts";
 import { EditGate } from "./edit-gate.ts";
 import { WidgetRuntime } from "./runtime.ts";
@@ -113,6 +113,19 @@ describe("build id", () => {
     writeFileSync(join(dir, "index.html"), '<script src="/assets/index-bbb.js"></script>');
     expect(buildId(dir)).not.toBe(first);
     expect(buildId(null)).toBeNull();
+  });
+
+  it("sends every widget's data after each config, so none is drawn from an old one", async () => {
+    const { app, store } = await setup();
+    const reader = (await app.request("/api/events")).body!.getReader();
+    const events: string[] = [];
+    void (async () => {
+      for (let next = await reader.read(); !next.done; next = await reader.read()) events.push(...[...new TextDecoder().decode(next.value).matchAll(/^event: (\w+)/gm)].map((match) => match[1]!));
+    })();
+    await vi.waitFor(() => expect(events).toEqual(["hello", "config", "widgets"]));
+    await store.edit((text) => ({ ok: true, text: text.replace("Home", "Hall") }));
+    await vi.waitFor(() => expect(events.slice(3)).toEqual(["config", "widgets"]));
+    await reader.cancel();
   });
 
   it("opens each event stream with the build", async () => {

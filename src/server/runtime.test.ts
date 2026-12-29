@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardConfig } from "../shared/schema.ts";
-import type { Providers, WidgetState } from "../widgets/provider.ts";
+import type { Provider, Providers, WidgetState } from "../widgets/provider.ts";
 import { parseConfig } from "./config.ts";
 import { candidates, describe as describeError, WidgetRuntime } from "./runtime.ts";
 
@@ -26,6 +26,9 @@ pages:
 
 let runtime: WidgetRuntime;
 let events: Array<[string, WidgetState]>;
+// Each widget's id, in the order `start` was given them.
+let ids: string[];
+const at = (index: number): WidgetState | undefined => runtime.states[ids[index]!];
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -40,7 +43,9 @@ afterEach(() => {
 function start(providers: Providers, text = twoClocks): WidgetRuntime {
   runtime = new WidgetRuntime(providers, () => Date.now());
   runtime.subscribe((id, state) => events.push([id, state]));
-  runtime.apply(config(text, providers));
+  const first = config(text, providers);
+  ids = first.pages.flatMap((page) => page.widgets.map((widget) => widget.id));
+  runtime.apply(first);
   return runtime;
 }
 
@@ -79,10 +84,10 @@ describe("WidgetRuntime", () => {
 
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(runtime.states).toMatchObject({
-      "0.0": { status: "ok", data: { zone: "local" }, every: 5000 },
-      "0.2": { status: "ok", data: { zone: "Europe/Paris" } },
+      "0.clock": { status: "ok", data: { zone: "local" }, every: 5000 },
+      "0.clock-2": { status: "ok", data: { zone: "Europe/Paris" } },
     });
-    expect(Object.keys(runtime.states)).not.toContain("0.1");
+    expect(Object.keys(runtime.states)).not.toContain("0.bookmarks");
   });
 
   it("waits as long as next says after a fetch that worked, and every after one that failed", async () => {
@@ -108,7 +113,7 @@ describe("WidgetRuntime", () => {
     start({ clock: { enabled: (widget: { timezone?: string }) => widget.timezone !== undefined, every: () => 5000, fetch } });
     await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(Object.keys(runtime.states)).toEqual(["0.2"]);
+    expect(Object.keys(runtime.states)).toEqual(["0.clock-2"]);
   });
 
   it("gives no timer or state to a widget switched off with show: off", async () => {
@@ -116,7 +121,7 @@ describe("WidgetRuntime", () => {
     start({ clock: { every: () => 5000, fetch } }, "pages: [{ name: Home, widgets: [{ type: clock, show: off }, { type: clock }] }]");
     await vi.advanceTimersByTimeAsync(0);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(Object.keys(runtime.states)).toEqual(["0.1"]);
+    expect(Object.keys(runtime.states)).toEqual(["0.clock-2"]);
   });
 
   it("fetches again each interval but pushes only real changes", async () => {
@@ -140,22 +145,22 @@ describe("WidgetRuntime", () => {
     await vi.advanceTimersByTimeAsync(0);
     fail = true;
     await vi.advanceTimersByTimeAsync(1000);
-    expect(runtime.states["0.0"]).toMatchObject({ status: "stale", data: { up: true }, error: "Connection refused" });
+    expect(at(0)).toMatchObject({ status: "stale", data: { up: true }, error: "Connection refused" });
 
     runtime.close();
     events = [];
     start({ clock: { every: () => 1000, fetch: async () => { throw new Error("Unauthorized"); } } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
     await vi.advanceTimersByTimeAsync(0);
-    expect(runtime.states["0.0"]).toEqual({ status: "error", error: "Unauthorized", every: 1000 });
+    expect(at(0)).toEqual({ status: "error", error: "Unauthorized", every: 1000 });
   });
 
   it("gives up on a fetch that ignores its signal, and checks again", async () => {
     let calls = 0;
     start({ clock: { every: () => 10_000, fetch: () => (++calls === 1 ? new Promise(() => {}) : Promise.resolve({ n: calls })) } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.0"]).toMatchObject({ status: "error", error: "No answer in time" });
+    expect(at(0)).toMatchObject({ status: "error", error: "No answer in time" });
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.0"]).toMatchObject({ status: "ok", data: { n: 2 } });
+    expect(at(0)).toMatchObject({ status: "ok", data: { n: 2 } });
   });
 
   it("carries on when a provider's rule throws, and says so once", async () => {
@@ -166,7 +171,7 @@ describe("WidgetRuntime", () => {
     let n = 0;
     start({ clock: { every: () => 10_000, fetch: async () => ({ n: ++n }), next: boom, listen: boom, idle: boom, turn: boom, news: boom, activity: { level: boom, grow: boom }, spotlight: { has: boom, start: boom } } }, "pages: [{ name: Home, widgets: [{ type: clock }, { type: clock, show: standby }] }]");
     await vi.advanceTimersByTimeAsync(25_000);
-    expect(runtime.states["0.0"]).toMatchObject({ status: "ok", data: { n: 5 } });
+    expect(at(0)).toMatchObject({ status: "ok", data: { n: 5 } });
     const told = warn.mock.calls.map(([message]) => String(message));
     expect(told).toContain("clock: activity failed: bad data");
     expect(new Set(told).size).toBe(told.length);
@@ -178,7 +183,7 @@ describe("WidgetRuntime", () => {
       new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
     start({ clock: { every: () => 2000, fetch } }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
     await vi.advanceTimersByTimeAsync(2000);
-    expect(runtime.states["0.0"]).toMatchObject({ status: "error", error: "No answer in time" });
+    expect(at(0)).toMatchObject({ status: "error", error: "No answer in time" });
   });
 
   it("keeps an unchanged widget running across a reload and restarts a changed one", async () => {
@@ -197,10 +202,66 @@ describe("WidgetRuntime", () => {
   });
 });
 
+describe("a widget that moves", () => {
+  const wall = (...widgets: string[]) => `pages: [{ name: Home, widgets: [${widgets.join(", ")}] }]`;
+  const lab = '{ type: homelab, services: [{ name: NAS, url: "http://nas.lan" }] }';
+  const tokyo = "{ type: clock, timezone: Asia/Tokyo }";
+
+  function watched() {
+    const checks: string[] = [];
+    const listens: string[] = [];
+    const provider = (name: string): Provider => ({
+      every: () => 60_000,
+      listen: () => void listens.push(name),
+      fetch: async (widget, _signal, memory) => {
+        checks.push(name);
+        memory.set("checks", ((memory.get("checks") as number | undefined) ?? 0) + 1);
+        return { checks: memory.get("checks"), size: widget.size };
+      },
+    });
+    return { checks, listens, providers: { clock: provider("clock"), homelab: provider("homelab") } as Providers };
+  }
+
+  it("keeps its data and its memory, and is not asked again", async () => {
+    const { checks, providers } = watched();
+    start(providers, wall("{ type: search }", tokyo, lab));
+    await vi.advanceTimersByTimeAsync(0);
+    events = [];
+    runtime.apply(config(wall(lab, "{ type: search }", tokyo), providers));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(checks).toEqual(["clock", "homelab"]);
+    expect(events).toEqual([]);
+    expect(at(2)).toMatchObject({ status: "ok", data: { checks: 1 } });
+  });
+
+  it("looks again at a new size, with its data still up and its connection open", async () => {
+    const { checks, listens, providers } = watched();
+    start(providers, wall(lab));
+    await vi.advanceTimersByTimeAsync(0);
+    events = [];
+    runtime.apply(config(wall(lab.replace("}] }", "}], size: large }")), providers));
+    expect(at(0)).toMatchObject({ status: "ok", data: { checks: 1 } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(at(0)).toMatchObject({ status: "ok", data: { checks: 2, size: "large" } });
+    expect(events.map(([, state]) => state.status)).toEqual(["ok"]);
+    expect([checks, listens]).toEqual([["homelab", "homelab"], ["homelab"]]);
+  });
+
+  it("starts afresh when what it fetches changes", async () => {
+    const { providers } = watched();
+    start(providers, wall(lab));
+    await vi.advanceTimersByTimeAsync(0);
+    runtime.apply(config(wall(lab.replace("nas.lan", "nas2.lan")), providers));
+    expect(at(0)).toMatchObject({ status: "loading" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(at(0)).toMatchObject({ status: "ok", data: { checks: 1 } });
+  });
+});
+
 describe("levels", () => {
   // Pacing has its own tests (director.test.ts); here every change shows at once.
   const one = "{ director: { gap: 0 }, pages: [{ name: Home, widgets: [{ type: clock }] }] }";
-  const level = () => runtime.states["0.0"]?.level ?? "quiet";
+  const level = () => at(0)?.level ?? "quiet";
 
   it("grows once a level has held for rise, and shrinks once quiet has held for settle", async () => {
     let busy = false;
@@ -238,14 +299,14 @@ describe("levels", () => {
       one,
     );
     await vi.advanceTimersByTimeAsync(0);
-    expect(runtime.states["0.0"]?.grow).toBe("wide");
+    expect(at(0)?.grow).toBe("wide");
     streams = 2;
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.0"]?.level).toBe("active");
-    expect(runtime.states["0.0"]?.grow).toBeUndefined();
+    expect(at(0)?.level).toBe("active");
+    expect(at(0)?.grow).toBeUndefined();
     streams = 0;
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.0"]?.grow).toBeUndefined();
+    expect(at(0)?.grow).toBeUndefined();
   });
 
   it("lets a level age out between fetches, and pushes the change", async () => {
@@ -264,9 +325,9 @@ describe("levels", () => {
       "pages: [{ name: Home, widgets: [{ type: clock }, { type: clock, timezone: UTC }] }]",
     );
     await vi.advanceTimersByTimeAsync(0);
-    expect([runtime.states["0.0"]?.level, runtime.states["0.1"]?.level]).toEqual(["active", undefined]);
+    expect([at(0)?.level, at(1)?.level]).toEqual(["active", undefined]);
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(runtime.states["0.1"]?.level).toBe("active");
+    expect(at(1)?.level).toBe("active");
   });
 
   it("shows off a widget once the wall has been still, with fresh data for it", async () => {
@@ -281,12 +342,12 @@ describe("levels", () => {
       "{ director: { idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [{ type: clock, size: wide, busy: large }] }] }",
     );
     await vi.advanceTimersByTimeAsync(55_000);
-    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    expect(at(0)?.spotlight).toBeUndefined();
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.0"]).toMatchObject({ level: "active", spotlight: true, data: { lit: true } });
+    expect(at(0)).toMatchObject({ level: "active", spotlight: true, data: { lit: true } });
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
-    expect(runtime.states["0.0"]?.level).toBeUndefined();
+    expect(at(0)?.spotlight).toBeUndefined();
+    expect(at(0)?.level).toBeUndefined();
   });
 
   it("gives an in-place view its turn every `turns` minutes, with fresh data and no growth", async () => {
@@ -301,14 +362,14 @@ describe("levels", () => {
       "{ director: { idle: 30, hold: 1, turns: 2 }, pages: [{ name: Home, widgets: [{ type: clock }] }] }",
     );
     await vi.advanceTimersByTimeAsync(115_000);
-    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    expect(at(0)?.spotlight).toBeUndefined();
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.0"]).toMatchObject({ spotlight: true, data: { turns: 1 } });
-    expect(runtime.states["0.0"]?.level).toBeUndefined();
+    expect(at(0)).toMatchObject({ spotlight: true, data: { turns: 1 } });
+    expect(at(0)?.level).toBeUndefined();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    expect(at(0)?.spotlight).toBeUndefined();
     await vi.advanceTimersByTimeAsync(2 * 60_000);
-    expect(runtime.states["0.0"]).toMatchObject({ spotlight: true, data: { turns: 2 } });
+    expect(at(0)).toMatchObject({ spotlight: true, data: { turns: 2 } });
   });
 
   it("never keeps a tile busy on stale data", async () => {
@@ -330,7 +391,7 @@ describe("levels", () => {
     expect(level()).toBe("active");
     fail = true;
     await vi.advanceTimersByTimeAsync(5000);
-    expect(runtime.states["0.0"]?.status).toBe("stale");
+    expect(at(0)?.status).toBe("stale");
     expect(level()).toBe("quiet");
   });
 });
@@ -389,14 +450,14 @@ describe("standby", () => {
       ] }] }`,
     );
     await vi.advanceTimersByTimeAsync(0);
-    expect(runtime.states["0.1"]?.takes).toBeUndefined();
+    expect(at(1)?.takes).toBeUndefined();
     game = true;
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.1"]).toMatchObject({ level: "active", takes: "0.0" });
+    expect(at(1)).toMatchObject({ level: "active", takes: ids[0] });
     plex = 1;
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.1"]?.level).toBe("active");
-    expect(runtime.states["0.1"]?.takes).toBeUndefined();
+    expect(at(1)?.level).toBe("active");
+    expect(at(1)?.takes).toBeUndefined();
   });
 
   it("never offers a standby widget for the spotlight", async () => {
@@ -405,7 +466,7 @@ describe("standby", () => {
       "{ director: { gap: 0, idle: 1, hold: 1 }, pages: [{ name: Home, widgets: [{ type: clock, show: standby }] }] }",
     );
     await vi.advanceTimersByTimeAsync(2 * 60_000);
-    expect(runtime.states["0.0"]?.spotlight).toBeUndefined();
+    expect(at(0)?.spotlight).toBeUndefined();
   });
 });
 
@@ -422,12 +483,12 @@ describe("standby turns", () => {
   it("seats widgets in free cells, waits with the rest, and brings the next up a while after one leaves", async () => {
     start({ clock: { every: () => 10_000, fetch: async () => ({}) } }, wall("{ type: clock, size: wide, show: standby }, { type: clock, size: small, show: standby }"));
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]).toMatchObject({ turn: "turn", seat: { size: "wide", col: 4, row: 3 } });
-    expect(runtime.states["0.6"]?.level).toBeUndefined();
-    expect(runtime.states["0.7"]).toMatchObject({ next: 1 });
+    expect(at(6)).toMatchObject({ turn: "turn", seat: { size: "wide", col: 4, row: 3 } });
+    expect(at(6)?.level).toBeUndefined();
+    expect(at(7)).toMatchObject({ next: 1 });
     await vi.advanceTimersByTimeAsync(23 * MIN);
-    expect(runtime.states["0.7"]).toMatchObject({ turn: "turn", seat: { size: "small" } });
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(7)).toMatchObject({ turn: "turn", seat: { size: "small" } });
+    expect(at(6)?.turn).toBeUndefined();
   });
 
   it("gives widgets with nothing to fetch a turn, and skips idle ones and rotate: false", async () => {
@@ -436,7 +497,7 @@ describe("standby turns", () => {
       wall('{ type: tautulli, size: small, show: standby, url: "http://t", key: k }, { type: search, size: small, show: standby, rotate: false }, { type: bookmarks, size: small, show: standby, groups: [] }'),
     );
     await vi.advanceTimersByTimeAsync(5 * MIN);
-    expect([6, 7, 8].map((i) => runtime.states[`0.${i}`]?.turn)).toEqual([undefined, undefined, "turn"]);
+    expect([6, 7, 8].map((i) => at(i)?.turn)).toEqual([undefined, undefined, "turn"]);
   });
 
   it("learns what is there on the first check, and treats only what comes later as news", async () => {
@@ -446,21 +507,21 @@ describe("standby turns", () => {
       wall("{ type: clock, size: wide, show: standby, rotate: false }"),
     );
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(6)?.turn).toBeUndefined();
     list = ["old", "later"];
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(6)?.turn).toBeUndefined();
     list = ["old", "later", "fresh"];
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(runtime.states["0.6"]?.turn).toBe("new");
+    expect(at(6)?.turn).toBe("new");
     await vi.advanceTimersByTimeAsync(16 * MIN);
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(6)?.turn).toBeUndefined();
     // Gone for a check and back again is not news.
     list = ["old"];
     await vi.advanceTimersByTimeAsync(10_000);
     list = ["old", "fresh"];
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(6)?.turn).toBeUndefined();
   });
 
   it("learns nothing from a check that saw only part of the picture", async () => {
@@ -472,21 +533,21 @@ describe("standby turns", () => {
     await vi.advanceTimersByTimeAsync(MIN);
     part = false;
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(6)?.turn).toBeUndefined();
   });
 
   it("keeps a still wall still with spotlight off, and a tile up through a failed check", async () => {
     const still = { clock: { every: () => 10_000, fetch: async () => ({}) } };
     start(still, wall("{ type: clock, size: wide, show: standby }", "gap: 0, spotlight: false"));
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]?.turn).toBeUndefined();
+    expect(at(6)?.turn).toBeUndefined();
     runtime.close();
     let fails = false;
     start({ clock: { every: () => 10_000, fetch: async () => { if (fails) throw new Error("down"); return {}; } } }, wall("{ type: clock, size: wide, show: standby }"));
     await vi.advanceTimersByTimeAsync(MIN);
     fails = true;
     await vi.advanceTimersByTimeAsync(MIN);
-    expect(runtime.states["0.6"]).toMatchObject({ status: "stale", turn: "turn" });
+    expect(at(6)).toMatchObject({ status: "stale", turn: "turn" });
   });
 });
 

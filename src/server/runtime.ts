@@ -1,8 +1,8 @@
-import { widgetId, type Clutter, type DashboardConfig, type WidgetStates } from "../shared/schema.ts";
+import type { Clutter, DashboardConfig, WidgetStates } from "../shared/schema.ts";
 import type { Recap } from "../shared/daily.ts";
 import { fit, itemsOf, type Layout, type Place } from "../shared/layout.ts";
 import { levels, type Asset, type Level, type Provider, type Providers, type WidgetState } from "../widgets/provider.ts";
-import { busySize, isTicker } from "../widgets/placement.ts";
+import { busySize, isTicker, placement } from "../widgets/placement.ts";
 import type { Widget } from "../widgets/schemas.ts";
 import { guardAll, within } from "./guard.ts";
 import { Director, type DirectorOptions, type Grant, type Room, type Want } from "./director.ts";
@@ -15,6 +15,7 @@ import { Director, type DirectorOptions, type Grant, type Room, type Want } from
 type Listener = (id: string, state: WidgetState) => void;
 
 type Instance = {
+  // Everything its data depends on (keyOf). A change to it starts afresh.
   key: string;
   widget: Widget;
   provider: Provider;
@@ -78,8 +79,9 @@ export class WidgetRuntime {
     this.#director = new Director(DIRECTOR_DEFAULTS, now());
   }
 
-  // Starts, keeps or stops widgets to match a new config. A widget whose
-  // config is unchanged keeps its timer and its data.
+  // Starts, keeps or stops widgets to match a new config. A widget keeps its
+  // timer, its data and its memory while what it fetches stays the same,
+  // wherever it moves and whatever size it takes.
   apply(config: DashboardConfig | null): void {
     const director = config?.director;
     this.#director.options = director
@@ -93,29 +95,43 @@ export class WidgetRuntime {
         }
       : DIRECTOR_DEFAULTS;
     this.#rotate = director?.spotlight ?? true;
-    this.#pages = new Map(config?.pages.map((page, p) => [String(p), page.widgets]));
+    const pages = new Map(config?.pages.map((page, p) => [String(p), page.widgets]));
+    // A page the change left alone keeps its layout, as it does on the screens.
+    for (const page of this.#pages.keys()) {
+      if (JSON.stringify(this.#pages.get(page)) === JSON.stringify(pages.get(page))) continue;
+      this.#layouts.delete(page);
+      this.#fitted.delete(page);
+    }
+    this.#pages = pages;
     this.#fits.clear();
-    this.#layouts.clear();
-    this.#fitted.clear();
     const wanted = new Map<string, Widget>();
     this.#candidates.clear();
-    config?.pages.forEach((page, p) => {
+    config?.pages.forEach((page) => {
       page.widgets.forEach((widget, w) => {
         if (widget.show === "off") return;
         const provider = this.#providers[widget.type] as Provider | undefined;
-        if (provider && (provider.enabled?.(widget) ?? true)) wanted.set(widgetId(p, w), widget);
-        else if (widget.show === "standby" && !isTicker(widget)) wanted.set(widgetId(p, w), widget);
-        if (widget.show === "standby") this.#candidates.set(widgetId(p, w), candidates(page.widgets, w).map((i) => widgetId(p, i)));
+        if (provider && (provider.enabled?.(widget) ?? true)) wanted.set(widget.id, widget);
+        else if (widget.show === "standby" && !isTicker(widget)) wanted.set(widget.id, widget);
+        if (widget.show === "standby") this.#candidates.set(widget.id, candidates(page.widgets, w).map((i) => page.widgets[i]!.id));
       });
     });
 
     for (const [id, instance] of this.#instances) {
       const widget = wanted.get(id);
-      if (!widget || JSON.stringify(widget) !== instance.key) this.#stop(id);
+      if (!widget || keyOf(widget) !== instance.key) this.#stop(id);
     }
     for (const [id, widget] of wanted) {
-      if (!this.#instances.has(id)) this.#start(id, widget);
+      const instance = this.#instances.get(id);
+      if (!instance) this.#start(id, widget);
+      else if (JSON.stringify(widget) !== JSON.stringify(instance.widget)) {
+        // Put on standby, it learns what is there before anything is news.
+        if (widget.show !== instance.widget.show) Object.assign(instance, { seen: null, news: null });
+        instance.widget = widget;
+        // Some tiles ask for more at a larger size.
+        this.#again(id, instance);
+      }
     }
+    this.#watchLevels();
   }
 
   get states(): WidgetStates {
@@ -223,7 +239,7 @@ export class WidgetRuntime {
   #room: Room = (page, guests, granted) => {
     const widgets = this.#pages.get(page);
     if (!widgets) return new Map();
-    const items = itemsOf(widgets, (i) => `${page}.${i}`, (id) => {
+    const items = itemsOf(widgets, (id) => {
       const guest = guests.get(id);
       if (guest) return { turn: true, ...guest };
       const { level, takes } = granted(id);
@@ -316,7 +332,7 @@ export class WidgetRuntime {
   #remember(grants: ReadonlyMap<string, Grant>): void {
     for (const [page, widgets] of this.#pages) {
       if (![...this.#candidates.keys()].some((id) => id.startsWith(`${page}.`))) continue;
-      const items = itemsOf(widgets, (i) => `${page}.${i}`, (id) => {
+      const items = itemsOf(widgets, (id) => {
         const grant = grants.get(id);
         const instance = this.#instances.get(id);
         if (!grant || !instance) return undefined;
@@ -357,7 +373,7 @@ export class WidgetRuntime {
     const provider = own && (own.enabled?.(widget) ?? true) ? own : STILL;
     const every = Math.max(1000, provider.every(widget));
     const instance: Instance = {
-      key: JSON.stringify(widget),
+      key: keyOf(widget),
       widget,
       provider,
       state: { status: "loading", every },
@@ -382,6 +398,11 @@ export class WidgetRuntime {
   // A check now, for a provider whose open connection heard news.
   #wake(id: string, instance: Instance): void {
     if (this.#instances.get(id) !== instance || instance.state.status === "loading") return;
+    this.#again(id, instance);
+  }
+
+  // Checks now, or as soon as the check under way is done.
+  #again(id: string, instance: Instance): void {
     if (instance.running) {
       instance.again = true;
       return;
@@ -445,6 +466,11 @@ export class WidgetRuntime {
     for (const listener of this.#listeners) listener(id, state);
   }
 }
+
+const PLACEMENT = new Set(["id", ...Object.keys(placement("small"))]);
+
+// A widget's settings without where and how large it sits on the wall.
+const keyOf = (widget: Widget) => JSON.stringify(Object.entries(widget).filter(([name]) => !PLACEMENT.has(name)));
 
 // Two states look the same on screen when status, data and error match. A
 // fresh timestamp alone is not worth a push.

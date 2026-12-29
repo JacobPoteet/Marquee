@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { dayOf, isDay } from "../shared/daily.ts";
-import { widgetId, type WidgetStates } from "../shared/schema.ts";
+import type { WidgetStates } from "../shared/schema.ts";
 import type { Place } from "../shared/sun.ts";
 import { placeOf } from "../shared/wallpaper.ts";
 import type { CalendarData } from "../widgets/calendar/schema.ts";
@@ -105,12 +105,10 @@ export class Habits implements HabitSource {
 
   busy(): Busy[] {
     const states = this.#states();
-    return (this.#store.config?.pages ?? []).flatMap((page, p) =>
-      page.widgets.flatMap((widget, w) => {
-        const data = widget.type === "calendar" ? (states[widgetId(p, w)]?.data as CalendarData | undefined) : undefined;
-        return (data?.events ?? []).filter((event) => !event.allDay).map((event) => ({ from: startMs(event), to: endMs(event) }));
-      }),
-    ).filter(({ from, to }) => to > from && to - from <= LONG);
+    return this.#widgets().flatMap((widget) => {
+      const data = widget.type === "calendar" ? (states[widget.id]?.data as CalendarData | undefined) : undefined;
+      return (data?.events ?? []).filter((event) => !event.allDay).map((event) => ({ from: startMs(event), to: endMs(event) }));
+    }).filter(({ from, to }) => to > from && to - from <= LONG);
   }
 
   async apply(op: HabitOp): Promise<{ ok: true } | { ok: false; error: string }> {

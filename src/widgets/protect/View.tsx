@@ -1,5 +1,4 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { widgetId } from "../../shared/schema.ts";
 import type { ViewProps } from "../views.ts";
 import { live } from "./events.ts";
 import type { Camera, CameraEvent, EventKind, ProtectData } from "./schema.ts";
@@ -65,7 +64,7 @@ export function ProtectSummary({ state }: ViewProps<"protect">) {
 // swaps in place as the next arrives, so the picture never blanks. While a
 // camera sees something, or the doorbell rings, it takes the big frame, its
 // edge goes clay and a caption says what and when.
-export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
+export function Protect({ widget, state }: ViewProps<"protect">) {
   const now = useNow();
   const data = state?.data as ProtectData | undefined;
   if (!data) return null;
@@ -73,7 +72,7 @@ export function Protect({ widget, state, page, index }: ViewProps<"protect">) {
     return <p className="cam-empty">No cameras to show</p>;
 
   const asset = (name: string) =>
-    `/api/widgets/${widgetId(page, index)}/assets/${name}`;
+    `/api/widgets/${widget.id}/assets/${name}`;
   const featured =
     data.cameras.find((c) => c.id === data.featured) ?? data.cameras[0]!;
   // A small tile shows the featured camera alone. A large one sets up to

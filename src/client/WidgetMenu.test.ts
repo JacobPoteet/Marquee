@@ -6,12 +6,12 @@ import { habitId } from "../widgets/habits/schema.ts";
 import { draftOf, statusOf, valueOf } from "./WidgetMenu.tsx";
 
 describe("statusOf", () => {
-  const widgets = [{ type: "stocks", show: "always" }, { type: "pihole", show: "standby", rotate: true }, { type: "github", show: "standby", rotate: false }] as Widget[];
-  const line = (index: number, state: object, hidden: number[] = []) => statusOf(widgets[index]!, index, widgets, { [`0.${index}`]: { status: "ok", every: 1, ...state } } as WidgetStates, new Set(hidden));
+  const widgets = [{ id: "0.stocks", type: "stocks", show: "always" }, { id: "0.pihole", type: "pihole", show: "standby", rotate: true }, { id: "0.github", type: "github", show: "standby", rotate: false }] as Widget[];
+  const line = (index: number, state: object, hidden: number[] = []) => statusOf(widgets[index]!, index, widgets, { [widgets[index]!.id]: { status: "ok", every: 1, ...state } } as WidgetStates, new Set(hidden));
 
   it("says why a standby tile is up, and whose place it has", () => {
     expect(line(1, { turn: "turn" })).toBe("On the wall for its turn");
-    expect(line(1, { turn: "new", takes: "0.0" })).toBe("On the wall with something new, in Markets's place");
+    expect(line(1, { turn: "new", takes: "0.stocks" })).toBe("On the wall with something new, in Markets's place");
     expect(line(1, { level: "active" })).toBe("On the wall");
   });
 

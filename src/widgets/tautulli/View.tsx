@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { widgetId } from "../../shared/schema.ts";
 import type { ViewProps } from "../views.ts";
 import type { TautulliData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
@@ -17,7 +16,7 @@ export function TautulliSummary({ state }: ViewProps<"tautulli">) {
 // a row per stream with its poster, who is watching, how it reaches them and
 // how far in they are. A transcode shows in clay, since it is the one that
 // costs the server.
-export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) {
+export function Tautulli({ widget, state }: ViewProps<"tautulli">) {
   const data = state?.data as TautulliData | undefined;
   if (!data) return null;
   const href = widget.link ?? widget.url;
@@ -35,7 +34,7 @@ export function Tautulli({ widget, state, page, index }: ViewProps<"tautulli">) 
   const room = widget.size === "small" ? 1 : widget.size === "wide" ? 2 : data.streams.length;
   const shown = data.streams.slice(0, room);
   const more = data.streams.length - shown.length;
-  const asset = (name: string) => `/api/widgets/${widgetId(page, index)}/assets/${name}`;
+  const asset = (name: string) => `/api/widgets/${widget.id}/assets/${name}`;
 
   return (
     <div className={`plex plex-${widget.size}`}>

@@ -5,7 +5,7 @@ import { ClockForecast, ClockWeather } from "../weather/View.tsx";
 import { Num, NumGroup } from "../Num.tsx";
 import { calendarLine } from "../calendar/View.tsx";
 
-export function Clock({ widget, state, widgets, states, page }: ViewProps<"clock">) {
+export function Clock({ widget, state, widgets, states }: ViewProps<"clock">) {
   const now = useNow(widget.seconds ? 1000 : 10_000);
   const zone = widget.timezone ? { timeZone: widget.timezone } : {};
   const parts = new Intl.DateTimeFormat([], {
@@ -24,7 +24,7 @@ export function Clock({ widget, state, widgets, states, page }: ViewProps<"clock
   const date = now.toLocaleDateString([], { ...zone, weekday: "long", month: "long", day: "numeric" });
   // While the director shows the clock off, a large clock sets the time
   // smaller and gives the room to the forecast it picked.
-  const agenda = calendarLine(widgets, states, page, now.getTime());
+  const agenda = calendarLine(widgets, states, now.getTime());
   const kind = state?.spotlight && widget.size === "large" && weather && widget.forecast !== "none" ? (weather.show ?? "hourly") : null;
   return (
     <div className={`clock${kind ? " has-forecast" : ""}`}>

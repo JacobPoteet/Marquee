@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type KeyboardEvent } from "react";
-import { CLUTTER, widgetId, type Clutter, type Widget, type WidgetStates } from "../shared/schema.ts";
+import { CLUTTER, type Clutter, type Widget, type WidgetStates } from "../shared/schema.ts";
 import type { Field, FieldValue, Fields, ShowMode, WidgetFields } from "../shared/fields.ts";
 import { views, type EditorProps } from "../widgets/views.ts";
 import { useUnlock } from "../widgets/EditSheet.tsx";
@@ -164,7 +164,7 @@ function WidgetMenu({ widgets, states, hidden, turns, edit, setup, settings, onS
           const name = nameOf(widget);
           return (
             <li
-              key={`${index}-${widget.type}`}
+              key={widget.id}
               className={`wm-row${dragging === index ? " is-dragging" : ""}${over === index && dragging !== index ? " is-over" : ""}${widget.show === "off" ? " is-off" : ""}`}
               draggable
               onDragStart={(event) => {
@@ -266,14 +266,14 @@ export function statusOf(widget: Widget, index: number, widgets: readonly Widget
   if (widget.show === "off") return "Off the wall";
   const shown = !hidden.has(index);
   if (widget.show === "standby") {
-    const state = states[widgetId(0, index)];
+    const state = states[widget.id];
     if (!shown) {
       if (state?.status === "error" || state?.status === "stale") return "Not answering";
       if (state?.next === 1) return "Up next";
       if (state?.next) return `${state.next - 1} ahead of it in line`;
       return widget.rotate ? "Nothing to show now" : "Waiting for something new";
     }
-    const taken = state?.takes ? widgets[Number(state.takes.split(".")[1])] : undefined;
+    const taken = state?.takes ? widgets.find(({ id }) => id === state.takes) : undefined;
     const why = state?.turn === "new" ? "On the wall with something new" : state?.turn === "turn" ? "On the wall for its turn" : "On the wall";
     return taken ? `${why}, in ${nameOf(taken)}'s place` : why;
   }
@@ -404,7 +404,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, setup, onB
           </button>
         </div>
       </form>
-      {editing && Editor && <Editor widget={widget} state={states[widgetId(0, index)]} title={name} page={0} index={index} widgets={widgets} states={states} edit={edit} onClose={() => setEditing(false)} />}
+      {editing && Editor && <Editor widget={widget} state={states[widget.id]} title={name} page={0} index={index} widgets={widgets} states={states} edit={edit} onClose={() => setEditing(false)} />}
     </>
   );
 }

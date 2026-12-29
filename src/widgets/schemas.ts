@@ -26,8 +26,9 @@ import type { Unready } from "./unready.ts";
 // provider, and in views.ts.
 export const widgetSchema = z.discriminatedUnion("type", [clockSchema, bookmarksSchema, homelabSchema, arrSchema, qbittorrentSchema, tautulliSchema, piholeSchema, proxmoxSchema, weatherSchema, stocksSchema, newsSchema, searchSchema, homebridgeSchema, protectSchema, sportsSchema, calendarSchema, githubSchema, lunchspecialSchema, habitsSchema]);
 
-// What a page holds: a widget as its schema reads it, or one that cannot run yet.
-export type Widget = z.infer<typeof widgetSchema> | Unready;
+// What a page holds: a widget as its schema reads it, or one that cannot run
+// yet, with the id everything on the wall knows it by (server/config.ts).
+export type Widget = (z.infer<typeof widgetSchema> | Unready) & { id: string };
 export type WidgetType = Widget["type"];
 export type WidgetOf<T extends WidgetType> = Extract<Widget, { type: T }>;
 

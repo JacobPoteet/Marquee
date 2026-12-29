@@ -6,7 +6,7 @@ import { catalogOf } from "../widgets/catalog.ts";
 import { placement, showModes, tileSizes } from "../widgets/placement.ts";
 import type { KeyNeed, Provider, Providers } from "../widgets/provider.ts";
 import { providers as registeredProviders } from "../widgets/providers.ts";
-import { widgetSchema, widgetTypes, type Widget, type WidgetType } from "../widgets/schemas.ts";
+import { widgetSchema, widgetTypes, type WidgetType } from "../widgets/schemas.ts";
 import type { Unready } from "../widgets/unready.ts";
 import { jsonOf, nearest, prune, widgetJson } from "./known.ts";
 
@@ -89,10 +89,26 @@ export function readConfig(text: string, env: Env, providers: Providers = regist
     const missing = new Set<string>();
     const name = typeof page.name === "string" ? (substituteEnv(page.name, env, missing) as string) : `Page ${p + 1}`;
     for (const each of missing) problems.push(unset(`pages.${p}.name`, each, "A page's name"));
-    read.push({ name, widgets: widgets.map((widget, w) => readWidget(widget, env, providers, `pages.${p}.widgets.${w}`, problems)) });
+    const idOf = ids(p);
+    read.push({ name, widgets: widgets.map((widget, w) => ({ ...readWidget(widget, env, providers, `pages.${p}.widgets.${w}`, problems), id: idOf(widget) })) });
   }
   const config: DashboardConfig = { ...settings, pages: read };
   return { ok: true, config, clientConfig: redact(raw, config, providers), problems };
+}
+
+// Names a page's widgets in turn: the page and the type, such as `0.weather`,
+// and then `0.weather-2`. A widget keeps its name, and with it its data and
+// what its provider remembers, as others come, go and trade places with it.
+function ids(page: number): (widget: unknown) => string {
+  const used = new Set<string>();
+  return (widget) => {
+    const type = isRecord(widget) && typeof widget.type === "string" ? widget.type.replace(/[^\w-]+/g, "-").slice(0, 60) : "";
+    const base = `${page}.${type || "widget"}`;
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return id;
+  };
 }
 
 // All or nothing: a config with every part of it in order, or what is wrong.
@@ -200,7 +216,7 @@ function readSettings(raw: Record<string, unknown>, env: Env, problems: Problem[
 
 const options = new Map(widgetSchema.options.map((option) => [option.shape.type.value as string, option]));
 
-function readWidget(raw: unknown, env: Env, providers: Providers, base: string, problems: Problem[]): Widget {
+function readWidget(raw: unknown, env: Env, providers: Providers, base: string, problems: Problem[]): z.infer<typeof widgetSchema> | Unready {
   const type = isRecord(raw) && typeof raw.type === "string" ? raw.type : "";
   const option = options.get(type);
   if (!isRecord(raw) || !option) {
@@ -254,7 +270,7 @@ function readWidget(raw: unknown, env: Env, providers: Providers, base: string, 
       problems.push({ kind: "key", path: [base, ...issue.path].map(String).join("."), message: `${[base, ...issue.path].map(String).join(".")}: no ${label}`, note: `${where} needs your ${label}.` });
     }
   }
-  if (data && wanted.length === 0) return data as Widget;
+  if (data && wanted.length === 0) return data as z.infer<typeof widgetSchema>;
 
   // Cannot run yet. What the file does say still fills in the widget's form.
   const given: Record<string, unknown> = {};
