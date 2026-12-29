@@ -1,3 +1,4 @@
+import { once, under } from "../net.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import type { PiholeData } from "./schema.ts";
@@ -75,32 +76,17 @@ class Api {
     return (await response.json()) as T;
   }
 
-  #url(path: string): URL {
-    const base = this.#widget.url.replace(/\/admin\/?$/, "");
-    return new URL(path, base.endsWith("/") ? base : `${base}/`);
-  }
-
-  async #send(path: string, sid: string | undefined, init: RequestInit = {}): Promise<Response> {
-    try {
-      return await fetch(this.#url(path), {
-        ...init,
-        signal: this.#signal,
-        headers: { accept: "application/json", ...(sid ? { "x-ftl-sid": sid } : {}), ...init.headers },
-      });
-    } catch (error) {
-      if (this.#signal.aborted) throw new Error("No answer in time");
-      const code = (error as { cause?: { code?: string } }).cause?.code;
-      throw new Error(code === "ECONNREFUSED" ? "Refused the connection" : code === "ENOTFOUND" ? "Name not found" : "Can't reach Pi-hole");
-    }
+  #send(path: string, sid: string | undefined, init: RequestInit = {}): Promise<Response> {
+    return fetch(under(this.#widget.url.replace(/\/admin\/?$/, ""), path), {
+      ...init,
+      signal: this.#signal,
+      headers: { accept: "application/json", ...(sid ? { "x-ftl-sid": sid } : {}), ...init.headers },
+    });
   }
 
   // The three calls of one check share a login.
   #login(): Promise<string> {
-    const pending = this.#memory.get("login") as Promise<string> | undefined;
-    if (pending) return pending;
-    const login = this.#doLogin().finally(() => this.#memory.delete("login"));
-    this.#memory.set("login", login);
-    return login;
+    return once(this.#memory, "login", () => this.#doLogin());
   }
 
   async #doLogin(): Promise<string> {

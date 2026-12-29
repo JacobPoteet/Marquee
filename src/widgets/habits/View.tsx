@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { clockFormat, timeOf } from "../../client/daily/rules.ts";
-import { useNow } from "../news/View.tsx";
+import { useNow } from "../../client/useNow.ts";
 import { OPEN_DAILY } from "../../client/daily/useDaily.ts";
 import { useFit } from "../useFit.ts";
 import type { ViewProps } from "../views.ts";

@@ -1,9 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { featured, type Featured } from "./featured.ts";
 import type { NewsData, Story } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { useCrawl } from "../useCrawl.ts";
+import { useNow } from "../../client/useNow.ts";
 
 // The top story with its first sentence while it is new, then headlines with
 // their source and age. Or one scrolling line of headlines.
@@ -105,13 +106,4 @@ export function age(then: number, now: number): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
-}
-
-export function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }

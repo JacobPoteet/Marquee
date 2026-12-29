@@ -1,5 +1,4 @@
-import http from "node:http";
-import https from "node:https";
+import { json, request, under, type Answer } from "../net.ts";
 import type { Asset, Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { Feed, level, live } from "./events.ts";
@@ -49,7 +48,7 @@ export const protectProvider: Provider<Protect> = {
   listen(widget, { signal, memory, wake }) {
     const feed = new Feed();
     memory.set("feed", feed);
-    const url = new URL("proxy/protect/integration/v1/subscribe/events", base(widget));
+    const url = under(widget.url, "proxy/protect/integration/v1/subscribe/events");
     let attempt = 0;
     const connect = () => {
       openSocket(url, {
@@ -79,12 +78,7 @@ export const protectProvider: Provider<Protect> = {
     if (answer.status === 401 || answer.status === 403) throw new Error("The console refused the API key: make one in UniFi OS under Settings, Control Plane, Integrations");
     if (answer.status === 404) throw new Error("No Integration API at this address: give the console's address and update Protect");
     if (answer.status < 200 || answer.status >= 300) throw new Error(`Answered ${answer.status}`);
-    let raw: unknown;
-    try {
-      raw = JSON.parse(answer.body.toString("utf8"));
-    } catch {
-      throw new Error("Answered with something other than JSON");
-    }
+    const raw = json<unknown>(answer);
     const now = Date.now();
     const feed = memory.get("feed") as Feed | undefined;
     const events = feed?.latest(widget.motion, now) ?? new Map();
@@ -160,10 +154,6 @@ function feature(cameras: Camera[], memory: Map<string, unknown>, now: number): 
   return current;
 }
 
-function base(widget: Protect): string {
-  return widget.url.endsWith("/") ? widget.url : `${widget.url}/`;
-}
-
 async function snapshot(widget: Protect, id: string, hd: boolean, signal: AbortSignal): Promise<Asset | null> {
   const answer = await call(widget, `v1/cameras/${id}/snapshot${hd ? "?highQuality=true" : ""}`, signal);
   if (answer.status !== 200 || answer.body.length === 0) return null;
@@ -171,35 +161,5 @@ async function snapshot(widget: Protect, id: string, hd: boolean, signal: AbortS
   return { body: new Uint8Array(answer.body), type };
 }
 
-type Answer = { status: number; type: string; body: Buffer };
-
-// node:https rather than fetch, so the console's self-signed certificate can
-// be allowed for this one request without turning checks off for the process.
-function call(widget: Protect, path: string, signal: AbortSignal): Promise<Answer> {
-  const url = new URL(`proxy/protect/integration/${path}`, base(widget));
-  const client = url.protocol === "https:" ? https : http;
-  return new Promise((resolve, reject) => {
-    const request = client.request(
-      url,
-      { method: "GET", signal, rejectUnauthorized: widget.verify_tls, headers: { "x-api-key": widget.key, accept: "application/json, image/jpeg" } },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on("data", (chunk: Buffer) => chunks.push(chunk));
-        response.on("end", () => resolve({ status: response.statusCode ?? 0, type: response.headers["content-type"] ?? "", body: Buffer.concat(chunks) }));
-        response.on("error", reject);
-      },
-    );
-    request.on("error", (error: Error & { code?: string }) => {
-      if (signal.aborted) return reject(new Error("No answer in time"));
-      const reason: Record<string, string> = {
-        ECONNREFUSED: "Refused the connection",
-        ENOTFOUND: "Name not found",
-        DEPTH_ZERO_SELF_SIGNED_CERT: "Self-signed certificate; set verify_tls: false",
-        SELF_SIGNED_CERT_IN_CHAIN: "Self-signed certificate; set verify_tls: false",
-        UNABLE_TO_VERIFY_LEAF_SIGNATURE: "Certificate not trusted; set verify_tls: false",
-      };
-      reject(new Error(reason[error.code ?? ""] ?? "Can't reach the console"));
-    });
-    request.end();
-  });
-}
+const call = (widget: Protect, path: string, signal: AbortSignal): Promise<Answer> =>
+  request(under(widget.url, `proxy/protect/integration/${path}`), { headers: { "x-api-key": widget.key, accept: "application/json, image/jpeg" }, verify: widget.verify_tls, signal });

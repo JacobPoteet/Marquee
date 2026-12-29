@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { EditorProps, ViewProps } from "../views.ts";
 import { EditList } from "../EditList.tsx";
-import { useNow } from "../news/View.tsx";
+import { useNow } from "../../client/useNow.ts";
 import { leagueOf, leagues, type Game, type Side, type SportsData } from "./schema.ts";
 
 // "Live" beside the tile's name while a game is on.

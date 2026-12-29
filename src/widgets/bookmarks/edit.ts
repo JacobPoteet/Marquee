@@ -1,5 +1,6 @@
-import { isMap, isScalar, isSeq, parseDocument, Scalar, visit, type Document, type YAMLMap, type YAMLSeq } from "yaml";
+import { isMap, isScalar, isSeq, Scalar, visit, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { z } from "zod";
+import { editYaml, widgetAt, type EditResult } from "../../server/edit-yaml.ts";
 
 // Edits to a bookmarks widget, applied to the text of dashboard.yaml through
 // the yaml library's document model. Only the nodes an edit touches change,
@@ -25,58 +26,55 @@ export const bookmarkEdit = z.object({
 });
 
 export type BookmarkEdit = z.infer<typeof bookmarkEdit>;
-export type EditResult = { ok: true; text: string } | { ok: false; error: string };
 
 export function applyBookmarkEdit(text: string, edit: BookmarkEdit): EditResult {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
+  return editYaml(text, (doc) => {
+    const widget = widgetAt(doc, edit.page, edit.widget, "bookmarks");
+    if (!widget) return "That widget is not a bookmarks widget";
+    const existing: unknown = widget.get("groups", true);
+    let seq: YAMLSeq;
+    if (isSeq(existing)) {
+      seq = existing;
+    } else {
+      seq = doc.createNode([]) as YAMLSeq;
+      widget.set("groups", seq);
+    }
 
-  const widget = doc.getIn(["pages", edit.page, "widgets", edit.widget], true);
-  if (!isMap(widget) || widget.get("type") !== "bookmarks") return { ok: false, error: "That widget is not a bookmarks widget" };
-  const existing: unknown = widget.get("groups", true);
-  let seq: YAMLSeq;
-  if (isSeq(existing)) {
-    seq = existing;
-  } else {
-    seq = doc.createNode([]) as YAMLSeq;
-    widget.set("groups", seq);
-  }
+    // Writing back a resolved ${NAME} would put the secret in the file, so
+    // bookmarks that use placeholders stay hand-edited.
+    if (usesPlaceholders(seq)) return "These bookmarks use ${...} placeholders; edit them in dashboard.yaml";
 
-  // Writing back a resolved ${NAME} would put the secret in the file, so
-  // bookmarks that use placeholders stay hand-edited.
-  if (usesPlaceholders(seq)) return { ok: false, error: "These bookmarks use ${...} placeholders; edit them in dashboard.yaml" };
-
-  const op = edit.op;
-  switch (op.op) {
-    case "add": {
-      if (find(seq, op.link.url)) return { ok: false, error: "That link is already a bookmark" };
-      const links = groupLinks(doc, seq, op.group);
-      insert(links, linkNode(doc, links, op.link), op.index);
-      break;
+    const op = edit.op;
+    switch (op.op) {
+      case "add": {
+        if (find(seq, op.link.url)) return "That link is already a bookmark";
+        const links = groupLinks(doc, seq, op.group);
+        insert(links, linkNode(doc, links, op.link), op.index);
+        break;
+      }
+      case "remove": {
+        const found = find(seq, op.url);
+        if (!found) return "No bookmark has that link";
+        removeAt(seq, found);
+        break;
+      }
+      case "rename": {
+        const found = find(seq, op.url);
+        if (!found) return "No bookmark has that link";
+        found.link.set("name", op.name);
+        break;
+      }
+      case "move": {
+        const found = find(seq, op.url);
+        if (!found) return "No bookmark has that link";
+        const node = found.link;
+        removeAt(seq, found);
+        insert(groupLinks(doc, seq, op.group), node, op.index);
+        break;
+      }
     }
-    case "remove": {
-      const found = find(seq, op.url);
-      if (!found) return { ok: false, error: "No bookmark has that link" };
-      removeAt(seq, found);
-      break;
-    }
-    case "rename": {
-      const found = find(seq, op.url);
-      if (!found) return { ok: false, error: "No bookmark has that link" };
-      found.link.set("name", op.name);
-      break;
-    }
-    case "move": {
-      const found = find(seq, op.url);
-      if (!found) return { ok: false, error: "No bookmark has that link" };
-      const node = found.link;
-      removeAt(seq, found);
-      insert(groupLinks(doc, seq, op.group), node, op.index);
-      break;
-    }
-  }
-  // No line wrapping, so a one-line `{ name, url, icon }` entry stays on one line.
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+    return null;
+  });
 }
 
 type Found = { group: YAMLMap; links: YAMLSeq; link: YAMLMap; index: number };

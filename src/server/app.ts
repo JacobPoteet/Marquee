@@ -217,10 +217,24 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // browser needs the cookie.
   const unlocked = (c: Context) => gate.allows(getCookie(c, COOKIE), byOwnName(c) ? clientAddress(c) : undefined);
 
+  // The body as JSON, or null when it is not.
+  const sent = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
+
+  // A route that changes something: an unlocked browser, a body the schema
+  // takes, and then the change itself, which says what went wrong.
+  const change = <S extends z.ZodType>(path: string, schema: S, make: (body: z.output<S>) => Promise<{ ok: true } | { ok: false; error: string }>) =>
+    app.post(path, async (c) => {
+      if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
+      const body = schema.safeParse(await sent(c));
+      if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+      const result = await make(body.data);
+      return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+    });
+
   app.get("/api/edit", (c) => c.json({ enabled: gate.enabled, unlocked: unlocked(c) }));
 
   app.post("/api/edit/unlock", async (c) => {
-    const body = z.object({ code: z.string().max(200), remember: z.boolean().default(false) }).safeParse(await c.req.json().catch(() => null));
+    const body = z.object({ code: z.string().max(200), remember: z.boolean().default(false) }).safeParse(await sent(c));
     if (!body.success) return c.json({ error: "Send the code as JSON" }, 400);
     const result = gate.unlock(body.data.code, clientAddress(c));
     if (!result.ok) {
@@ -242,51 +256,37 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
   app.post("/api/bookmarks/preview", async (c) => {
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = z.object({ url: z.url({ protocol: /^https?$/ }) }).safeParse(await c.req.json().catch(() => null));
+    const body = z.object({ url: z.url({ protocol: /^https?$/ }) }).safeParse(await sent(c));
     if (!body.success) return c.json({ error: "That is not a web address" }, 400);
     return c.json(await fetchPreview(body.data.url));
   });
 
-  app.post("/api/bookmarks", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = bookmarkEdit.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-    const result = await store.edit((text) => applyBookmarkEdit(text, body.data));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
-  });
+  change("/api/bookmarks", bookmarkEdit, (edit) => store.edit((text) => applyBookmarkEdit(text, edit)));
 
-  app.post("/api/stocks", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = stockEdit.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+  change("/api/stocks", stockEdit, async (edit) => {
     // A typo would show as an error row on the wall, so ask Yahoo before saving.
-    if (body.data.op.op === "add") {
-      const symbol = body.data.op.symbol;
+    if (edit.op.op === "add") {
+      const symbol = edit.op.symbol;
       try {
         await yahooQuote(symbol, undefined, AbortSignal.timeout(8000));
       } catch (error) {
-        return c.json({ error: `${symbol}: ${error instanceof Error ? error.message : "no quote"}` }, 409);
+        return { ok: false, error: `${symbol}: ${error instanceof Error ? error.message : "no quote"}` };
       }
     }
-    const result = await store.edit((text) => applyStockEdit(text, body.data));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+    return store.edit((text) => applyStockEdit(text, edit));
   });
 
-  app.post("/api/sports", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = teamEdit.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
+  change("/api/sports", teamEdit, async (edit) => {
     // A typo would track a team that never plays, so ask ESPN before saving.
-    if (body.data.op.op === "add") {
+    if (edit.op.op === "add") {
       try {
-        const found = await lookupTeam(body.data.op.symbol, AbortSignal.timeout(8000));
-        body.data.op.symbol.team = found.abbr;
+        const found = await lookupTeam(edit.op.symbol, AbortSignal.timeout(8000));
+        edit.op.symbol.team = found.abbr;
       } catch (error) {
-        return c.json({ error: error instanceof Error ? error.message : "ESPN does not know that team" }, 409);
+        return { ok: false, error: error instanceof Error ? error.message : "ESPN does not know that team" };
       }
     }
-    const result = await store.edit((text) => applyTeamEdit(text, body.data));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+    return store.edit((text) => applyTeamEdit(text, edit));
   });
 
   // The widget menu: each widget's settings form, and its changes.
@@ -295,13 +295,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     return c.json(pageFields(await readFile(store.path, "utf8")));
   });
 
-  app.post("/api/widgets", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = widgetEdit.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-    const result = await store.edit((text) => applyWidgetEdit(text, body.data, held));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
-  });
+  change("/api/widgets", widgetEdit, (edit) => store.edit((text) => applyWidgetEdit(text, edit, held)));
 
   // The widget types there are to add, with what to fill in for each.
   app.get("/api/widgets/addable", (c) => (unlocked(c) ? c.json(addable()) : c.json({ error: "Enter the edit code first" }, 401)));
@@ -321,29 +315,18 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
     app.get("/api/setup", async (c) => c.json(await setup.info(atHome(c))));
 
-    app.post("/api/setup", async (c) => {
-      const body = setupOp.safeParse(await c.req.json().catch(() => null));
-      if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-      const result = await setup.apply(body.data);
-      return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
-    });
+    change("/api/setup", setupOp, (op) => setup.apply(op));
 
     app.post("/api/setup/key", async (c) => {
       if (!atHome(c)) return c.json({ error: "Keys can only be added on the PC that runs Marquee" }, 403);
-      const body = keyOp.safeParse(await c.req.json().catch(() => null));
+      const body = keyOp.safeParse(await sent(c));
       if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
       const result = await setup.save(body.data);
       return result.ok ? c.json(result) : c.json(result, 409);
     });
   }
 
-  app.post("/api/wallpapers", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = wallpaperEdit.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-    const result = await store.edit((text) => applyWallpaperEdit(text, body.data));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
-  });
+  change("/api/wallpapers", wallpaperEdit, (edit) => store.edit((text) => applyWallpaperEdit(text, edit)));
 
   // The daily page. The screen says which day it is, since the server may sit
   // in another time zone.
@@ -365,20 +348,14 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
   app.post("/api/daily/seen", async (c) => {
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = z.object({ day }).safeParse(await c.req.json().catch(() => null));
+    const body = z.object({ day }).safeParse(await sent(c));
     // A day further off than a time zone would hide the page until it came.
     if (!body.success || Date.parse(body.data.day) > Date.now() + 2 * 24 * 60 * 60_000) return c.json({ error: "Give a day as YYYY-MM-DD" }, 400);
     await daily.markSeen(body.data.day);
     return c.json({ ok: true });
   });
 
-  app.post("/api/daily", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = dailySettings.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-    const result = await store.edit((text) => applyDailyEdit(text, body.data));
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
-  });
+  change("/api/daily", dailySettings, (settings) => store.edit((text) => applyDailyEdit(text, settings)));
 
   app.post("/api/daily/book", bodyLimit({ maxSize: MAX_BOOK, onError: (c) => c.json({ error: "That book is too big" }, 413) }), async (c) => {
     if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
@@ -414,13 +391,13 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
   // Corrects a page. The screen shows what changed, then asks for it to be saved.
   app.post("/api/journal/proof", async (c) => {
-    const body = dayOp.safeParse(await c.req.json().catch(() => null));
+    const body = dayOp.safeParse(await sent(c));
     if (!body.success) return c.json({ error: "Send a day as YYYY-MM-DD" }, 400);
     return c.json(await journal.proof(body.data.day));
   });
 
   app.post("/api/journal/keep", async (c) => {
-    const body = draftOp.safeParse(await c.req.json().catch(() => null));
+    const body = draftOp.safeParse(await sent(c));
     if (!body.success) return c.json({ error: "Send a day and its text" }, 400);
     const result = await journal.keep(body.data.day, body.data.text, body.data.response);
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
@@ -428,7 +405,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
   for (const step of ["save", "retry"] as const) {
     app.post(`/api/journal/${step}`, async (c) => {
-      const body = dayOp.safeParse(await c.req.json().catch(() => null));
+      const body = dayOp.safeParse(await sent(c));
       if (!body.success) return c.json({ error: "Send a day as YYYY-MM-DD" }, 400);
       const result = await journal[step](body.data.day);
       return result.ok ? c.json(await journal.info(body.data.day)) : c.json({ error: result.error }, 409);
@@ -436,13 +413,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   }
 
   // A habit ticked, put off, or gone out to do.
-  app.post("/api/habits", async (c) => {
-    if (!unlocked(c)) return c.json({ error: "Enter the edit code first" }, 401);
-    const body = habitOp.safeParse(await c.req.json().catch(() => null));
-    if (!body.success) return c.json({ error: body.error.issues[0]?.message ?? "Bad request" }, 400);
-    const result = await habits.apply(body.data);
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
-  });
+  change("/api/habits", habitOp, (op) => habits.apply(op));
 
   // An API path nothing above matched is a 404, not the page.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

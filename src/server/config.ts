@@ -9,6 +9,7 @@ import { providers as registeredProviders } from "../widgets/providers.ts";
 import { widgetSchema, widgetTypes, type WidgetType } from "../widgets/schemas.ts";
 import type { Unready } from "../widgets/unready.ts";
 import { jsonOf, nearest, prune, widgetJson } from "./known.ts";
+import { andList, isRecord } from "../shared/util.ts";
 
 // Reads dashboard.yaml a piece at a time. The file may come from a newer
 // Marquee than this one, or wait for a key nobody has pasted yet, so one thing
@@ -122,7 +123,6 @@ export function parseConfig(text: string, env: Env, providers: Providers = regis
   return { ok: true, config: reading.config, clientConfig: reading.clientConfig };
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const unset = (path: string, name: string, where: string): Problem => ({
   kind: "key",
@@ -300,7 +300,6 @@ function readWidget(raw: unknown, env: Env, providers: Providers, base: string, 
   } satisfies Unready;
 }
 
-const andList = (words: string[]) => (words.length < 2 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 const at = (value: unknown, path: readonly PropertyKey[]): unknown => path.reduce<unknown>((inner, step) => (inner as Record<PropertyKey, unknown> | null | undefined)?.[step], value);
 

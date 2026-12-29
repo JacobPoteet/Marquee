@@ -1,7 +1,8 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { type CSSProperties } from "react";
 import type { ViewProps } from "../views.ts";
 import { live } from "./events.ts";
 import type { Camera, CameraEvent, EventKind, ProtectData } from "./schema.ts";
+import { useNow } from "../../client/useNow.ts";
 
 const NOUN: Record<EventKind, string> = {
   ring: "Doorbell",
@@ -11,16 +12,6 @@ const NOUN: Record<EventKind, string> = {
   package: "Package",
   motion: "Motion",
 };
-
-// The clock the tile reads event ages against, ticking every few seconds.
-function useNow(every = 5_000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), every);
-    return () => clearInterval(id);
-  }, [every]);
-  return now;
-}
 
 function ago(then: string, now: number): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(then)) / 1000));
@@ -39,7 +30,7 @@ function said(event: CameraEvent, now: number): string {
 // Beside the tile's name: what is happening and where, in clay; or how many
 // cameras are up, in olive, unless one is down.
 export function ProtectSummary({ state }: ViewProps<"protect">) {
-  const now = useNow();
+  const now = useNow(5_000);
   const data = state?.data as ProtectData | undefined;
   if (!data) return null;
   const busy = data.cameras.find(
@@ -65,7 +56,7 @@ export function ProtectSummary({ state }: ViewProps<"protect">) {
 // camera sees something, or the doorbell rings, it takes the big frame, its
 // edge goes clay and a caption says what and when.
 export function Protect({ widget, state }: ViewProps<"protect">) {
-  const now = useNow();
+  const now = useNow(5_000);
   const data = state?.data as ProtectData | undefined;
   if (!data) return null;
   if (data.cameras.length === 0)

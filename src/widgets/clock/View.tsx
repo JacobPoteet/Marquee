@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
 import type { ViewProps } from "../views.ts";
 import type { WeatherData } from "../weather/location.ts";
 import { ClockForecast, ClockWeather } from "../weather/View.tsx";
 import { Num, NumGroup } from "../Num.tsx";
 import { calendarLine } from "../calendar/View.tsx";
+import { useNow } from "../../client/useNow.ts";
 
 export function Clock({ widget, state, widgets, states }: ViewProps<"clock">) {
-  const now = useNow(widget.seconds ? 1000 : 10_000);
+  const now = new Date(useNow(widget.seconds ? 1000 : 10_000));
   const zone = widget.timezone ? { timeZone: widget.timezone } : {};
   const parts = new Intl.DateTimeFormat([], {
     ...zone,
@@ -51,13 +51,4 @@ export function Clock({ widget, state, widgets, states }: ViewProps<"clock">) {
       {weather && kind && <ClockForecast data={weather} kind={kind} />}
     </div>
   );
-}
-
-function useNow(intervalMs: number): Date {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }

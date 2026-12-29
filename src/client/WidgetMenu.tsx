@@ -7,6 +7,7 @@ import { catalogOf } from "../widgets/catalog.ts";
 import { AddWidget } from "./AddWidget.tsx";
 import { KeyList, type SetupState } from "./Setup.tsx";
 import type { EditApi } from "./useEdit.ts";
+import { andList } from "../shared/util.ts";
 
 // The settings window's Widgets tab: every widget on the page, switched
 // always, standby or off, dragged into the order the wall packs them in, a way
@@ -702,4 +703,3 @@ const splitList = (text: string) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
-const andList = (keys: string[]) => (keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(", ")} and ${keys.at(-1)}`);

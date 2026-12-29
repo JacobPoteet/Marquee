@@ -1,6 +1,6 @@
-import { isMap, isScalar, isSeq, parseDocument, type Document, type YAMLMap, type YAMLSeq } from "yaml";
+import { isMap, isScalar, isSeq, type Document, type YAMLMap, type YAMLSeq } from "yaml";
 import { z } from "zod";
-import type { EditResult } from "../widgets/bookmarks/edit.ts";
+import { editYaml, type EditResult } from "./edit-yaml.ts";
 
 // Edits from the wallpaper sheet: the theme, the wallpaper on screen, and the
 // list of dynamic wallpapers. Applied to the text of dashboard.yaml through
@@ -26,48 +26,44 @@ export const wallpaperEdit = z.discriminatedUnion("op", [
 export type WallpaperEdit = z.infer<typeof wallpaperEdit>;
 
 export function applyWallpaperEdit(text: string, edit: WallpaperEdit): EditResult {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  if (!backgroundMap(doc)) return { ok: false, error: "Edit background in dashboard.yaml" };
+  return editYaml(text, (doc) => {
+    if (!backgroundMap(doc)) return "Edit background in dashboard.yaml";
 
-  switch (edit.op) {
-    case "theme":
-      doc.set("theme", edit.theme);
-      break;
-    case "choose": {
-      const known = (BUILT_IN as readonly string[]).includes(edit.name) || indexOf(pairs(doc), edit.name) >= 0;
-      if (!known) return { ok: false, error: `No wallpaper is called ${edit.name}` };
-      doc.setIn(["background", "wallpaper"], edit.name);
-      break;
+    switch (edit.op) {
+      case "theme":
+        doc.set("theme", edit.theme);
+        break;
+      case "choose": {
+        const known = (BUILT_IN as readonly string[]).includes(edit.name) || indexOf(pairs(doc), edit.name) >= 0;
+        if (!known) return `No wallpaper is called ${edit.name}`;
+        doc.setIn(["background", "wallpaper"], edit.name);
+        break;
+      }
+      case "add": {
+        const entry: Record<string, string> = { name: edit.name, light: edit.light };
+        if (edit.dark) entry.dark = edit.dark;
+        const problem = add(doc, entry);
+        if (problem) return problem;
+        break;
+      }
+      case "remove": {
+        const list = pairs(doc);
+        const at = list ? indexOf(list, edit.name) : -1;
+        if (!list || at < 0) return `No wallpaper is called ${edit.name}`;
+        list.items.splice(at, 1);
+        // Removing the one on screen hands the screen back to the default.
+        if (doc.getIn(["background", "wallpaper"]) === edit.name) doc.deleteIn(["background", "wallpaper"]);
+        break;
+      }
     }
-    case "add": {
-      const entry: Record<string, string> = { name: edit.name, light: edit.light };
-      if (edit.dark) entry.dark = edit.dark;
-      const problem = add(doc, entry);
-      if (problem) return { ok: false, error: problem };
-      break;
-    }
-    case "remove": {
-      const list = pairs(doc);
-      const at = list ? indexOf(list, edit.name) : -1;
-      if (!list || at < 0) return { ok: false, error: `No wallpaper is called ${edit.name}` };
-      list.items.splice(at, 1);
-      // Removing the one on screen hands the screen back to the default.
-      if (doc.getIn(["background", "wallpaper"]) === edit.name) doc.deleteIn(["background", "wallpaper"]);
-      break;
-    }
-  }
-  return { ok: true, text: doc.toString({ lineWidth: 0 }) };
+    return null;
+  });
 }
 
 // A dynamic wallpaper `npm run wallpaper` made, kept in a folder beside
 // dashboard.yaml. Not open to the browser, which could name any folder.
 export function addFolderWallpaper(text: string, name: string, folder: string): EditResult {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) return { ok: false, error: "dashboard.yaml has a YAML error; fix it by hand first" };
-  if (!backgroundMap(doc)) return { ok: false, error: "Edit background in dashboard.yaml" };
-  const problem = add(doc, { name, folder });
-  return problem ? { ok: false, error: problem } : { ok: true, text: doc.toString({ lineWidth: 0 }) };
+  return editYaml(text, (doc) => (backgroundMap(doc) ? add(doc, { name, folder }) : "Edit background in dashboard.yaml"));
 }
 
 // Makes sure `background` is a map to write into, or absent. `background:`

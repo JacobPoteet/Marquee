@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import type { ViewProps } from "../views.ts";
 import type { Accessory, AccessoryKind, HomebridgeData } from "./schema.ts";
 import { arrive } from "../press.tsx";
 import { useFit } from "../useFit.ts";
+import { useNow } from "../../client/useNow.ts";
 
 function accessories(data: HomebridgeData | undefined): Accessory[] {
   return data?.rooms.flatMap((room) => room.accessories) ?? [];
@@ -137,15 +137,6 @@ function Alert({ accessory: a }: { accessory: Accessory }) {
       <span className="lab-alert-body">{age}.</span>
     </motion.div>
   );
-}
-
-function useNow(intervalMs: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(id);
-  }, [intervalMs]);
-  return now;
 }
 
 // One line icon per kind, drawn on a 24-unit grid in the tile's ink.

@@ -1,4 +1,5 @@
 import type { Recap } from "../../shared/daily.ts";
+import { describe, under } from "../net.ts";
 import type { Provider } from "../provider.ts";
 import type { WidgetOf } from "../schemas.ts";
 import { ADDED_MS, type AppResult, type ArrData, type Upcoming } from "./schema.ts";
@@ -51,9 +52,9 @@ export const arrProvider: Provider<Arr> = {
     const end = new Date(now.getTime() + widget.days * 86_400_000);
     const since = new Date(now.getTime() - ADDED_MS);
     const [sonarr, radarr, prowlarr, shows, films, episodes, movies] = await Promise.all([
-      widget.sonarr && settle(() => sonarrCounts(widget.sonarr!, signal, memory)),
-      widget.radarr && settle(() => radarrCounts(widget.radarr!, signal, memory)),
-      widget.prowlarr && settle(() => prowlarrStats(widget.prowlarr!, signal, now)),
+      widget.sonarr && settle(signal, () => sonarrCounts(widget.sonarr!, signal, memory)),
+      widget.radarr && settle(signal, () => radarrCounts(widget.radarr!, signal, memory)),
+      widget.prowlarr && settle(signal, () => prowlarrStats(widget.prowlarr!, signal, now)),
       widget.sonarr && sonarrCalendar(widget.sonarr, signal, now, end).catch(() => []),
       widget.radarr && radarrCalendar(widget.radarr, signal, now, end).catch(() => []),
       widget.sonarr && sonarrImports(widget.sonarr, signal, since).catch(() => []),
@@ -73,24 +74,16 @@ export const arrProvider: Provider<Arr> = {
 
 const failedApp = (app: AppResult<unknown> | undefined): string | null => (app && !app.ok ? app.error : null);
 
-async function settle<T>(run: () => Promise<T>): Promise<AppResult<T>> {
+async function settle<T>(signal: AbortSignal, run: () => Promise<T>): Promise<AppResult<T>> {
   try {
     return { ok: true, ...(await run()) };
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "Request failed" };
+    return { ok: false, error: describe(error, signal) };
   }
 }
 
 async function get<T>(app: App, path: string, signal: AbortSignal): Promise<T> {
-  const url = new URL(path, app.url.endsWith("/") ? app.url : `${app.url}/`);
-  let response: Response;
-  try {
-    response = await fetch(url, { headers: { "x-api-key": app.key, accept: "application/json" }, signal });
-  } catch (error) {
-    if (signal.aborted) throw new Error("No answer in time");
-    const code = (error as { cause?: { code?: string } }).cause?.code;
-    throw new Error(code === "ECONNREFUSED" ? "Refused the connection" : code === "ENOTFOUND" ? "Name not found" : "Can't reach it");
-  }
+  const response = await fetch(under(app.url, path), { headers: { "x-api-key": app.key, accept: "application/json" }, signal });
   if (response.status === 401) throw new Error("API key refused");
   if (!response.ok) throw new Error(`Answered ${response.status}`);
   return (await response.json()) as T;
