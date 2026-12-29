@@ -89,7 +89,7 @@ export const githubProvider: Provider<Github> = {
   ],
   activity: {
     level: (widget, data, now) => {
-      const { pulls, broken } = data as GithubData;
+      const { pulls, broken } = data;
       if (broken.some((b) => recent(b.at, now)) || pulls.some((p) => p.state === "failed" && recent(p.updated, now))) return "alert";
       return widget.show !== "standby" && pulls.some((p) => recent(p.updated, now)) ? "active" : "quiet";
     },
@@ -98,7 +98,7 @@ export const githubProvider: Provider<Github> = {
   // On standby, a pull request that opens or turns ready is news, and so is a
   // release. A broken build stays an alert.
   news: (_widget, data, now) => {
-    const { pulls, release } = data as GithubData;
+    const { pulls, release } = data;
     return [
       ...pulls.filter((p) => recent(p.updated, now)).flatMap((p) => [{ key: p.url }, ...(p.state === "ready" ? [{ key: `${p.url} ready` }] : [])]),
       ...(release && recent(release.at, now) ? [{ key: `${release.repo} ${release.tag}` }] : []),

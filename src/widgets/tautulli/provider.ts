@@ -39,13 +39,13 @@ export const tautulliProvider: Provider<Tautulli> = {
   ],
   // Busy while anyone streams, and for 2 min after the last one stops.
   activity: {
-    level: (_widget, data) => ((data as TautulliData).streams.length > 0 ? "active" : "quiet"),
+    level: (_widget, data) => (data.streams.length > 0 ? "active" : "quiet"),
     settle: 2 * 60_000,
     // One stream fills a wide tile; two or more want the large one.
-    grow: (_widget, data) => ((data as TautulliData).streams.length === 1 ? "wide" : undefined),
+    grow: (_widget, data) => (data.streams.length === 1 ? "wide" : undefined),
   },
   // Nobody watching: a standby widget may have the tile.
-  idle: (_widget, data) => (data as TautulliData).streams.length === 0,
+  idle: (_widget, data) => data.streams.length === 0,
 
   async fetch(widget, signal, memory): Promise<TautulliData> {
     const [activity, library] = await Promise.all([

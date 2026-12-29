@@ -1,5 +1,4 @@
 import type { ViewProps } from "../views.ts";
-import type { WeatherData } from "../weather/location.ts";
 import { ClockForecast, ClockWeather } from "../weather/View.tsx";
 import { Num, NumGroup } from "../Num.tsx";
 import { calendarLine } from "../calendar/View.tsx";
@@ -20,7 +19,7 @@ export function Clock({ widget, state, widgets, states }: ViewProps<"clock">) {
   const digits = parts.filter((part) => part.type === "hour" || part.type === "minute" || part.type === "second");
   const separator = parts.find((part) => part.type === "literal" && part.value.trim())?.value.trim() ?? ":";
   const period = parts.find((part) => part.type === "dayPeriod")?.value.toLowerCase();
-  const weather = state?.data as WeatherData | undefined;
+  const weather = state?.data;
   const date = now.toLocaleDateString([], { ...zone, weekday: "long", month: "long", day: "numeric" });
   // While the director shows the clock off, a large clock sets the time
   // smaller and gives the room to the forecast it picked.

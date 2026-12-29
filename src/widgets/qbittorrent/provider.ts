@@ -14,8 +14,8 @@ const NO_ETA = 8640000;
 type Torrent = { name: string; state: string; progress: number; dlspeed: number; eta: number };
 type TransferInfo = { dl_info_speed: number; up_info_speed: number };
 
-const failedClient = (data: unknown, path: string[]): string | null => {
-  const client = (data as QbittorrentData).clients[Number(path[1])];
+const failedClient = (data: QbittorrentData, path: string[]): string | null => {
+  const client = data.clients[Number(path[1])];
   return client && !client.ok ? client.error : null;
 };
 
@@ -27,13 +27,13 @@ export const qbittorrentProvider: Provider<Qbittorrent> = {
     { path: "clients.*.password", env: "QB_PASSWORD", label: "qBittorrent password", from: "The Web UI's password, from qBittorrent's Options, Web UI.", optional: true, failed: failedClient },
   ],
   activity: {
-    level: (_widget, data) => ((data as QbittorrentData).active.length > 0 ? "active" : "quiet"),
+    level: (_widget, data) => (data.active.length > 0 ? "active" : "quiet"),
     settle: 30_000,
     // One download fits a wide tile with its whole name; more want large.
-    grow: (_widget, data) => ((data as QbittorrentData).active.length === 1 ? "wide" : undefined),
+    grow: (_widget, data) => (data.active.length === 1 ? "wide" : undefined),
   },
   // Nothing downloading: a standby widget may have the tile.
-  idle: (_widget, data) => (data as QbittorrentData).active.length === 0,
+  idle: (_widget, data) => data.active.length === 0,
   async fetch(widget, signal, memory): Promise<QbittorrentData> {
     const results = await Promise.all(widget.clients.map((client) => readClient(client, signal, memory)));
     const clients = results.map((r) => r.status);

@@ -11,7 +11,7 @@ const FEW_ROUNDS = 30;
 // Beside the tile's name: today on a wide tile, which leads with the week,
 // and the latest game on a large one.
 export function LunchSummary({ widget, state }: ViewProps<"lunchspecial">) {
-  const data = state?.data as LunchData | undefined;
+  const data = state?.data;
   if (!data) return null;
   if (widget.size === "wide") return <span className={`ls-summary ${data.crowd ? "ls-good" : ""}`}>{count(players(data), "player")} today</span>;
   if (widget.size !== "large") return null;
@@ -21,7 +21,7 @@ export function LunchSummary({ widget, state }: ViewProps<"lunchspecial">) {
 // Today's players, then the last seven days beside the seven before them.
 // Colour is kept for a change too big to be chance.
 export function LunchSpecial({ widget, state }: ViewProps<"lunchspecial">) {
-  const data = state?.data as LunchData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const { size } = widget;
   const href = `${widget.url.replace(/\/$/, "")}/admin`;

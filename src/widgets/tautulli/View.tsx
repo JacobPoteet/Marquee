@@ -1,13 +1,12 @@
 import { useState } from "react";
 import type { ViewProps } from "../views.ts";
-import type { TautulliData } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { motion } from "motion/react";
 import { arrive, Fill, pressRow } from "../press.tsx";
 
 // "3 streaming" beside the tile's name while anyone watches.
 export function TautulliSummary({ state }: ViewProps<"tautulli">) {
-  const data = state?.data as TautulliData | undefined;
+  const data = state?.data;
   if (!data || data.streams.length === 0) return null;
   return <span className="plex-summary">{data.streams.length} streaming</span>;
 }
@@ -17,7 +16,7 @@ export function TautulliSummary({ state }: ViewProps<"tautulli">) {
 // how far in they are. A transcode shows in clay, since it is the one that
 // costs the server.
 export function Tautulli({ widget, state }: ViewProps<"tautulli">) {
-  const data = state?.data as TautulliData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const href = widget.link ?? widget.url;
 

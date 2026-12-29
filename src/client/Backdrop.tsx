@@ -132,7 +132,7 @@ export function sourceOf(background: Background | undefined, dark: boolean, phas
 }
 
 // How long a new photo takes to fade in over the last; keep in step with
-// .backdrop-in in styles.css.
+// .backdrop-in in styles/wall.css.
 const FADE_MS = 4000;
 
 // The photo that follows `current` in the folder's listing as it is now. A

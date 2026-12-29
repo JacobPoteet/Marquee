@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type KeyboardEvent } from "react";
 import { CLUTTER, type Clutter, type Widget, type WidgetStates } from "../shared/schema.ts";
 import type { Field, FieldValue, Fields, ShowMode, WidgetFields } from "../shared/fields.ts";
-import { views, type EditorProps } from "../widgets/views.ts";
+import { views, type EditorProps, type ViewProps } from "../widgets/views.ts";
 import { useUnlock } from "../widgets/EditSheet.tsx";
 import { catalogOf } from "../widgets/catalog.ts";
 import { AddWidget } from "./AddWidget.tsx";
@@ -405,7 +405,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, setup, onB
           </button>
         </div>
       </form>
-      {editing && Editor && <Editor widget={widget} state={states[widget.id]} title={name} page={0} index={index} widgets={widgets} states={states} edit={edit} onClose={() => setEditing(false)} />}
+      {editing && Editor && <Editor widget={widget} state={states[widget.id] as ViewProps<Widget["type"]>["state"]} title={name} page={0} index={index} widgets={widgets} states={states} edit={edit} onClose={() => setEditing(false)} />}
     </>
   );
 }

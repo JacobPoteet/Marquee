@@ -1,0 +1,126 @@
+/* Tickers: a news or stocks crawl with `view: ticker` runs in a full-width
+   band along the bottom edge, and the grid above gets shorter to make room. */
+
+.screen-ticker {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen-ticker > .wall {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  padding-bottom: 1.25rem;
+}
+
+.tickers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 2.5rem 2.5rem;
+}
+
+/* A pill: the name and a live dot, a hairline, then the crawl. */
+.tile.tile-band {
+  flex: none;
+  height: 3.6rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.tile-band .tile-head {
+  flex: none;
+  height: 100%;
+  padding: 0 1.5rem;
+  border-right: 1px solid var(--tile-edge);
+}
+
+.tile-band .tile-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.6rem;
+}
+
+.tile-band .tile-title::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--tile-ink);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile-band .tile-title::before { animation: none; }
+}
+
+.tile-band .news-crawl-wrap,
+.tile-band .stk-crawl {
+  padding-left: 1.5rem;
+}
+
+.tile-band .news-crawl-wrap,
+.tile-band .stk-crawl {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.tile-band .news-crawl-title {
+  font-family: var(--font-sans);
+  font-size: 1.2rem;
+}
+
+.tile-band .stk-crawl-price {
+  font-size: 1.6rem;
+}
+
+@media (max-aspect-ratio: 1/1), (max-width: 700px) {
+  .screen-ticker {
+    height: auto;
+    display: block;
+  }
+  .tickers {
+    position: sticky;
+    bottom: 0;
+    padding: 0 1rem 1rem;
+  }
+  .tile.tile-band {
+    min-height: 0;
+    height: 3.25rem;
+  }
+  .tile-band .tile-head {
+    padding: 0 1rem;
+  }
+  /* A pinned top story on a phone: the headline takes two lines and the
+     source drops, or the band would show a word or two of it. */
+  .tile-band .news-pinned {
+    align-items: center;
+  }
+  .tile-band .news-pinned .news-meta {
+    display: none;
+  }
+  .tile-band .news-pinned-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.95rem;
+    line-height: 1.2;
+  }
+  .tile-band .news-pinned-title > .scroll-text-inner {
+    display: inline;
+  }
+}
+
+/* A crawl holds its run twice and slides by half (useCrawl.ts). */
+@keyframes crawl {
+  to {
+    transform: translateX(-50%);
+  }
+}

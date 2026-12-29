@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { dailySchema } from "../shared/daily.ts";
 import { readFileSync } from "node:fs";
 import { yamlProblem, parseConfig, readConfig, substituteEnv } from "./config.ts";
@@ -112,13 +112,12 @@ describe("ConfigStore", () => {
     store.watch();
     let told = 0;
     store.subscribe(() => told++);
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 500));
     await store.edit((text) => ({ ok: true, text: text.replace("One", "Two") }));
-    await settled();
+    // Longer than the watch waits before it looks.
+    await new Promise((resolve) => setTimeout(resolve, 500));
     expect(told).toBe(1);
     writeFileSync(path, readFileSync(path, "utf8").replace("Two", "Three"));
-    await settled();
-    expect(store.config?.title).toBe("Three");
+    await vi.waitFor(() => expect(store.config?.title).toBe("Three"), { timeout: 4000 });
     expect(told).toBe(2);
     store.close();
   });

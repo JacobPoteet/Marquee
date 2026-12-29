@@ -16,7 +16,7 @@ const REMINDS = 20 * 60_000;
 
 // "2 of 3", which opens the history.
 export function HabitsAside({ state }: ViewProps<"habits">) {
-  const data = state?.data as HabitsData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const done = data.habits.filter((habit) => habit.done).length;
   return (
@@ -35,7 +35,7 @@ export const clockOf = (widgets: readonly Widget[]) => {
 // The list to tick, or one thing at a time: a reminder, someone out on a
 // walk, or a bow once everything is done.
 export function Habits(props: ViewProps<"habits">) {
-  const data = props.state?.data as HabitsData | undefined;
+  const data = props.state?.data;
   return data ? <Face {...props} data={data} /> : null;
 }
 

@@ -1,5 +1,5 @@
 import type { ViewProps } from "../views.ts";
-import type { ProxmoxData, Usage } from "./schema.ts";
+import type { Usage } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { Fill } from "../press.tsx";
 
@@ -8,7 +8,7 @@ const HIGH = 0.9;
 
 // "12 running" beside the tile's name.
 export function ProxmoxSummary({ state }: ViewProps<"proxmox">) {
-  const data = state?.data as ProxmoxData | undefined;
+  const data = state?.data;
   if (!data) return null;
   return <span className="pve-summary">{data.guests.running} running</span>;
 }
@@ -16,7 +16,7 @@ export function ProxmoxSummary({ state }: ViewProps<"proxmox">) {
 // CPU, memory and the fullest storage as bars, guests counted underneath,
 // and a clay line for any node that is offline.
 export function Proxmox({ widget, state }: ViewProps<"proxmox">) {
-  const data = state?.data as ProxmoxData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const offline = data.nodes.filter((n) => !n.online);
   const perNode = widget.size === "large" && data.nodes.length > 1;

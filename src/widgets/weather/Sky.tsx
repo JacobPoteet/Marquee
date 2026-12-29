@@ -7,7 +7,7 @@ import type { Icon } from "./conditions.ts";
 // flickering in front in clay, the one colour, kept for trouble. A cloud
 // hides what is behind it through a mask cut a little wider than its
 // outline, so lines stop short of it rather than crossing it. Everything
-// moves in CSS (.sky in styles.css) on transform and opacity only, and every
+// moves in CSS (.sky in weather.css) on transform and opacity only, and every
 // part rests where the still drawing puts it, so with reduced motion the
 // scene stands as composed. The scene is 120 by 90 units.
 

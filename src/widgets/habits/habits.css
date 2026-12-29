@@ -10,7 +10,13 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  overflow: hidden;
+}
+
+.hb-small {
+  justify-content: flex-end;
+  gap: 0.3rem;
 }
 
 :root[data-theme="dark"] :is(.hb, .hb-sheet),
@@ -208,7 +214,6 @@ button.hb-row:hover { background: var(--tile-well); }
 .hb-small .hb-act { min-height: 2.1rem; padding: 0.3rem 0.8rem; font-size: 0.9rem; }
 
 /* A wide tile is the short one, and the buttons have to fit whatever is said. */
-.hb-wide { gap: 0.3rem; }
 .hb-wide .hb-row { min-height: 2.15rem; padding-block: 0.1rem; }
 .hb-wide .hb-list.is-many { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; align-content: space-evenly; }
 .hb-wide .hb-one { gap: 0.2rem; }

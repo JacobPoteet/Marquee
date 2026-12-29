@@ -32,7 +32,7 @@ export const proxmoxProvider: Provider<Proxmox> = {
   // CPU or memory above 90% for 5 min, until 2 min under.
   activity: {
     level: (_widget, data) => {
-      const { cpu, memory } = data as ProxmoxData;
+      const { cpu, memory } = data;
       return cpu > HOT || (memory.total > 0 && memory.used / memory.total > HOT) ? "alert" : "quiet";
     },
     rise: 5 * 60_000,

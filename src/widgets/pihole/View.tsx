@@ -1,5 +1,4 @@
 import type { ViewProps } from "../views.ts";
-import type { PiholeData } from "./schema.ts";
 import { Num } from "../Num.tsx";
 import { Fill } from "../press.tsx";
 
@@ -7,7 +6,7 @@ import { Fill } from "../press.tsx";
 // hour of blocked queries. Blocking switched off is the one thing worth a
 // colour: it says so in clay, since a low share then means nothing.
 export function Pihole({ widget, state }: ViewProps<"pihole">) {
-  const data = state?.data as PiholeData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const href = widget.url.replace(/\/?$/, "").replace(/(\/admin)?$/, "/admin/");
   const chart = widget.size !== "small";

@@ -144,20 +144,20 @@ export function habitsProvider(source: HabitSource = NOWHERE, read: typeof outlo
     // Someone out on a walk is happening now: the tile waits for them to come
     // back and say so. At its own size, since nobody is there to read it.
     activity: {
-      level: (_widget, data) => ((data as HabitsData).out ? "active" : "quiet"),
+      level: (_widget, data) => (data.out ? "active" : "quiet"),
       grow: (widget) => (widget.show === "standby" ? widget.size : undefined),
     },
     // With everything done it only comes by now and then.
     turn: (_widget, data, now) => {
-      const { habits, finished } = data as HabitsData;
+      const { habits, finished } = data;
       if (habits.some((habit) => !habit.done)) return true;
       return (finished !== null && now - Date.parse(finished) < BOW) || new Date(now).getHours() % 3 === 0;
     },
     news: (_widget, data) => {
-      const { nudge } = data as HabitsData;
+      const { nudge } = data;
       return nudge ? [{ key: nudge.key }] : [];
     },
-    idle: (_widget, data) => (data as HabitsData).habits.every((habit) => habit.done),
+    idle: (_widget, data) => data.habits.every((habit) => habit.done),
   };
 }
 

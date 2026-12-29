@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import type { ViewProps } from "../views.ts";
 import { featured, type Featured } from "./featured.ts";
-import type { NewsData, Story } from "./schema.ts";
+import type { Story } from "./schema.ts";
 import { ScrollText } from "../ScrollText.tsx";
 import { useCrawl } from "../useCrawl.ts";
 import { useNow } from "../../client/useNow.ts";
@@ -10,7 +10,7 @@ import { useNow } from "../../client/useNow.ts";
 // their source and age. Or one scrolling line of headlines.
 export function News({ widget, state }: ViewProps<"news">) {
   const now = useNow(30_000);
-  const data = state?.data as NewsData | undefined;
+  const data = state?.data;
   if (!data) return null;
   if (data.stories.length === 0) {
     return <p className="news-empty">No stories in the last {widget.max_age} hours</p>;

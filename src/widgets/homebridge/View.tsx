@@ -11,7 +11,7 @@ function accessories(data: HomebridgeData | undefined): Accessory[] {
 
 // "All quiet" in olive, or what needs someone in clay, beside the tile's name.
 export function HomebridgeSummary({ state }: ViewProps<"homebridge">) {
-  const loud = accessories(state?.data as HomebridgeData | undefined).filter(
+  const loud = accessories(state?.data).filter(
     (a) => a.attention,
   );
   if (loud.length === 0)
@@ -30,7 +30,7 @@ export function HomebridgeSummary({ state }: ViewProps<"homebridge">) {
 // climbs into a clay card at the top that says for how long. A small tile
 // keeps to the warmest reading and the count of what needs a look.
 export function Homebridge({ widget, state }: ViewProps<"homebridge">) {
-  const data = state?.data as HomebridgeData | undefined;
+  const data = state?.data;
   // A house has more accessories than a homelab has services, so the tile
   // may shrink further before it cuts the last room off.
   const fit = useFit<HTMLDivElement>(0.6);
@@ -43,9 +43,9 @@ export function Homebridge({ widget, state }: ViewProps<"homebridge">) {
       all.find((a) => a.kind === "thermostat") ??
       all.find((a) => a.kind === "temperature");
     return (
-      <div className="hb-small">
-        {reading && <span className="hb-small-figure">{reading.state}</span>}
-        <span className={`hb-small-sub ${loud.length ? "is-down" : ""}`}>
+      <div className="home-small">
+        {reading && <span className="home-small-figure">{reading.state}</span>}
+        <span className={`home-small-sub ${loud.length ? "is-down" : ""}`}>
           {loud.length
             ? loud.map((a) => `${a.name} ${a.state.toLowerCase()}`).join(", ")
             : (reading?.name ?? "All quiet")}
@@ -60,7 +60,7 @@ export function Homebridge({ widget, state }: ViewProps<"homebridge">) {
   }));
 
   return (
-    <div className={`hb hb-${widget.size}`} ref={fit}>
+    <div className={`home home-${widget.size}`} ref={fit}>
       {loud.length > 0 && (
         <div className="lab-alerts">
           {loud.map((a) => (
@@ -69,17 +69,17 @@ export function Homebridge({ widget, state }: ViewProps<"homebridge">) {
         </div>
       )}
       {all.length === 0 && (
-        <p className="hb-empty">
+        <p className="home-empty">
           No locks, sensors, lights or thermostats in Homebridge yet.
         </p>
       )}
-      <div className="hb-rooms">
+      <div className="home-rooms">
         {rooms
           .filter((room) => room.accessories.length > 0)
           .map((room) => (
-            <section className="hb-room" key={room.name || "all"}>
-              {room.name && <h3 className="hb-room-name">{room.name}</h3>}
-              <ul className="hb-cells">
+            <section className="home-room" key={room.name || "all"}>
+              {room.name && <h3 className="home-room-name">{room.name}</h3>}
+              <ul className="home-cells">
                 {room.accessories.map((a) => (
                   <Cell key={a.id} accessory={a} />
                 ))}
@@ -95,21 +95,21 @@ function Cell({ accessory: a }: { accessory: Accessory }) {
   const label = `${a.name}: ${a.state}${a.detail ? `, ${a.detail}` : ""}${a.battery ? ", battery low" : ""}`;
   return (
     <li
-      className={`hb-cell${a.on ? " is-on" : ""}`}
+      className={`home-cell${a.on ? " is-on" : ""}`}
       title={label}
       style={
         a.level !== undefined
-          ? { ["--hb-level" as string]: `${a.level}%` }
+          ? { ["--home-level" as string]: `${a.level}%` }
           : undefined
       }
     >
       <Glyph kind={a.kind} />
-      <span className="hb-cell-text">
-        <span className="hb-cell-name">{a.name}</span>
-        <span className="hb-cell-state">
+      <span className="home-cell-text">
+        <span className="home-cell-name">{a.name}</span>
+        <span className="home-cell-state">
           {a.state}
-          {a.detail && <span className="hb-cell-detail"> {a.detail}</span>}
-          {a.battery && <span className="hb-cell-battery"> Battery low</span>}
+          {a.detail && <span className="home-cell-detail"> {a.detail}</span>}
+          {a.battery && <span className="home-cell-battery"> Battery low</span>}
         </span>
       </span>
     </li>
@@ -168,7 +168,7 @@ const GLYPHS: Record<AccessoryKind, string> = {
 
 function Glyph({ kind }: { kind: AccessoryKind }) {
   return (
-    <svg className="hb-glyph" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="home-glyph" viewBox="0 0 24 24" aria-hidden="true">
       <path d={GLYPHS[kind]} />
     </svg>
   );

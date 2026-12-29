@@ -147,7 +147,7 @@ describe("clock forecast spotlight", () => {
   it("offers a large clock's forecast, the hours one turn and the days the next", () => {
     const memory = new Map<string, unknown>();
     const large = clock("");
-    expect(spot.has(large, {}, memory, 0)).toBe(true);
+    expect(spot.has(large, {} as never, memory, 0)).toBe(true);
     spot.start!(large, memory, 0);
     expect(memory.get("forecast")).toBe("hourly");
     spot.start!(large, memory, 0);
@@ -162,7 +162,7 @@ describe("clock forecast spotlight", () => {
     spot.start!(days, memory, 0);
     spot.start!(days, memory, 0);
     expect(memory.get("forecast")).toBe("days");
-    expect(spot.has(clock(", size: small"), {}, new Map(), 0)).toBe(false);
-    expect(spot.has(clock(", forecast: none"), {}, new Map(), 0)).toBe(false);
+    expect(spot.has(clock(", size: small"), {} as never, new Map(), 0)).toBe(false);
+    expect(spot.has(clock(", forecast: none"), {} as never, new Map(), 0)).toBe(false);
   });
 });

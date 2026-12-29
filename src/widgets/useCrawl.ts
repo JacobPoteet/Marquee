@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject }
 export const CRAWL_PX_PER_S = 40;
 
 // The style for a crawl's track, which holds its run twice and slides left by
-// half its width each loop (the stk-crawl keyframes). The loop takes as long
+// half its width each loop (the crawl keyframes). The loop takes as long
 // as that half needs at CRAWL_PX_PER_S, so every crawl on the wall moves at
 // the same speed whatever its headlines' length or the room it has.
 export function useCrawl<T extends HTMLElement>(): { ref: RefObject<T | null>; style: CSSProperties | undefined } {

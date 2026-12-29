@@ -26,7 +26,7 @@ export const calendarProvider: Provider<Calendar> = {
       label: "calendar address",
       from: "In Google Calendar, open Settings, pick the calendar, and copy its Secret address in iCal format. Any other calendar's ICS address works too.",
       link: "https://calendar.google.com/calendar/r/settings",
-      failed: (data) => ((data as CalendarData).failed.length > 0 ? `No answer from ${(data as CalendarData).failed.join(", ")}` : null),
+      failed: (data) => (data.failed.length > 0 ? `No answer from ${data.failed.join(", ")}` : null),
     },
   ],
   async fetch(widget, signal) {
@@ -49,15 +49,15 @@ export const calendarProvider: Provider<Calendar> = {
   // Busy from `soon` minutes before an event to a few minutes after it
   // starts. A standby calendar comes up at its own size for that.
   activity: {
-    level: (widget, data, now) => ((data as CalendarData).events.some((event) => starting(widget, event, now)) ? "active" : "quiet"),
+    level: (widget, data, now) => (data.events.some((event) => starting(widget, event, now)) ? "active" : "quiet"),
     grow: (widget) => (widget.show === "standby" ? widget.size : undefined),
   },
   // On standby, worth a turn while anything is coming up in its days.
-  turn: (widget, data, now) => upcoming((data as CalendarData).events, widget.days, now).length > 0,
+  turn: (widget, data, now) => upcoming(data.events, widget.days, now).length > 0,
   // An event added, or moved, to the next twelve hours. The feed is read past
   // the days shown, so one that drifts into them is already known.
   news: (_widget, data, now) => {
-    const { events, failed } = data as CalendarData;
+    const { events, failed } = data;
     if (failed.length > 0) return null;
     return events.map((event) => ({
       key: `${event.id} ${event.start}`,
@@ -67,7 +67,7 @@ export const calendarProvider: Provider<Calendar> = {
   // Nothing on now and nothing timed in the next twelve hours: a standby
   // widget may have the tile.
   idle: (_widget, data, now) =>
-    !(data as CalendarData).events.some((event) => {
+    !data.events.some((event) => {
       const start = startMs(event);
       const end = endMs(event);
       return event.allDay ? start <= now && now < end : end > now && start < now + IDLE_AHEAD;
