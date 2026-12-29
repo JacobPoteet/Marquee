@@ -19,6 +19,7 @@ Your files live in `%APPDATA%\Marquee`, and updates and uninstalls leave them al
 | `config\dashboard.yaml` | Your dashboard. The first run copies the example here |
 | `config\books`, `config\daily.json` | The book for the daily page, and the last day you read it |
 | `config\habits.json` | The days you did each habit |
+| `config\journal.json` | What you typed on the daily page, until Day One has it |
 | `.env` | Your secrets, as in the server setup below |
 | `app\logs\engine.log` | What the server printed since the app started |
 
@@ -117,6 +118,26 @@ Turn it on under **Daily page** in the settings, behind the gear in the wall's b
 
 `opening` sets how Marquee starts, with or without the daily page: `full`, `short` or `off`.
 
+#### Write into Day One
+
+You can type your journal under the sun and save it to [Day One](https://dayoneapp.com). Marquee hands each entry to Day One's own [command line tool](https://github.com/Automattic/DayOne-Cli), which keeps your sign-in and encryption key. You need Node.js to install it on the PC that runs Marquee:
+
+```bash
+npm install -g @dayone/cli
+dayone setup
+dayone sync
+```
+
+The tool signs in with an email and password. If you sign in to Day One with Apple or Google, set a password there first. The sync copies your journals to this PC.
+
+Then open **Daily page** in the settings and pick a journal under **Write in**. You can add a tag, and the passage's title heads each entry unless you turn that off.
+
+- The controls fade as you type. Move the mouse to bring them back, or press Ctrl+Enter to save. **Write by hand** puts the page away for a pen.
+- Marquee saves your words to `config/journal.json` as you type, as plain text. It deletes them once Day One has the entry.
+- With no network, the entry waits on this PC and Marquee tries again.
+- Each save makes a new entry. To change one, edit it in Day One.
+- You can only write from the PC that runs Marquee, at `localhost`. The wall shows your word count and nothing you wrote.
+
 ### Every day
 
 The `habits` tile lists what you want to do each day. Click one to tick it, click again to undo it. The list clears itself when the next day starts, at the daily page's `day_start` (4 am).
@@ -130,7 +151,7 @@ The `habits` tile lists what you want to do each day. Click one to tick it, clic
 ```
 
 - Each habit keeps its own streak. One missed day doesn't end it or add to it; two in a row end it. The count at the top of the tile, or the tick button in the wall's bottom-left corner, opens the last twelve weeks. If you forgot to tick something yesterday, you can fix it there.
-- `ticks: timer` ticks a habit when the daily page's writing timer runs out. `ticks: passage` ticks it when you leave the page after its passage has been up for a minute. You can tick both by hand too.
+- `ticks: timer` ticks a habit when the daily page's writing timer runs out, or when you save what you wrote to Day One. `ticks: passage` ticks it when you leave the page after its passage has been up for a minute. You can tick both by hand too.
 - The tile stands by, and comes up to remind you of one undone habit from its `remind` time (10 am, or `off`). It asks again every `again` minutes (120) and stops at `quiet` (8 pm). **Later** puts one off for an hour.
 - With everything done, the sun comes up on the tile and it takes a bow.
 
