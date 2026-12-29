@@ -134,6 +134,7 @@ Then open **Daily page** in the settings and pick a journal under **Write in**. 
 
 - The controls fade as you type. Move the mouse to bring them back, or press Ctrl+Enter to save. **Write by hand** puts the page away for a pen.
 - Marquee saves your words to `config/journal.json` as you type, as plain text. It deletes them once Day One has the entry.
+- Turn on **Passage Response** to answer the day's passage. The entry gets the passage's title and quotes the passage at the end. It is off for each new entry.
 - With no network, the entry waits on this PC and Marquee tries again.
 - Each save makes a new entry. To change one, edit it in Day One.
 - You can only write from the PC that runs Marquee, at `localhost`. The wall shows your word count and nothing you wrote.

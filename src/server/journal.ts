@@ -20,6 +20,7 @@ const page = z.object({
   id: z.string(),
   began: z.string(),
   text: z.string(),
+  response: z.boolean().default(false),
   words: z.number(),
   state: z.enum(["draft", "waiting", "there", "refused"]),
   // What Day One calls it while it waits to be sent.
@@ -90,15 +91,16 @@ export class Journal {
     return {
       day,
       text: this.#draft(day)?.text ?? "",
+      response: this.#draft(day)?.response ?? false,
       sent: last ? { state: this.#stateOf(last), words: last.words, problem: last.problem } : null,
       left: this.#pages.filter((each) => each.day < day && each.state === "draft").map(({ day, words }) => ({ day, words })),
     };
   }
 
   // The words so far. Clearing them all forgets the page.
-  async keep(day: string, text: string): Promise<Outcome> {
+  async keep(day: string, text: string, response = false): Promise<Outcome> {
     return this.#guard(async () => {
-      this.#keep(day, text);
+      this.#keep(day, text, response);
       await this.#write();
     });
   }
@@ -112,14 +114,18 @@ export class Journal {
       const { journal: wanted, tag, heading } = this.#store.config?.daily ?? {};
       if (!wanted) throw new DayOneError("Choose a Day One journal in Settings first");
       const journal = await this.#dayone.journal(wanted);
-      const title = heading ? (await this.#daily.info(day)).passage?.title : undefined;
-      const { text } = draft;
+      const { text, response } = draft;
+      // The words matter most: a book that has gone since leaves them to be
+      // saved without it.
+      const passage = heading || response ? (await this.#daily.info(day)).passage : null;
       const outbox = await this.#dayone.write({
         id: draft.id,
         journal: journal.id,
         at: draft.began,
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        text: title ? `# ${title.replace(/\s+/g, " ").trim()}\n\n${text}` : text,
+        text,
+        ...(passage?.title ? { title: passage.title } : {}),
+        ...(passage && response ? { passage } : {}),
         ...(tag ? { tag } : {}),
       });
       Object.assign(draft, { state: "waiting", outbox, problem: null });
@@ -164,15 +170,15 @@ export class Journal {
     return each.state === "refused" ? "refused" : "there";
   }
 
-  #keep(day: string, text: string): void {
+  #keep(day: string, text: string, response: boolean): void {
     const draft = this.#draft(day);
     if (text.trim() === "") {
       this.#pages = this.#pages.filter((each) => each !== draft);
       return;
     }
     const words = wordsIn(text);
-    if (draft) Object.assign(draft, { text, words });
-    else this.#pages.push({ day, id: randomBytes(16).toString("hex").toUpperCase(), began: new Date(this.#now()).toISOString(), text, words, state: "draft", outbox: null, problem: null });
+    if (draft) Object.assign(draft, { text, words, response });
+    else this.#pages.push({ day, id: randomBytes(16).toString("hex").toUpperCase(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", outbox: null, problem: null });
   }
 
   // One sync at a time, for everything waiting. What is still queued after it

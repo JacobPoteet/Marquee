@@ -8,7 +8,9 @@ import { isDay } from "./daily.ts";
 export const MAX_TEXT = 200_000;
 
 const day = z.string().refine(isDay);
-export const draftOp = z.strictObject({ day, text: z.string().max(MAX_TEXT) });
+// `response` makes the entry an answer to the day's passage: headed with its
+// title, and with the passage quoted at the end. Asked for entry by entry.
+export const draftOp = z.strictObject({ day, text: z.string().max(MAX_TEXT), response: z.boolean().default(false) });
 export const dayOp = z.strictObject({ day });
 
 // Where a finished page has got to.
@@ -23,6 +25,7 @@ export type Sent = { state: "sending" | "waiting" | "there" | "refused"; words: 
 export type JournalInfo = {
   day: string;
   text: string;
+  response: boolean;
   sent: Sent | null;
   left: { day: string; words: number }[];
 };

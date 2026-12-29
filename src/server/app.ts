@@ -355,7 +355,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   app.post("/api/journal/keep", async (c) => {
     const body = draftOp.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Send a day and its text" }, 400);
-    const result = await journal.keep(body.data.day, body.data.text);
+    const result = await journal.keep(body.data.day, body.data.text, body.data.response);
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 
