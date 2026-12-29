@@ -38,8 +38,8 @@ export const features: readonly Feature[] = [
     id: "edit-code",
     env: "MARQUEE_EDIT_CODE",
     label: "Edit code",
-    used: "Lets another screen or phone change the wall, once it gives this code",
-    from: `Make one up, ${MIN_CODE_LENGTH} characters or more. Changing it signs every other browser out.`,
+    used: "Lets a phone or another computer change the wall. The Windows app on this PC never asks for it",
+    from: `Make one up, ${MIN_CODE_LENGTH} characters or more. Each device enters it once, and a new code signs them all out. The Windows app opens to other devices only with HOST=0.0.0.0 in .env.`,
     check: async (value) => (value.length < MIN_CODE_LENGTH ? `Use ${MIN_CODE_LENGTH} characters or more, or it is easy to guess` : null),
   },
 ];

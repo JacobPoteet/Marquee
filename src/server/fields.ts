@@ -332,14 +332,16 @@ function add(doc: Document, widgets: YAMLSeq, { type, values }: { type: WidgetTy
   return { ok: true, text: doc.toString({ lineWidth: 0 }) };
 }
 
-// The widget types there are to add, each with the settings to fill in first.
+// The widget types there are to add, by name, each with the settings to fill
+// in first.
 export function addable(): Addable[] {
-  return widgetTypes.flatMap((type) => {
+  const types = widgetTypes.flatMap((type) => {
     const entry = catalogOf(type);
     if (!entry) return [];
     const { name, about, ask = [], start = {} } = entry;
     return [{ type, name, about, fields: fieldsOf(type).fields.filter((field) => !field.optional || ask.includes(field.key)), start }];
   });
+  return types.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 const isRecord = (next: unknown): next is Fields => typeof next === "object" && next !== null && !Array.isArray(next);
