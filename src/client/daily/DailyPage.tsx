@@ -9,8 +9,8 @@ import type { CalendarData, CalendarEvent } from "../../widgets/calendar/schema.
 import type { WeatherData } from "../../widgets/weather/location.ts";
 import type { EditApi } from "../useEdit.ts";
 import { BookButton } from "./BookButton.tsx";
-import { CALM, Layer, useTravel } from "./calm.tsx";
-import { agendaOf, clockFormat, outsideLines, timeOf, timeParts, timerWords } from "./rules.ts";
+import { CALM, Layer } from "./calm.tsx";
+import { agendaOf, clockFormat, outsideLines, timeOf, timeParts } from "./rules.ts";
 import { useJournal, type JournalApi } from "./useJournal.ts";
 import { useNow } from "./useNow.ts";
 import { Writing } from "./Writing.tsx";
@@ -41,15 +41,12 @@ export function DailyLayer(props: Props) {
   );
 }
 
-const TIMES = [5, 10, 15, 20];
-
 function Page({ daily, config, states, place, here, edit, journal }: Props & { here: boolean; journal: JournalApi | null }) {
   const settings = config.daily!;
   const { info, timer } = daily;
   const now = useNow(timer ? 1000 : 5000);
   const widgets = config.pages[0]?.widgets ?? [];
   const hour12 = clockFormat(widgets);
-  const [picked, setPicked] = useState(settings.minutes);
   const layer = useRef<HTMLDivElement>(null);
 
   // The keyboard lands on the page as it arrives, so Tab goes on from here.
@@ -70,11 +67,13 @@ function Page({ daily, config, states, place, here, edit, journal }: Props & { h
   const day = info?.day;
   const calendar = settings.calendar && day ? readCalendar(widgets, states) : null;
   const weather = settings.weather ? readWeather(widgets, states) : null;
-  const outside = settings.weather ? outsideLines(weather, place, now, hour12) : [];
   const night = useNight(settings.overnight && widgets.some((w) => w.type === "arr" || w.type === "protect" || w.type === "homelab") ? day : undefined);
 
   const agenda = calendar && day && !calendar.waiting ? agendaOf(calendar.events, day, now, hour12) : null;
   const habits = habitsOn(widgets, states);
+  // A walk still to come says when the sun sets, so nothing else has to.
+  const walk = habits?.habits.some((habit) => habit.outing && !habit.done) ?? false;
+  const outside = settings.weather ? outsideLines(weather, walk ? null : place, now, hour12) : [];
   const lines = night?.length ? recapLines(night, (at) => timeOf(Date.parse(at), hour12)) : [];
   const lists = useRef<HTMLDivElement>(null);
   useFitted(lists, JSON.stringify([agenda, outside, lines, habits?.habits.length, habits?.habits.map((habit) => habit.missed)]), 1, 0.76);
@@ -87,7 +86,7 @@ function Page({ daily, config, states, place, here, edit, journal }: Props & { h
           <BigClock now={now} hour12={hour12} here={here} />
           <div className="dp-lists" ref={lists}>
             {habits && <EveryDay data={habits} edit={edit} hour12={hour12} now={now} />}
-            {agenda && <Today agenda={agenda} failed={calendar!.failed} />}
+            {agenda && (agenda.events.length > 0 || calendar!.failed) && <Today agenda={agenda} failed={calendar!.failed} />}
             {outside.length > 0 && (
               <Part order={6} title="Outside">
                 {outside.map((line) => (
@@ -95,34 +94,21 @@ function Page({ daily, config, states, place, here, edit, journal }: Props & { h
                 ))}
               </Part>
             )}
-            {night && (
+            {lines.length > 0 && (
               <Part order={7} title="Overnight">
-                {lines.length === 0 ? <p>A quiet night.</p> : lines.map((line) => <p key={line}>{line}</p>)}
+                {lines.map((line) => (
+                  <p key={line}>{line}</p>
+                ))}
               </Part>
             )}
           </div>
           <div className="dp-acts dp-part" style={order(9)}>
             {journal && <Written journal={journal} />}
-            {!timer && (
-              <div className="dp-row">
-                <span className="dp-mins" role="group" aria-label="Minutes to write">
-                  {[...new Set([...TIMES, settings.minutes])].sort((a, b) => a - b).map((minutes) => (
-                    <button key={minutes} type="button" aria-pressed={minutes === picked} aria-label={`${minutes} minutes`} onClick={() => setPicked(minutes)}>
-                      {minutes}
-                    </button>
-                  ))}
-                </span>
-                <span className="dp-hint" aria-hidden="true">
-                  minutes to write
-                </span>
-              </div>
-            )}
             <div className="dp-row">
-              <button type="button" className="dp-go dp-go-light" onClick={() => (timer ? daily.turn("writing") : daily.write(picked))}>
-                <HalfSun />
-                {timer ? `Back to writing, ${timerWords(timer, now).toLowerCase()}` : `Write for ${picked} ${picked === 1 ? "minute" : "minutes"}`}
+              <button type="button" className="dp-go dp-go-light" onClick={() => (timer ? daily.turn("writing") : daily.write(settings.minutes))}>
+                {timer ? "Back to writing" : journal?.text ? "Keep writing" : `Write for ${settings.minutes} ${settings.minutes === 1 ? "minute" : "minutes"}`}
               </button>
-              <button type="button" className="dp-go" onClick={leave}>
+              <button type="button" className="dp-link" onClick={leave}>
                 Open the wall
               </button>
             </div>
@@ -237,9 +223,7 @@ function useFitted(ref: { current: HTMLElement | null }, content: unknown, most:
 
 function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const time = useRef<HTMLTimeElement>(null);
   const { digits, period } = timeParts(now, hour12);
-  useTravel(time);
   useLayoutEffect(() => {
     const clock = ref.current;
     if (!clock || here) return;
@@ -260,7 +244,7 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
   }, [here]);
   return (
     <div className="dp-clock" ref={ref}>
-      <time dateTime={new Date(now).toISOString()} ref={time} data-time="">
+      <time dateTime={new Date(now).toISOString()}>
         {digits}
         {period && <i>{period}</i>}
       </time>
@@ -272,16 +256,22 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
 // How much larger the time stands in the middle; daily.css has it too.
 const SCALE = 1.7;
 
-/* What has been written: today's words, and any from an earlier day that
-   were never saved. */
+/* Writing that has not reached Day One and needs someone to know. */
 
 function Written({ journal }: { journal: JournalApi }) {
-  const { text, words, sent, left, busy, problem } = journal;
-  const today = text ? `${wordCount(words)} so far, not saved yet` : sent ? `${wordCount(sent.words)} ${sent.state === "there" ? "in Day One" : sent.state === "refused" ? "Day One turned down" : "on the way to Day One"}` : null;
-  if (!today && left.length === 0 && !problem) return null;
+  const { sent, left, busy, problem } = journal;
+  const refused = sent?.state === "refused";
+  if (!refused && left.length === 0 && !problem) return null;
   return (
     <div className="dp-written">
-      {today && <p>{today}</p>}
+      {refused && (
+        <p>
+          Day One turned down your {wordCount(sent.words)}.{" "}
+          <button type="button" disabled={busy} onClick={journal.retry}>
+            Try again
+          </button>
+        </p>
+      )}
       {left.map((each) => (
         <p key={each.day}>
           {dateOf(each.day).toLocaleDateString([], { weekday: "long" })}’s {wordCount(each.words)} were never saved.{" "}
@@ -344,7 +334,7 @@ function Today({ agenda, failed }: { agenda: ReturnType<typeof agendaOf>; failed
         </ul>
       )}
       {agenda.more > 0 && <p>And {agenda.more} more.</p>}
-      {failed ? <p>The calendar is not answering.</p> : agenda.events.length === 0 && <p>Nothing on.</p>}
+      {failed && <p>The calendar is not answering.</p>}
     </Part>
   );
 }

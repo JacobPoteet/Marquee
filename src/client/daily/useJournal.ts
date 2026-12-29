@@ -162,25 +162,3 @@ async function send(what: "keep" | "save" | "retry", body: { day: string; text?:
     return { error: LOST, info: null };
   }
 }
-
-// Whether this browser last chose to write by hand.
-const HAND = "marquee-daily-hand";
-
-export function useHand(): [boolean, (hand: boolean) => void] {
-  const [hand, setHand] = useState(() => {
-    try {
-      return localStorage.getItem(HAND) === "1";
-    } catch {
-      return false;
-    }
-  });
-  const choose = useCallback((next: boolean) => {
-    setHand(next);
-    try {
-      localStorage.setItem(HAND, next ? "1" : "0");
-    } catch {
-      // Remembered until the page reloads.
-    }
-  }, []);
-  return [hand, choose];
-}

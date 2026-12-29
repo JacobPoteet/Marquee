@@ -47,6 +47,10 @@ describe("the writing timer", () => {
     expect(leftOf(extendTimer(pauseTimer(timer, 4 * MIN), 5, 50 * MIN), 60 * MIN)).toBe(11 * MIN);
     expect(extendTimer({ ...timer, rung: true }, 5, 20 * MIN)).toMatchObject({ minutes: 15, endsAt: 25 * MIN, rung: false });
   });
+
+  it("forgets it was ended by saving once there is more to write", () => {
+    expect(extendTimer({ ...newTimer(10, 0), rung: true, saved: true }, 5, MIN)).not.toHaveProperty("saved");
+  });
 });
 
 describe("agendaOf", () => {

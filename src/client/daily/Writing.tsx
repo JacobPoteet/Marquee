@@ -2,17 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import type { DashboardConfig, WidgetStates } from "../../shared/schema.ts";
 import { wordCount, type Sent } from "../../shared/journal.ts";
-import { Dots } from "../../widgets/habits/parts.tsx";
 import type { HabitsData } from "../../widgets/habits/schema.ts";
 import { habitsOn, useTicks } from "../../widgets/habits/useHabits.ts";
 import { dayCount } from "../../widgets/habits/words.ts";
-import { pretend } from "../pretend.ts";
 import type { EditApi } from "../useEdit.ts";
-import { CALM, Fold, lessMotion, Soft, useQuiet, useTravel } from "./calm.tsx";
-import { clockFormat, doneShare, isDone, timeParts, timerWords, type Timer } from "./rules.ts";
+import { CALM, lessMotion, Soft, useQuiet } from "./calm.tsx";
+import { doneShare, isDone, timerWords, type Timer } from "./rules.ts";
 import type { DailyApi } from "./useDaily.ts";
 import { falloff, sunAt } from "./sun.ts";
-import { useHand, type JournalApi } from "./useJournal.ts";
+import type { JournalApi } from "./useJournal.ts";
 import { useNow } from "./useNow.ts";
 
 // Saved words lift off toward the sun; put away for a pen, they only fade.
@@ -22,156 +20,151 @@ const INK: Variants = {
   gone: (kept: boolean) => (kept ? { opacity: 0, y: "-3.5rem", filter: "blur(6px)", transition: { duration: 1.9, ease: "easeInOut" } } : { opacity: 0, transition: { duration: 0.6 } }),
 };
 
-// The writing screen: the sun crosses the sky once in the time you gave
-// yourself. Under it there is a line to write by hand to or, with a Day One
-// journal set, a page to type on. Saving lets the sun set early.
+// The writing screen: the day's title under a sun that crosses the sky once in
+// the time you gave yourself. It is for paper as it stands. With a Day One
+// journal set, the first key turns it into a page to type on.
+//
+// It stays bare. Each moment has at most one button in words, whatever else
+// can be done is an icon, and all of it goes while someone writes.
 
 type Props = { daily: DailyApi; config: DashboardConfig; states: WidgetStates; edit: EditApi; journal: JournalApi | null };
 
 export function Writing({ daily, config, states, edit, journal }: Props) {
   const { timer, info } = daily;
   const now = useNow(250, true);
-  const [hand, setHand] = useHand();
-  // Saved just now, or before a reload of a screen that was done.
-  const [saved, setSaved] = useState<boolean | null>(null);
+  // Pressed Save, and the answer is on its way.
+  const [saving, setSaving] = useState(false);
   const done = timer !== null && isDone(timer, now);
   const quiet = useQuiet(done);
-  const time = useRef<HTMLTimeElement>(null);
-  useTravel(time);
+  const typed = journal !== null && journal.text !== "";
+  const kept = journal !== null && journal.sent !== null && !typed && (saving || timer?.saved === true);
+  const mode = kept ? "kept" : typed ? "ink" : "blank";
+
+  const more = () => {
+    setSaving(false);
+    daily.more();
+  };
+  // Someone who starts to type means to write, wherever the focus is. After a
+  // page is saved, that begins the next one.
+  const again = useRef<(key: string) => void>(() => undefined);
+  useEffect(() => {
+    again.current = (key) => {
+      if (!kept) return document.querySelector<HTMLTextAreaElement>(".dp-paper textarea")?.focus({ preventScroll: true });
+      journal.type(key);
+      more();
+    };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const into = event.target as Element;
+      if (event.key.length !== 1 || event.key === " " || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (into.closest("textarea, input, dialog") || document.querySelector("dialog[open]")) return;
+      // The first letter of a new page has no field to land in yet.
+      if (!document.querySelector(".dp-paper textarea")) event.preventDefault();
+      again.current(event.key);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   if (!timer) return null;
 
-  const widgets = config.pages[0]?.widgets ?? [];
-  const habits = habitsOn(widgets, states);
-  const { digits, period } = timeParts(pretend(now), clockFormat(widgets));
-  const kept = journal !== null && journal.sent !== null && journal.text === "" && (saved ?? (done && !hand));
-  const mode = kept ? "kept" : journal && !hand ? "ink" : "hand";
+  const habits = habitsOn(config.pages[0]?.widgets ?? [], states);
   const title = info?.passage?.title;
 
   const save = async () => {
     if (!journal || journal.busy || journal.words === 0) return;
     // Said first, so the page never shows empty between saving and saved.
-    setSaved(true);
+    setSaving(true);
     if (await journal.save()) daily.wrote();
-    else setSaved(null);
-  };
-  const more = () => {
-    setSaved(false);
-    daily.more();
+    else setSaving(false);
   };
   // A press on the empty sky is no reason to lose the caret.
   const onPress = (event: MouseEvent) => {
-    if (mode === "ink" && !(event.target as Element).closest("button, textarea, a, dialog")) event.preventDefault();
+    if (!(event.target as Element).closest("textarea, a, dialog")) event.preventDefault();
   };
+
+  const next =
+    mode === "ink"
+      ? { key: "save", words: "Save", title: "Save to Day One (Ctrl+Enter)", go: () => void save(), off: journal!.words === 0 || journal!.busy }
+      : kept && journal.sent!.state === "refused"
+        ? { key: "again", words: "Try again", go: journal.retry, off: journal.busy }
+        : done
+          ? { key: "wall", words: "Open the wall", go: daily.leave, off: false }
+          : null;
 
   return (
     <div className={`dp-writing is-${mode}${done ? " is-done" : ""}${quiet ? " is-quiet" : ""}`} role="region" aria-label="Writing" onMouseDown={onPress}>
       <div className="dp-veil" />
-      <time className="dp-small-time" ref={time} data-time="">
-        {digits}
-        {period && <i>{period}</i>}
-      </time>
+      <button type="button" className="dp-icon dp-back" aria-label="Back to the passage" onClick={() => daily.turn("page")}>
+        <Icon d="M19 12H5M11 6l-6 6 6 6" />
+      </button>
       <div className="dp-sky">
         <Sky timer={timer} now={now} />
         <AnimatePresence custom={kept}>
-          {mode === "ink" ? (
-            <motion.div key="ink" className="dp-ink" variants={INK} initial="away" animate="here" exit="gone">
-              {title && <em className={journal!.response ? "is-heading" : undefined}>{title}</em>}
-              <Ink journal={journal!} onSave={() => void save()} />
+          {kept ? (
+            <motion.div key="kept" className="dp-prompt" initial={{ opacity: 0, y: "1.2rem" }} animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 1.5, ease: CALM } }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
+              <em>It’s written</em>
+              <span role="status">
+                <Soft>{sentWords(journal.sent!)}</Soft>
+              </span>
             </motion.div>
           ) : (
-            <motion.div key={mode} className="dp-prompt" initial={{ opacity: 0, y: "1.2rem" }} animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: mode === "kept" ? 1.5 : 0.5, ease: CALM } }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
-              {mode === "kept" ? (
-                <>
-                  <em>It’s written</em>
-                  <span role="status">
-                    <Soft>{sentWords(journal!.sent!)}</Soft>
-                  </span>
-                </>
-              ) : (
-                <>
-                  {title && <em>{title}</em>}
-                  <span>Write whatever it brings up.</span>
-                </>
-              )}
+            <motion.div key="ink" className="dp-ink" variants={INK} initial="away" animate="here" exit="gone">
+              <div className="dp-title">
+                {title && <em className={journal?.response ? "is-heading" : undefined}>{title}</em>}
+                {typed && title && <Response journal={journal} />}
+                <p aria-hidden={typed || done}>{journal ? "Write whatever it brings up, here or on paper" : "Write whatever it brings up"}</p>
+              </div>
+              {journal && <Ink journal={journal} onSave={() => void save()} />}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
       <div className="dp-foot">
-        <AnimatePresence initial={false}>
-          {mode !== "kept" && (
-            <Fold key="left">
-              <p className="dp-left" role="status">
-                <Soft>{timerWords(timer, now)}</Soft>
-              </p>
-            </Fold>
-          )}
-          {done && habits && (
-            <Fold key="streak" delay={kept ? 2.2 : 0.8}>
-              <Kept data={habits} edit={edit} />
-            </Fold>
-          )}
-          {journal?.problem && (
-            <Fold key="problem">
-              <p className="dp-problem" role="alert">
-                {journal.problem}.
-              </p>
-            </Fold>
-          )}
-        </AnimatePresence>
-        <div className="dp-row dp-controls">
-          {mode === "ink" && (
-            <button type="button" className="dp-go dp-go-light" title="Ctrl+Enter" disabled={journal!.words === 0 || journal!.busy} onClick={() => void save()}>
-              Save to Day One
-            </button>
-          )}
-          {mode === "ink" && info?.passage && (
-            // Pressed with the mouse, it leaves the caret where it was.
-            <button
-              type="button"
-              role="switch"
-              aria-checked={journal!.response}
-              className="dp-go dp-switch"
-              title="Head this entry with the passage’s title and quote the passage at the end"
-              disabled={journal!.busy}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => journal!.respond(!journal!.response)}
-            >
-              <span aria-hidden="true" />
-              Passage Response
-            </button>
-          )}
-          {mode === "kept" && journal!.sent!.state === "refused" && (
-            <button type="button" className="dp-go" disabled={journal!.busy} onClick={journal!.retry}>
-              Try again
-            </button>
-          )}
-          {done && (
-            <button type="button" className={`dp-go${mode === "ink" ? "" : " dp-go-light"}`} onClick={daily.leave}>
-              Open the wall
-            </button>
-          )}
-          {!done && (
-            <button type="button" className="dp-go" onClick={daily.pause}>
-              {timer.endsAt === null ? "Carry on" : "Pause"}
-            </button>
-          )}
-          {(done || mode === "hand") && (
-            <button type="button" className="dp-go" onClick={more}>
-              {mode === "kept" ? "Write some more" : "5 more minutes"}
-            </button>
-          )}
-          {journal && mode !== "kept" && (
-            <button type="button" className="dp-go" onClick={() => setHand(!hand)}>
-              {hand ? "Type it here" : "Write by hand"}
-            </button>
-          )}
-          <button type="button" className="dp-go" onClick={() => daily.turn("page")}>
-            Back to the passage
-          </button>
+        {!kept && <Time timer={timer} now={now} done={done} onPause={daily.pause} onMore={more} />}
+        <div className="dp-word">{journal?.problem ? <p role="alert">{journal.problem}.</p> : done && !typed && habits && <Kept data={habits} edit={edit} />}</div>
+        <div className="dp-next">
+          <AnimatePresence mode="wait" initial={false}>
+            {next && (
+              <motion.button key={next.key} type="button" className="dp-go dp-go-light" title={next.title} disabled={next.off} onClick={next.go} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.9 } }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
+                {next.words}
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </div>
+  );
+}
+
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+// The time left, which is also what pauses it, and once it is up adds five
+// more minutes.
+function Time({ timer, now, done, onPause, onMore }: { timer: Timer; now: number; done: boolean; onPause: () => void; onMore: () => void }) {
+  const paused = timer.endsAt === null;
+  const words = paused ? "Paused" : timerWords(timer, now);
+  const does = done ? "5 more minutes" : paused ? "Carry on" : "Pause";
+  return (
+    <button type="button" className="dp-time" aria-label={`${words}. ${does}`} onClick={done ? onMore : onPause}>
+      <Soft>{words}</Soft>
+      <span className="dp-does">{done ? "+5" : <Icon d={paused ? "M8 5.5v13l10.5-6.5z" : "M9 6v12M15 6v12"} />}</span>
+    </button>
+  );
+}
+
+// Makes this entry an answer to the passage. It sits by the title, since the
+// title is what it adds, and gives its name to whoever points at it.
+function Response({ journal }: { journal: JournalApi }) {
+  return (
+    <button type="button" role="switch" aria-checked={journal.response} aria-label="Passage Response: head this entry with the title and quote the passage at the end" className="dp-icon dp-response" disabled={journal.busy} onClick={() => journal.respond(!journal.response)}>
+      <Icon d="M10 7.5c-3 .6-4.5 2.5-4.5 5.5v3.5H10V12.5H7.200M18.5 7.5c-3 .6-4.5 2.5-4.5 5.5v3.5h4.5V12.5h-2.800" />
+      <span aria-hidden="true">Passage Response</span>
+    </button>
   );
 }
 
@@ -297,9 +290,6 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
   return (
     <div className="dp-well" ref={well}>
       <div className="dp-paper">
-        <span className={`dp-start${text ? " is-gone" : ""}`} aria-hidden="true">
-          Write whatever it brings up
-        </span>
         <div className="dp-copy" aria-hidden="true">
           {text.slice(0, caret)}
           <span ref={mark}>{"\u200b"}</span>
@@ -328,27 +318,25 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
   );
 }
 
-// What the timer ticked as it ran out, and how long that has been going. A
-// screen that has not entered the edit code cannot tick anything by itself,
-// so there it is a button.
+// What the writing ticked. A screen that has not entered the edit code cannot
+// tick anything by itself, so there it is a button.
 function Kept({ data, edit }: { data: HabitsData; edit: EditApi }) {
   const ticks = useTicks(data, edit);
   const habit = ticks.habits.find((each) => each.ticks === "timer");
   if (!habit || (!habit.done && (!ticks.able || (edit.unlocked && !ticks.problem)))) return ticks.dialog;
   return (
-    <div className="dp-streak">
+    <>
       {habit.done ? (
-        <span>
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 1.4, delay: 1 } }}>
           {habit.name}, {habit.streak > 1 ? `${dayCount(habit.streak)} and counting` : "day one"}
-        </span>
+        </motion.p>
       ) : (
-        <button type="button" className="dp-go" onClick={() => ticks.tick(habit, true)}>
+        <button type="button" className="dp-link" onClick={() => ticks.tick(habit, true)}>
           Tick {habit.name}
         </button>
       )}
-      <Dots habit={habit} today={data.day} count={14} />
       {ticks.problem && <p role="alert">{ticks.problem}</p>}
       {ticks.dialog}
-    </div>
+    </>
   );
 }
