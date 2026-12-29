@@ -1,21 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { wordCount } from "../../shared/journal.ts";
 import { dateOf, nightOf, recapLines, type Passage, type Recap, type Run } from "../../shared/daily.ts";
 import type { DashboardConfig, Widget, WidgetStates } from "../../shared/schema.ts";
 import { widgetId } from "../../shared/schema.ts";
 import type { Place } from "../../shared/sun.ts";
 import type { CalendarData, CalendarEvent } from "../../widgets/calendar/schema.ts";
 import type { WeatherData } from "../../widgets/weather/location.ts";
-import { pretend } from "../pretend.ts";
 import type { EditApi } from "../useEdit.ts";
 import { BookButton } from "./BookButton.tsx";
-import { agendaOf, clockFormat, doneShare, isDone, outsideLines, timeOf, timeParts, timerWords } from "./rules.ts";
+import { CALM, Layer, useTravel } from "./calm.tsx";
+import { agendaOf, clockFormat, outsideLines, timeOf, timeParts, timerWords } from "./rules.ts";
+import { useJournal, type JournalApi } from "./useJournal.ts";
+import { useNow } from "./useNow.ts";
+import { Writing } from "./Writing.tsx";
 import type { DailyApi } from "./useDaily.ts";
 import type { Act } from "./useOpening.ts";
-import { Dots, Row } from "../../widgets/habits/parts.tsx";
+import { Row } from "../../widgets/habits/parts.tsx";
 import { habitsOn, useTicks } from "../../widgets/habits/useHabits.ts";
 import type { HabitsData } from "../../widgets/habits/schema.ts";
-import { bowOf, dayCount, planLine } from "../../widgets/habits/words.ts";
+import { bowOf, planLine } from "../../widgets/habits/words.ts";
 import "./daily.css";
 
 // The daily page: the day's passage as a large page on the left, with the
@@ -29,20 +33,17 @@ export function DailyLayer(props: Props) {
   const here = props.act === "settled" || props.act === "over";
   // Before the page settles in, only the time shows, and only over the sky.
   const shown = stage === "page" ? (props.act === "dark" ? null : "page") : stage === "writing" && here ? "writing" : null;
+  const journal = useJournal(props.config.daily?.journal !== undefined && (stage === "page" || stage === "writing"), props.daily.info?.day ?? null, props.edit.unlocked);
   return (
-    <AnimatePresence>
-      {shown && (
-        <motion.div key={shown} className="dp" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: "easeOut" }}>
-          {shown === "page" ? <Page {...props} here={here} /> : <Writing {...props} />}
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>{shown && <Layer key={shown}>{shown === "page" ? <Page {...props} here={here} journal={journal} /> : <Writing {...props} journal={journal} />}</Layer>}</AnimatePresence>
+    </MotionConfig>
   );
 }
 
 const TIMES = [5, 10, 15, 20];
 
-function Page({ daily, config, states, place, here, edit }: Props & { here: boolean }) {
+function Page({ daily, config, states, place, here, edit, journal }: Props & { here: boolean; journal: JournalApi | null }) {
   const settings = config.daily!;
   const { info, timer } = daily;
   const now = useNow(timer ? 1000 : 5000);
@@ -101,6 +102,7 @@ function Page({ daily, config, states, place, here, edit }: Props & { here: bool
             )}
           </div>
           <div className="dp-acts dp-part" style={order(9)}>
+            {journal && <Written journal={journal} />}
             {!timer && (
               <div className="dp-row">
                 <span className="dp-mins" role="group" aria-label="Minutes to write">
@@ -235,7 +237,9 @@ function useFitted(ref: { current: HTMLElement | null }, content: unknown, most:
 
 function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const time = useRef<HTMLTimeElement>(null);
   const { digits, period } = timeParts(now, hour12);
+  useTravel(time);
   useLayoutEffect(() => {
     const clock = ref.current;
     if (!clock || here) return;
@@ -244,6 +248,8 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
       const { offsetWidth: width, offsetHeight: height } = clock;
       const home = clock.offsetParent!.getBoundingClientRect();
       clock.style.setProperty("--dx", `${innerWidth / 2 - (home.left + clock.offsetLeft) - (width * SCALE) / 2}px`);
+      // The date stands centred under the time until both are home.
+      clock.style.setProperty("--mid", `${(width - (clock.lastElementChild as HTMLElement).offsetWidth) / 2}px`);
       clock.style.setProperty("--dy", `${innerHeight * 0.47 - (home.top + clock.offsetTop) - (height * SCALE) / 2}px`);
     };
     aim();
@@ -254,7 +260,7 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
   }, [here]);
   return (
     <div className="dp-clock" ref={ref}>
-      <time dateTime={new Date(now).toISOString()}>
+      <time dateTime={new Date(now).toISOString()} ref={time} data-time="">
         {digits}
         {period && <i>{period}</i>}
       </time>
@@ -265,6 +271,29 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
 
 // How much larger the time stands in the middle; daily.css has it too.
 const SCALE = 1.7;
+
+/* What has been written: today's words, and any from an earlier day that
+   were never saved. */
+
+function Written({ journal }: { journal: JournalApi }) {
+  const { text, words, sent, left, busy, problem } = journal;
+  const today = text ? `${wordCount(words)} so far, not saved yet` : sent ? `${wordCount(sent.words)} ${sent.state === "there" ? "in Day One" : sent.state === "refused" ? "Day One turned down" : "on the way to Day One"}` : null;
+  if (!today && left.length === 0 && !problem) return null;
+  return (
+    <div className="dp-written">
+      {today && <p>{today}</p>}
+      {left.map((each) => (
+        <p key={each.day}>
+          {dateOf(each.day).toLocaleDateString([], { weekday: "long" })}’s {wordCount(each.words)} were never saved.{" "}
+          <button type="button" disabled={busy} onClick={() => journal.saveLeft(each.day)}>
+            Save to Day One
+          </button>
+        </p>
+      ))}
+      {problem && <p role="alert">{problem}.</p>}
+    </div>
+  );
+}
 
 /* What to do every day, ticked here or on the wall. */
 
@@ -357,99 +386,6 @@ function useNight(day: string | undefined): Recap[] | null {
   return night && night.day === day ? night.recap : null;
 }
 
-/* Writing: the sun crosses the sky once in the time you gave yourself. */
-
-const ARC = "M80 400A420 340 0 0 1 920 400";
-
-// What the timer ticked as it ran out, and how long that has been going. A
-// screen that has not entered the edit code cannot tick anything by itself,
-// so there it is a button.
-function Kept({ data, edit }: { data: HabitsData; edit: EditApi }) {
-  const ticks = useTicks(data, edit);
-  const habit = ticks.habits.find((each) => each.ticks === "timer");
-  if (!habit || (!habit.done && (!ticks.able || (edit.unlocked && !ticks.problem)))) return ticks.dialog;
-  return (
-    <div className="dp-streak">
-      {habit.done ? (
-        <span>
-          {habit.name}, {habit.streak > 1 ? `${dayCount(habit.streak)} and counting` : "day one"}
-        </span>
-      ) : (
-        <button type="button" className="dp-go" onClick={() => ticks.tick(habit, true)}>
-          Tick {habit.name}
-        </button>
-      )}
-      <Dots habit={habit} today={data.day} count={14} />
-      {ticks.problem && <p role="alert">{ticks.problem}</p>}
-      {ticks.dialog}
-    </div>
-  );
-}
-
-function Writing({ daily, config, states, edit }: Props) {
-  const { timer, info } = daily;
-  const now = useNow(250, true);
-  const hour12 = clockFormat(config.pages[0]?.widgets ?? []);
-  if (!timer) return null;
-  const done = isDone(timer, now);
-  const habits = habitsOn(config.pages[0]?.widgets ?? [], states);
-  const share = doneShare(timer, now);
-  const angle = Math.PI * (1 - share);
-  const x = 500 + 420 * Math.cos(angle);
-  const y = 400 - 340 * Math.sin(angle);
-  const { digits, period } = timeParts(pretend(now), hour12);
-  return (
-    <div className="dp-writing" role="region" aria-label="Writing">
-      <time className="dp-small-time">
-        {digits}
-        {period && <i>{period}</i>}
-      </time>
-      <div className="dp-sky">
-        <svg viewBox="0 0 1000 434" aria-hidden="true">
-          <defs>
-            <radialGradient id="dp-halo">
-              <stop offset="0" stopColor="#ffe9bd" stopOpacity=".85" />
-              <stop offset=".35" stopColor="#ffdca4" stopOpacity=".35" />
-              <stop offset="1" stopColor="#ffdca4" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <path className="dp-track" d={ARC} />
-          <path className="dp-gone" d={ARC} pathLength="1" strokeDasharray={`${share} 2`} />
-          <line x1="0" y1="400" x2="1000" y2="400" />
-          <circle cx={x} cy={y} r="90" fill="url(#dp-halo)" />
-          <circle cx={x} cy={y} r="17" fill="#fbe6bf" />
-        </svg>
-        <div className="dp-prompt">
-          {info?.passage?.title && <em>{info.passage.title}</em>}
-          <span>Write whatever it brings up.</span>
-        </div>
-      </div>
-      <p className="dp-left" role="status">
-        {timerWords(timer, now)}
-      </p>
-      {done && habits && <Kept data={habits} edit={edit} />}
-      <div className="dp-row">
-        {done && (
-          <button type="button" className="dp-go dp-go-light" onClick={daily.leave}>
-            Open the wall
-          </button>
-        )}
-        {!done && (
-          <button type="button" className="dp-go" onClick={daily.pause}>
-            {timer.endsAt === null ? "Carry on" : "Pause"}
-          </button>
-        )}
-        <button type="button" className="dp-go" onClick={daily.more}>
-          5 more minutes
-        </button>
-        <button type="button" className="dp-go" onClick={() => daily.turn("page")}>
-          Back to the passage
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /* On the wall: the button that offers the page, and the one that brings it back. */
 
 export function DailyNote({ daily, raised }: { daily: DailyApi; raised: boolean }) {
@@ -478,8 +414,6 @@ export function DailyNote({ daily, raised }: { daily: DailyApi; raised: boolean 
     </AnimatePresence>
   );
 }
-
-const CALM = [0.22, 0.7, 0.2, 1] as const;
 
 export function DailyButton({ daily }: { daily: DailyApi }) {
   if (!daily.on || daily.stage !== "wall") return null;
@@ -512,13 +446,4 @@ function RisingSun() {
       <path d="M3 18.5h18" />
     </svg>
   );
-}
-
-function useNow(everyMs: number, real = false): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(id);
-  }, [everyMs]);
-  return real ? now : pretend(now);
 }

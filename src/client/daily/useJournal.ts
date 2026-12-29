@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { JournalInfo } from "../../shared/journal.ts";
+import { wordsIn } from "../../shared/journal.ts";
+
+// The morning's writing as this screen holds it: what was typed, saved on the
+// server every moment or so, and where the finished page has got to. Null
+// when this browser may not write here, which leaves writing by hand.
+
+export type JournalApi = {
+  text: string;
+  words: number;
+  sent: JournalInfo["sent"];
+  left: JournalInfo["left"];
+  // Saving to Day One right now.
+  busy: boolean;
+  problem: string | null;
+  type: (text: string) => void;
+  // True once the page is safe with Day One's tool on this PC.
+  save: () => Promise<boolean>;
+  retry: () => void;
+  // An earlier day's words that were never saved.
+  saveLeft: (day: string) => void;
+};
+
+const KEEP_MS = 500;
+const AGAIN_MS = 4000;
+// How often to ask while a page is on its way, and while it waits.
+const SENDING_MS = 1200;
+const WAITING_MS = 30_000;
+// A request that outlives its page may carry no more than 64 KB.
+const LAST_GASP = 60_000;
+const LOST = "Marquee is not answering. Your words are still on this screen";
+
+export function useJournal(on: boolean, day: string | null, unlocked: boolean): JournalApi | null {
+  const [info, setInfo] = useState<JournalInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Typed and not yet on the server, and the request carrying it.
+  const unkept = useRef<{ day: string; text: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flight = useRef<Promise<void>>(Promise.resolve());
+
+  const flush = useCallback(function flush(last = false): Promise<void> {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    // One after another, so an older page never lands on a newer one.
+    const go = async () => {
+      const next = unkept.current;
+      if (!next) return;
+      unkept.current = null;
+      const error = (await send("keep", next, last && next.text.length < LAST_GASP / 3)).error;
+      if (!error) return setProblem(null);
+      unkept.current ??= next;
+      setProblem(error);
+      timer.current ??= setTimeout(() => void flush(), AGAIN_MS);
+    };
+    return (flight.current = last ? go() : flight.current.then(go));
+  }, []);
+
+  const look = useCallback(async (which: string) => {
+    try {
+      const response = await fetch(`/api/journal/page?day=${which}`, { signal: AbortSignal.timeout(6000) });
+      if (!response.ok) {
+        if (response.status === 409) setProblem(((await response.json()) as { error: string }).error);
+        return null;
+      }
+      return (await response.json()) as JournalInfo;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!on || !day) return;
+    let live = true;
+    void flight.current.then(() => look(day)).then((next) => {
+      // Words typed while the answer was on its way are the newer ones.
+      if (live) setInfo((current) => (next && unkept.current?.day === day && current ? { ...next, text: current.text } : next));
+    });
+    return () => {
+      live = false;
+      void flush();
+    };
+  }, [on, day, unlocked, look, flush]);
+
+  // A closed window or a put-away one keeps what was typed.
+  useEffect(() => {
+    if (!on) return;
+    const away = () => document.visibilityState === "hidden" && void flush(true);
+    const gone = () => void flush(true);
+    document.addEventListener("visibilitychange", away);
+    window.addEventListener("pagehide", gone);
+    return () => {
+      document.removeEventListener("visibilitychange", away);
+      window.removeEventListener("pagehide", gone);
+    };
+  }, [on, flush]);
+
+  // Follow a page on its way.
+  const state = info?.sent?.state;
+  useEffect(() => {
+    if (!on || !day || (state !== "sending" && state !== "waiting")) return;
+    const id = setInterval(() => void look(day).then((next) => next && setInfo((current) => (current?.day === day ? { ...current, sent: next.sent } : current))), state === "sending" ? SENDING_MS : WAITING_MS);
+    return () => clearInterval(id);
+  }, [on, day, state, look]);
+
+  const type = useCallback(
+    (text: string) => {
+      if (!day) return;
+      unkept.current = { day, text };
+      setInfo((current) => current && { ...current, text });
+      timer.current ??= setTimeout(() => void flush(), KEEP_MS);
+    },
+    [day, flush],
+  );
+
+  const step = useCallback(
+    async (what: "save" | "retry", which: string) => {
+      setBusy(true);
+      await flush();
+      const { error, info: next } = unkept.current ? { error: LOST, info: null } : await send(what, { day: which });
+      setProblem(error);
+      if (next && which === day) setInfo((current) => ({ ...next, left: current?.left ?? next.left }));
+      setBusy(false);
+      return error === null;
+    },
+    [day, flush],
+  );
+
+  if (!on || !info || info.day !== day) return null;
+  return {
+    text: info.text,
+    words: wordsIn(info.text),
+    sent: info.sent,
+    left: info.left,
+    busy,
+    problem,
+    type,
+    save: () => step("save", info.day),
+    retry: () => void step("retry", info.day),
+    saveLeft: (which) => void step("save", which).then((ok) => ok && setInfo((current) => current && { ...current, left: current.left.filter((each) => each.day !== which) })),
+  };
+}
+
+async function send(what: "keep" | "save" | "retry", body: { day: string; text?: string }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
+  try {
+    const response = await fetch(`/api/journal/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
+    const answer = (await response.json()) as { error?: string };
+    return response.ok ? { error: null, info: what === "keep" ? null : (answer as JournalInfo) } : { error: answer.error ?? LOST, info: null };
+  } catch {
+    return { error: LOST, info: null };
+  }
+}
+
+// Whether this browser last chose to write by hand.
+const HAND = "marquee-daily-hand";
+
+export function useHand(): [boolean, (hand: boolean) => void] {
+  const [hand, setHand] = useState(() => {
+    try {
+      return localStorage.getItem(HAND) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const choose = useCallback((next: boolean) => {
+    setHand(next);
+    try {
+      localStorage.setItem(HAND, next ? "1" : "0");
+    } catch {
+      // Remembered until the page reloads.
+    }
+  }, []);
+  return [hand, choose];
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { AnimatePresence, usePresence } from "motion/react";
 import { widgetId, type Widget, type WidgetState, type WidgetStates } from "../shared/schema.ts";
 import { views, type ViewProps } from "../widgets/views.ts";
 import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.tsx";
@@ -137,33 +138,35 @@ export function App() {
       {pageWidgets && <HabitsButton data={habitsOn(pageWidgets, widgets)} edit={edit} left={daily.on ? "4.5rem" : "2.5rem"} />}
       <DailyNote daily={daily} raised={tickers.length > 0} />
       {config?.daily && <DailyLayer daily={daily} config={config} states={widgets} place={place} act={act} edit={edit} />}
-      {onWall && config?.pages[0] && (
-        <Screen ticker={tickers.length > 0} arrives={opening !== "off"}>
-          <main className="wall">
-            {config.pages[0].widgets.map((widget, index) =>
-              isTicker(widget) || hidden.has(index) ? null : (
-                <Tile
-                  key={index}
-                  widget={widget}
-                  place={places[index]}
-                  index={index}
-                  state={widgets[widgetId(0, index)]}
-                  edit={edit}
-                  page={config.pages[0]!.widgets}
-                  states={widgets}
-                />
-              ),
+      <AnimatePresence>
+        {onWall && config?.pages[0] && (
+          <Screen key="wall" ticker={tickers.length > 0} arrives={opening !== "off"}>
+            <main className="wall">
+              {config.pages[0].widgets.map((widget, index) =>
+                isTicker(widget) || hidden.has(index) ? null : (
+                  <Tile
+                    key={index}
+                    widget={widget}
+                    place={places[index]}
+                    index={index}
+                    state={widgets[widgetId(0, index)]}
+                    edit={edit}
+                    page={config.pages[0]!.widgets}
+                    states={widgets}
+                  />
+                ),
+              )}
+            </main>
+            {tickers.length > 0 && (
+              <footer className="tickers">
+                {tickers.map(({ widget, index }) => (
+                  <Tile key={index} widget={widget} place={undefined} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} states={widgets} band />
+                ))}
+              </footer>
             )}
-          </main>
-          {tickers.length > 0 && (
-            <footer className="tickers">
-              {tickers.map(({ widget, index }) => (
-                <Tile key={index} widget={widget} place={undefined} index={index} state={widgets[widgetId(0, index)]} edit={edit} page={config.pages[0]!.widgets} states={widgets} band />
-              ))}
-            </footer>
-          )}
-        </Screen>
-      )}
+          </Screen>
+        )}
+      </AnimatePresence>
       {floating !== null && pageWidgets && (
         <div className="search-floating">
           <SearchBox widgets={pageWidgets} engine="google" engineLabel={engineName("google")} newTab initial={floating} autoFocus onDone={() => setFloating(null)} />
@@ -188,16 +191,29 @@ export function App() {
 }
 
 const NONE: readonly Widget[] = [];
+// As long as the tiles take to fade; daily.css has it too.
+const WALL_LEAVES_MS = 700;
 
 // The wall's own box. Its tiles rise one after another as it first appears,
-// and only then: one that joins later has its own way in.
+// and only then: one that joins later has its own way in. When the daily page
+// opens over them they fade as they were, rather than vanish.
 function Screen({ ticker, arrives, children }: { ticker: boolean; arrives: boolean; children: ReactNode }) {
   const [arriving, setArriving] = useState(arrives);
   useEffect(() => {
     const id = setTimeout(() => setArriving(false), 2600);
     return () => clearTimeout(id);
   }, []);
-  return <div className={`screen${ticker ? " screen-ticker" : ""}${arriving ? " is-arriving" : ""}`}>{children}</div>;
+  const [present, remove] = usePresence();
+  useEffect(() => {
+    if (present) return;
+    const id = setTimeout(remove, WALL_LEAVES_MS);
+    return () => clearTimeout(id);
+  }, [present, remove]);
+  return (
+    <div className={`screen${ticker ? " screen-ticker" : ""}${arriving ? " is-arriving" : ""}${present ? "" : " is-leaving"}`} inert={!present}>
+      {children}
+    </div>
+  );
 }
 
 // The config's theme, unless `?theme=dark` (or light, auto) in the address

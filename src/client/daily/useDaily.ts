@@ -31,6 +31,8 @@ export type DailyApi = {
   turn: (to: "page" | "writing") => void;
   pause: () => void;
   more: () => void;
+  // The page was saved, so the writing is done however long is left.
+  wrote: () => void;
   refresh: () => void;
 };
 
@@ -47,7 +49,7 @@ const REFRESH_MS = 5 * MIN;
 // A passage in sight this long has been read; a glance on the way past has not.
 const READ_MS = MIN;
 
-// `finished` hears when the writing timer runs out, and when someone leaves a
+// `finished` hears when the writing timer runs out or the page is saved, and when someone leaves a
 // passage they had time to read, for the habits those tick. Dismissing the
 // page or letting it time out marks the day seen and is neither.
 export function useDaily(config: DashboardConfig | null, known: boolean, finished: (by: "timer" | "passage", day: string) => void): DailyApi {
@@ -267,6 +269,14 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
       wakeSound();
       setTimer((current) => current && extendTimer(current, 5, Date.now()));
     }, []),
+    wrote: useCallback(() => {
+      touched.current = Date.now();
+      setTimer((current) => current && { ...current, endsAt: Date.now(), left: 0, rung: true });
+      if (day) {
+        read(day);
+        finished("timer", day);
+      }
+    }, [day, read, finished]),
     refresh,
   };
 }
