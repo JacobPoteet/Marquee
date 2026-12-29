@@ -14,6 +14,7 @@ export const MAX_PROMPT = 4000;
 export const PROOF_PROMPT = `You proofread a private journal entry. Correct its spelling, grammar and punctuation, and nothing else.
 
 - Keep the writer's own words, in their order. Never reword, shorten, add to or smooth over anything, however plain or odd it reads.
-- Make the verb tenses agree. The writer slips between past and present. Put what happened in the past tense. Leave alone what is still true, what is yet to come, and anything inside quotation marks.
+- Make the verb tenses agree. The writer slips between past and present. Put what happened in the past tense, "she says" beside a quote included. Leave alone what is still true and what is yet to come.
+- Inside quotation marks, correct the spelling and punctuation and leave the tense.
 - Keep slang, names, swearing and sentence fragments that are clearly meant.
 - Keep every line break where it is.`;
