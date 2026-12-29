@@ -20,7 +20,7 @@ const RETRY_MAX_MS = 60_000;
 
 export const protectProvider: Provider<Protect> = {
   every: (widget) => widget.every * 1000,
-  next: (widget, data) => ((data as ProtectData).cameras.some((c) => c.event && live(c.event, Date.now())) ? FAST_MS : widget.every * 1000),
+  next: (widget, data) => (data.cameras.some((c) => c.event && live(c.event, Date.now())) ? FAST_MS : widget.every * 1000),
   secret: ["key"],
   keys: [
     { path: "key", env: "PROTECT_KEY", label: "UniFi API key", from: "In UniFi OS, open Settings, Control Plane, Integrations and make an API key." },
@@ -28,19 +28,19 @@ export const protectProvider: Provider<Protect> = {
   // An alert for two minutes after the doorbell rings; busy while a camera
   // sees what `motion` counts, and a minute after.
   activity: {
-    level: (_widget, data, now) => level(data as ProtectData, now),
+    level: (_widget, data, now) => level(data, now),
     settle: 30_000,
   },
   // On a still wall the tile shows the next camera biggest, at its own size,
   // when there is more than one camera to show.
   spotlight: {
-    has: (_widget, data) => (data as ProtectData).cameras.filter((c) => c.online && c.snapshot).length > 1,
+    has: (_widget, data) => data.cameras.filter((c) => c.online && c.snapshot).length > 1,
     start: (_widget, memory) => memory.set("advance", true),
     inPlace: true,
   },
 
   recap(_widget, { since, until, data, memory }) {
-    const names = new Map((data as ProtectData | undefined)?.cameras.map((c) => [c.id, c.name]));
+    const names = new Map(data?.cameras.map((c) => [c.id, c.name]));
     const rings = (memory.get("feed") as Feed | undefined)?.rings(since, until) ?? [];
     return rings.map(({ camera, at }) => ({ kind: "ring", camera: names.get(camera) ?? "The doorbell", at: new Date(at).toISOString() }));
   },

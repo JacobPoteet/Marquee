@@ -19,7 +19,7 @@ const TALL_WEEKS = 7;
 
 // What is open, beside the tile's name on the tiles with room for it.
 export function GithubSummary({ widget, state }: ViewProps<"github">) {
-  const data = state?.data as GithubData | undefined;
+  const data = state?.data;
   if (!data || widget.size === "small" || widget.size === "tall") return null;
   const open = data.pulls.length;
   const words = open > 0 ? `${open} open pull ${plural(open, "request")}` : data.older > 0 ? `${data.older} old pull ${plural(data.older, "request")} open` : "No open pull requests";
@@ -30,7 +30,7 @@ export function GithubSummary({ widget, state }: ViewProps<"github">) {
 // pull request or a broken build takes the map's place, since it is the part
 // that asks for something.
 export function Github({ widget, state }: ViewProps<"github">) {
-  const data = state?.data as GithubData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const { size } = widget;
   const busy = data.pulls.length + data.broken.length > 0;

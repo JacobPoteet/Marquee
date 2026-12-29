@@ -18,7 +18,7 @@ function stat<T>(app: string, url: string, label: string, result: AppResult<T>, 
 // next episodes and releases from the Sonarr and Radarr calendars. For half an
 // hour after an import the whole tile becomes the list of what was added.
 export function Arr({ widget, state }: ViewProps<"arr">) {
-  const data = state?.data as ArrData | undefined;
+  const data = state?.data;
   // A minute at a time, so the list gives way to the numbers once its
   // imports are half an hour old.
   const now = useNow(60_000);

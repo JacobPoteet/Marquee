@@ -27,14 +27,14 @@ export const lunchspecialProvider: Provider<Lunch> = {
     { path: "password", env: "LUNCHSPECIAL_PASSWORD", label: "LunchSpecial password", from: "The live site's /admin password." },
   ],
   activity: {
-    level: (widget, data) => (widget.show !== "standby" && (data as LunchData).crowd ? "active" : "quiet"),
+    level: (widget, data) => (widget.show !== "standby" && data.crowd ? "active" : "quiet"),
   },
   // On standby the week is worth a turn on any day, before the first game too,
   // and a crowd is news once a day.
   turn: () => true,
-  news: (_widget, data) => ((data as LunchData).crowd ? [{ key: `crowd after ${(data as LunchData).days.at(-1)?.date}` }] : []),
+  news: (_widget, data) => (data.crowd ? [{ key: `crowd after ${data.days.at(-1)?.date}` }] : []),
   // Nobody has played yet today, so a standby widget may have the tile.
-  idle: (_widget, data) => (data as LunchData).started === 0,
+  idle: (_widget, data) => data.started === 0,
   async fetch(widget, signal, memory) {
     let response = await send(widget, signal, "api/admin/wall", cookie(memory));
     if (response.status === 401) {

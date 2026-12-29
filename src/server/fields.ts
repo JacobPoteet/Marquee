@@ -22,6 +22,8 @@ import { isRecord } from "../shared/util.ts";
 // Fields the menu has its own controls for, or that no form should change.
 const OWN = new Set(["type", "show"]);
 
+// What the settings many types share are called. One type's own are in the
+// catalog, beside its name.
 const LABELS: Record<string, string> = {
   title: "Name",
   size: "Size",
@@ -32,45 +34,7 @@ const LABELS: Record<string, string> = {
   verify_tls: "Check the TLS certificate",
   url: "Address",
   new_tab: "Open in a new tab",
-  max_age: "Oldest story",
-  again: "Remind again after",
-  quiet: "No reminders from",
-  top_minutes: "Top story for",
 };
-
-// Labels for a group's or a row's fields, by the list they sit in.
-const NESTED: Record<string, string> = {
-  "services.check": "Check instead",
-  "feeds.top": "May be the top story",
-  "feeds.only": "Only stories matching",
-  "feeds.skip": "Skip headlines with",
-  "habits.ticks": "Ticked by",
-  "habits.outside": "Outdoors, so mind the weather",
-  "habits.minutes": "Takes",
-  "habits.remind": "Remind from",
-};
-
-// How a choice's values read in the menu, where the bare value would not say.
-const WORDS: Record<string, Record<string, string>> = {
-  "habits.ticks": { hand: "Hand", timer: "Writing timer", passage: "Daily passage" },
-};
-
-// Fields that keep what another field of the row said first (Field.follows).
-const FOLLOWS: Record<string, string> = { "habits.was": "name" };
-
-// What a number means, where the schema's comment says so.
-const UNITS: Record<string, string> = {
-  every: "s",
-  max_age: "h",
-  top_minutes: "min",
-  before: "min",
-  after: "min",
-  soon: "min",
-  alert: "min",
-  again: "min",
-  minutes: "min",
-};
-const MINUTES: ReadonlySet<string> = new Set(["calendar", "news", "weather"]);
 
 const keysOf = (type: WidgetType) => ((providers as Partial<Record<WidgetType, Provider>>)[type]?.keys ?? []);
 
@@ -99,9 +63,8 @@ export function fieldsOf(type: WidgetType): WidgetFields {
 // values only, so a list of lists, such as bookmarks' groups of links, is
 // left for its own editor or dashboard.yaml.
 function describe(key: string, property: Json, optional: boolean, type: WidgetType, parent?: string): Field | null {
-  const words = WORDS[`${parent}.${key}`];
-  const follows = FOLLOWS[`${parent}.${key}`];
-  const base = { key, label: labelOf(key, type, parent), optional, ...(words ? { words } : {}), ...(follows ? { follows } : {}), ...(property.default !== undefined ? { default: property.default as Field["default"] } : {}) };
+  const { label = LABELS[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1).replaceAll("_", " ")}`, unit = key === "every" ? "s" : undefined, words, follows } = catalogOf(type)?.form?.[parent ? `${parent}.${key}` : key] ?? {};
+  const base = { key, label: unit ? `${label} (${unit})` : label, optional, ...(words ? { words } : {}), ...(follows ? { follows } : {}), ...(property.default !== undefined ? { default: property.default as Field["default"] } : {}) };
   if (property.type === "object" || (property.type === "array" && (property.items?.type === "object" || property.items?.anyOf))) {
     if (parent) return null;
     return property.type === "object" ? group(base, property, type, key) : rows(base, property, type, key);
@@ -170,12 +133,6 @@ function inner(object: Json, type: WidgetType, parent: string, at: string): Pick
     fields.push(field);
   }
   return fields.length ? { fields, ...(keyed ? { keyed } : {}) } : null;
-}
-
-function labelOf(key: string, type: WidgetType, parent?: string): string {
-  const words = (parent && NESTED[`${parent}.${key}`]) ?? LABELS[key] ?? `${key.charAt(0).toUpperCase()}${key.slice(1).replaceAll("_", " ")}`;
-  const unit = key === "every" && MINUTES.has(parent ?? type) ? "min" : UNITS[key];
-  return unit ? `${words} (${unit})` : words;
 }
 
 // The fields of every widget on the first page, with those set through

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ViewProps } from "../views.ts";
-import type { HomelabData, ServiceStatus } from "./schema.ts";
+import type { ServiceStatus } from "./schema.ts";
 import { useFit } from "../useFit.ts";
 import { motion } from "motion/react";
 import { arrive, press } from "../press.tsx";
@@ -11,7 +11,7 @@ type Service = ViewProps<"homelab">["widget"]["services"][number];
 type Row = { service: Service; status: ServiceStatus | undefined };
 
 function rows(props: ViewProps<"homelab">): Row[] {
-  const data = props.state?.data as HomelabData | undefined;
+  const data = props.state?.data;
   return props.widget.services.map((service, i) => ({ service, status: data?.services[i] }));
 }
 

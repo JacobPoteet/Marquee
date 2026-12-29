@@ -11,7 +11,7 @@ function accessories(data: HomebridgeData | undefined): Accessory[] {
 
 // "All quiet" in olive, or what needs someone in clay, beside the tile's name.
 export function HomebridgeSummary({ state }: ViewProps<"homebridge">) {
-  const loud = accessories(state?.data as HomebridgeData | undefined).filter(
+  const loud = accessories(state?.data).filter(
     (a) => a.attention,
   );
   if (loud.length === 0)
@@ -30,7 +30,7 @@ export function HomebridgeSummary({ state }: ViewProps<"homebridge">) {
 // climbs into a clay card at the top that says for how long. A small tile
 // keeps to the warmest reading and the count of what needs a look.
 export function Homebridge({ widget, state }: ViewProps<"homebridge">) {
-  const data = state?.data as HomebridgeData | undefined;
+  const data = state?.data;
   // A house has more accessories than a homelab has services, so the tile
   // may shrink further before it cuts the last room off.
   const fit = useFit<HTMLDivElement>(0.6);

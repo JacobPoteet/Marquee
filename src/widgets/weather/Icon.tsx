@@ -3,7 +3,7 @@ import type { Icon } from "./conditions.ts";
 
 // How much an icon moves. "full" is for a lone icon (the tile's now, the
 // clock); "subtle" for a row of them, where only rain, snow and fog stir;
-// "still" draws the plain figure. styles.css holds the motion, and a screen
+// "still" draws the plain figure. weather.css holds the motion, and a screen
 // that asks for reduced motion gets the still figure whatever this says.
 export type Motion = "full" | "subtle" | "still";
 

@@ -11,7 +11,7 @@ import type { WeatherData } from "./location.ts";
 // is a small living sky (Sky.tsx). The hourly icons stir a little, each hour
 // out of step with the next, and the daily row stays still.
 export function Weather({ widget, state }: ViewProps<"weather">) {
-  const data = state?.data as WeatherData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const now = condition(data.now.code);
   const showHours = widget.size !== "small";

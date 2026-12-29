@@ -26,7 +26,7 @@ export const sportsProvider: Provider<Sports> = {
   every: () => MIN,
   next: (widget, data) => {
     const now = Date.now();
-    const games = (data as SportsData).games;
+    const games = data.games;
     if (games.some((game) => game.state === "in")) return LIVE;
     if (games.some((game) => game.state === "pre" && Date.parse(game.start) - now < (widget.before + 30) * MIN)) return SOON;
     if (games.some((game) => onNow(widget, game, now))) return AFTER;
@@ -53,14 +53,14 @@ export const sportsProvider: Provider<Sports> = {
   // Busy from `before` minutes ahead of a tracked game to `after` minutes past
   // its final, which brings a standby tile onto the wall.
   activity: {
-    level: (widget, data, now): Level => ((data as SportsData).games.some((game) => onNow(widget, game, now)) ? "active" : "quiet"),
+    level: (widget, data, now): Level => (data.games.some((game) => onNow(widget, game, now)) ? "active" : "quiet"),
     // One game fits a wide tile; two or more on at once want the large one.
-    grow: (widget, data) => ((data as SportsData).games.filter((game) => onNow(widget, game, Date.now())).length > 1 ? "large" : "wide"),
+    grow: (widget, data) => (data.games.filter((game) => onNow(widget, game, Date.now())).length > 1 ? "large" : "wide"),
   },
   // No game on: a standby widget may have the tile.
-  idle: (widget, data, now) => !(data as SportsData).games.some((game) => onNow(widget, game, now)),
+  idle: (widget, data, now) => !data.games.some((game) => onNow(widget, game, now)),
   // On standby, a team's next game or last result is worth a turn.
-  turn: (_widget, data) => (data as SportsData).games.length > 0,
+  turn: (_widget, data) => data.games.length > 0,
   // A team logo from ESPN's image server, by a name the provider handed out.
   async asset(_widget, name, signal, memory) {
     const url = (memory.get("logos") as Map<string, string> | undefined)?.get(name);

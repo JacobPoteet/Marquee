@@ -16,11 +16,11 @@ export const homebridgeProvider: Provider<Homebridge> = {
   // one stays open or unlocked past `alert` minutes, or a sensor finds a leak,
   // smoke or carbon monoxide.
   activity: {
-    level: (widget, data, now) => level(data as HomebridgeData, widget.alert, now),
+    level: (widget, data, now) => level(data, widget.alert, now),
     settle: 60_000,
   },
   // On a still wall, a larger tile shows every room.
-  spotlight: { has: (_widget, data) => (data as HomebridgeData).rooms.some((room) => room.accessories.length > 0) },
+  spotlight: { has: (_widget, data) => data.rooms.some((room) => room.accessories.length > 0) },
   async fetch(widget, signal, memory): Promise<HomebridgeData> {
     const api = new Api(widget, signal, memory);
     const [services, layout] = await Promise.all([

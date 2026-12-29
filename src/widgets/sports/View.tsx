@@ -2,11 +2,11 @@ import { useState } from "react";
 import type { EditorProps, ViewProps } from "../views.ts";
 import { EditList } from "../EditList.tsx";
 import { useNow } from "../../client/useNow.ts";
-import { leagueOf, leagues, type Game, type Side, type SportsData } from "./schema.ts";
+import { leagueOf, leagues, type Game, type Side } from "./schema.ts";
 
 // "Live" beside the tile's name while a game is on.
 export function SportsAside({ state }: ViewProps<"sports">) {
-  const data = state?.data as SportsData | undefined;
+  const data = state?.data;
   if (!data?.games.some((game) => game.state === "in")) return null;
   return (
     <span className="tile-aside">
@@ -37,7 +37,7 @@ export function SportsTeams({ widget, page, index, edit, onClose }: EditorProps<
 const ROOM = { small: 1, wide: 1, tall: 3, large: 4 } as const;
 
 export function Sports({ widget, state }: ViewProps<"sports">) {
-  const data = state?.data as SportsData | undefined;
+  const data = state?.data;
   const now = useNow(30_000);
   if (!data) return null;
   if (data.games.length === 0) {

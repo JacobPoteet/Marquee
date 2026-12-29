@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 
 // "3 today" beside the tile's name: what is left of today.
 export function CalendarSummary({ state }: ViewProps<"calendar">) {
-  const data = state?.data as CalendarData | undefined;
+  const data = state?.data;
   const now = useNow(60_000);
   if (!data) return null;
   const start = midnight(now);
@@ -20,7 +20,7 @@ export function CalendarSummary({ state }: ViewProps<"calendar">) {
 // with all-day ones first. An event that has ended leaves; one on now says
 // so, and one starting soon counts down. A small tile shows the next event.
 export function Calendar({ widget, state }: ViewProps<"calendar">) {
-  const data = state?.data as CalendarData | undefined;
+  const data = state?.data;
   const now = useNow(30_000);
   if (!data) return null;
   const several = new Set(data.events.map((event) => event.calendar)).size > 1;

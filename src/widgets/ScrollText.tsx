@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 
 // How fast cut-off text slides, in px per second, and the shortest loop. A
 // loop rests at the start, slides to the end over 60% of it, rests there,
-// then fades out and back in at the start; see .scroll-text in styles.css.
+// then fades out and back in at the start; see .scroll-text in styles/controls.css.
 const SPEED = 12;
 const SLIDE_SHARE = 0.6;
 const MIN_LOOP_S = 18;

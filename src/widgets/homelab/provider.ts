@@ -26,7 +26,7 @@ export const homelabProvider: Provider<Homelab> = {
   every: (widget) => widget.every * 1000,
   activity: {
     level: (_widget, data, now) =>
-      (data as HomelabData).services.some((s) => !s.up && now - Date.parse(s.since) >= DOWN_FOR) ? "alert" : "quiet",
+      data.services.some((s) => !s.up && now - Date.parse(s.since) >= DOWN_FOR) ? "alert" : "quiet",
     settle: 2 * 60_000,
   },
   recap(_widget, { since, until, memory }) {

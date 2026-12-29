@@ -1,7 +1,7 @@
 import { type CSSProperties } from "react";
 import type { ViewProps } from "../views.ts";
 import { live } from "./events.ts";
-import type { Camera, CameraEvent, EventKind, ProtectData } from "./schema.ts";
+import type { Camera, CameraEvent, EventKind } from "./schema.ts";
 import { useNow } from "../../client/useNow.ts";
 
 const NOUN: Record<EventKind, string> = {
@@ -31,7 +31,7 @@ function said(event: CameraEvent, now: number): string {
 // cameras are up, in olive, unless one is down.
 export function ProtectSummary({ state }: ViewProps<"protect">) {
   const now = useNow(5_000);
-  const data = state?.data as ProtectData | undefined;
+  const data = state?.data;
   if (!data) return null;
   const busy = data.cameras.find(
     (c) => c.id === data.featured && c.event && live(c.event, now),
@@ -57,7 +57,7 @@ export function ProtectSummary({ state }: ViewProps<"protect">) {
 // edge goes clay and a caption says what and when.
 export function Protect({ widget, state }: ViewProps<"protect">) {
   const now = useNow(5_000);
-  const data = state?.data as ProtectData | undefined;
+  const data = state?.data;
   if (!data) return null;
   if (data.cameras.length === 0)
     return <p className="cam-empty">No cameras to show</p>;

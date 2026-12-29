@@ -1,5 +1,5 @@
 import type { ViewProps } from "../views.ts";
-import type { Download, QbittorrentData } from "./schema.ts";
+import type { Download } from "./schema.ts";
 import { Fill } from "../press.tsx";
 
 // Quiet, the tile is one word, "Idle", and how much is seeding. While
@@ -7,7 +7,7 @@ import { Fill } from "../press.tsx";
 // their progress. A client that can't connect gets a clay line at the foot
 // with qBittorrent's own reason.
 export function Qbittorrent({ widget, state }: ViewProps<"qbittorrent">) {
-  const data = state?.data as QbittorrentData | undefined;
+  const data = state?.data;
   if (!data) return null;
 
   const ok = data.clients.filter((c) => c.ok);

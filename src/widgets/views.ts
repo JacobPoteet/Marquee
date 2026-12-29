@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import type { DataOf } from "./data.ts";
 import type { WidgetState } from "./provider.ts";
 import type { Widget, WidgetOf, WidgetType } from "./schemas.ts";
 import type { WidgetStates } from "../shared/schema.ts";
@@ -29,7 +30,7 @@ import { Weather } from "./weather/View.tsx";
 // a view sees `state.data` once there is some.
 export type ViewProps<T extends WidgetType> = {
   widget: WidgetOf<T>;
-  state: WidgetState | undefined;
+  state: WidgetState<DataOf<T>> | undefined;
   title: string;
   page: number;
   index: number;

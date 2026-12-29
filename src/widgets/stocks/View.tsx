@@ -14,7 +14,7 @@ const SESSION = { pre: "Pre-market", open: "Open", after: "After hours", closed:
 
 // "After hours" beside the tile's name. A ticker band has no room for it.
 export function StocksAside({ state }: ViewProps<"stocks">) {
-  const data = state?.data as StocksData | undefined;
+  const data = state?.data;
   if (!data?.session) return null;
   return (
     <span className="tile-aside">
@@ -25,7 +25,7 @@ export function StocksAside({ state }: ViewProps<"stocks">) {
 
 // The ticker list, opened from the widget menu.
 export function StocksSymbols({ widget, state, page, index, edit, onClose }: EditorProps<"stocks">) {
-  const data = state?.data as StocksData | undefined;
+  const data = state?.data;
   const names = new Map(data?.quotes.map((row) => [row.symbol, failed(row) ? undefined : row.name]));
   return (
     <EditList
@@ -48,7 +48,7 @@ export const quotePage = (symbol: string) => `https://finance.yahoo.com/quote/${
 const failed = (row: Row): row is Extract<Row, { error: string }> => "error" in row;
 
 export function Stocks({ widget, state }: ViewProps<"stocks">) {
-  const data = state?.data as StocksData | undefined;
+  const data = state?.data;
   const now = useNow(30_000);
   if (!data) return null;
   if (widget.view === "crawl" || widget.view === "ticker") return <Crawl quotes={data.quotes} />;

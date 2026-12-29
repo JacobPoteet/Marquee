@@ -266,7 +266,8 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
   const title = widget.title ?? (widget.type === "unready" ? catalogOf(widget.of)?.name : view.title);
   const View = view.component as ComponentType<ViewProps<Widget["type"]>>;
   const Aside = view.aside as ComponentType<ViewProps<Widget["type"]>> | undefined;
-  const props: ViewProps<Widget["type"]> = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page, states };
+  // The registry pairs each type with its own data, which TypeScript cannot follow.
+  const props = { widget, state, title: title ?? "", page: 0, index, edit, widgets: page, states } as ViewProps<Widget["type"]>;
   // A view that owns its state draws through loading and failure itself.
   const status = view.ownsState ? undefined : state?.status;
   const failed = status === "error";

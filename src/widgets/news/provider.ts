@@ -17,9 +17,9 @@ export const newsProvider: Provider<News> = {
   every: (widget) => widget.every * 60_000,
   fetch: (widget, signal) => gather(widget, signal),
   // Busy while a top or breaking story holds the top slot.
-  activity: { level: (widget, data, now) => (featured(widget, data as NewsData, now) ? "active" : "quiet") },
+  activity: { level: (widget, data, now) => (featured(widget, data, now) ? "active" : "quiet") },
   // On a still wall, a larger tile shows more headlines.
-  spotlight: { has: (_widget, data) => (data as NewsData).stories.length > 0 },
+  spotlight: { has: (_widget, data) => data.stories.length > 0 },
 };
 
 export async function gather(widget: News, signal: AbortSignal, nowMs = Date.now()): Promise<NewsData> {

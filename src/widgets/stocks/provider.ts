@@ -27,7 +27,7 @@ export const stocksProvider: Provider<Stocks> = {
   // Fast while any market a symbol trades on is open, slower in pre-market
   // and after hours, and every 15 minutes when all are shut.
   next: (_widget, data) => {
-    const quotes = (data as StocksData).quotes.filter((q): q is Quote => "price" in q);
+    const quotes = data.quotes.filter((q): q is Quote => "price" in q);
     if (quotes.some((q) => q.session === "open")) return OPEN;
     if (quotes.some((q) => q.session === "pre" || q.session === "after" || q.session === "always")) return EXTENDED;
     return CLOSED;
@@ -44,7 +44,7 @@ export const stocksProvider: Provider<Stocks> = {
   // the rows, or the movers instead of the rows. With both on offer they
   // alternate, so a busy news day never crowds the movers out.
   spotlight: {
-    has: (widget, data, memory, now) => (wantsStory(widget) && hasStory(memory, now)) || (offersMovers(widget) && Boolean((data as StocksData).movers)),
+    has: (widget, data, memory, now) => (wantsStory(widget) && hasStory(memory, now)) || (offersMovers(widget) && Boolean(data.movers)),
     start: (widget, memory, now) => {
       const story = wantsStory(widget) && hasStory(memory, now);
       const movers = offersMovers(widget) && Boolean((memory.get("movers") as Kept | undefined)?.movers);
@@ -56,9 +56,9 @@ export const stocksProvider: Provider<Stocks> = {
   },
   // Every market a symbol trades on is shut, pre-market and after hours
   // included: a standby widget may have the tile. Crypto never shuts.
-  idle: (_widget, data) => (data as StocksData).quotes.every((q) => !("price" in q) || q.session === "closed"),
+  idle: (_widget, data) => data.quotes.every((q) => !("price" in q) || q.session === "closed"),
   // Busy while a story shows. It ages out between fetches.
-  activity: { level: (_widget, data, now) => ((data as StocksData).story && now < (data as StocksData).story!.until ? "active" : "quiet") },
+  activity: { level: (_widget, data, now) => (data.story && now < data.story!.until ? "active" : "quiet") },
 };
 
 const wantsStory = (widget: Stocks) => widget.headlines && widget.view === "rows" && widget.size !== "small";
