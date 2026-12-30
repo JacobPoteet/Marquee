@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { animate, AnimatePresence, motion, type Variants } from "motion/react";
 import type { DashboardConfig, WidgetStates } from "../../shared/schema.ts";
 import { wordCount, type Sent } from "../../shared/journal.ts";
@@ -120,7 +120,6 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
               <div className="dp-title">
                 {title && <em className={journal?.response ? "is-heading" : undefined}>{title}</em>}
                 {typed && title && <Response journal={journal} />}
-                <p aria-hidden={typed || done}>{journal ? "Write whatever it brings up, here or on paper" : "Write whatever it brings up"}</p>
               </div>
               {journal && <Ink journal={journal} onSave={() => void save()} />}
             </motion.div>
@@ -270,7 +269,8 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
   const mark = useRef<HTMLSpanElement>(null);
   const { proof } = journal;
   const [caret, setCaret] = useState(text.length);
-  const placed = useRef<number | null>(null);
+  // Where the page is moving to, null before it has been placed at all.
+  const travel = useRef<{ to: number | null; run: ReturnType<typeof animate> | null }>({ to: null, run: null });
 
   useEffect(() => {
     const box = field.current!;
@@ -279,21 +279,34 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
   }, []);
 
   // A copy of the words under the field knows where the caret's line is, and
-  // gives the field its height.
-  useLayoutEffect(() => {
+  // gives the field its height. The page moves a frame at a time, since every
+  // key stops a smooth scroll of the browser's own, and someone typing steadily
+  // would write on down to the horizon.
+  const follow = useCallback((smooth: boolean) => {
     const box = well.current!;
-    const follow = (smooth: boolean) => {
-      const top = Math.max(0, Math.round(mark.current!.offsetTop + mark.current!.offsetHeight / 2 - box.clientHeight * LINE_AT));
-      if (top === placed.current) return;
-      const first = placed.current === null;
-      placed.current = top;
-      box.scrollTo({ top, behavior: smooth && !first && !lessMotion() ? "smooth" : "instant" });
+    const top = Math.max(0, Math.round(mark.current!.offsetTop + mark.current!.offsetHeight / 2 - box.clientHeight * LINE_AT));
+    const { to, run } = travel.current;
+    if (smooth && run && to === top) return;
+    run?.stop();
+    travel.current = { to: top, run: null };
+    const move = (at: number): void => {
+      box.scrollTo({ top: at, behavior: "instant" });
     };
+    if (to === null || !smooth || lessMotion()) return move(top);
+    if (Math.abs(top - box.scrollTop) < 1) return;
+    travel.current.run = animate(box.scrollTop, top, { duration: 0.4, ease: "easeOut", onUpdate: move, onComplete: () => (travel.current.run = null) });
+  }, []);
+  useLayoutEffect(() => {
     follow(true);
+  }, [follow, text, caret]);
+  useLayoutEffect(() => {
     const watch = new ResizeObserver(() => follow(false));
-    watch.observe(box);
-    return () => watch.disconnect();
-  }, [text, caret]);
+    watch.observe(well.current!);
+    return () => {
+      watch.disconnect();
+      travel.current.run?.stop();
+    };
+  }, [follow]);
 
   return (
     <div className="dp-well" ref={well}>

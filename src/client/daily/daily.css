@@ -636,7 +636,7 @@
 
 .dp-ink {
   position: absolute;
-  inset: 20.5% 0 9%;
+  inset: 20.5% 0 7.8%;
   width: min(48rem, 64%);
   margin: 0 auto;
   display: flex;
@@ -645,7 +645,8 @@
 }
 
 /* The title waits over the horizon, and rises out of the way with the first
-   word. Its size changes by scale alone, so its lines never break anew. */
+   word. Its size changes by scale alone, so its lines never break anew. A
+   title of two lines grows upward, away from the caret under it. */
 .dp-title {
   position: relative;
   z-index: 1;
@@ -657,7 +658,7 @@
   pointer-events: none;
 }
 
-.is-blank .dp-title { transform: translateY(18.5cqw) scale(1.5); }
+.is-blank .dp-title { transform: translateY(calc(20cqw - 126%)) scale(1.5); }
 
 .dp-title em {
   display: block;
@@ -676,18 +677,6 @@
 /* It steps forward when it is going to head the entry. */
 .dp-title em.is-heading { opacity: 1; }
 .is-ink.is-quiet .dp-title em.is-heading { opacity: 0.6; }
-
-.dp .dp-title p {
-  position: absolute;
-  inset: 100% -10rem auto;
-  padding-top: 0.5rem;
-  font-size: 0.82rem;
-  font-weight: 500;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-.is-blank:not(.is-done) .dp-title p { opacity: 0.8; transition: opacity 1.4s ease 0.4s; }
 
 .dp-response {
   position: absolute;
@@ -717,7 +706,7 @@
 .dp-response:is(:hover, :focus-visible) span { opacity: 1; }
 
 /* What was written before fades as it rises, and clears again for reading
-   once the pointer moves. */
+   once the pointer moves. Below, the page ends at the horizon, unfaded. */
 .dp-well {
   flex: 1;
   min-height: 0;
@@ -726,8 +715,8 @@
   scrollbar-width: none;
   --fog: 0.25;
   transition: --fog 1.6s ease;
-  -webkit-mask-image: linear-gradient(transparent, rgb(0 0 0 / calc(1 - 0.72 * var(--fog))) 14%, #000 calc(14% + 26% * var(--fog)), #000 80%, transparent);
-  mask-image: linear-gradient(transparent, rgb(0 0 0 / calc(1 - 0.72 * var(--fog))) 14%, #000 calc(14% + 26% * var(--fog)), #000 80%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, rgb(0 0 0 / calc(1 - 0.72 * var(--fog))) 14%, #000 calc(14% + 26% * var(--fog)));
+  mask-image: linear-gradient(transparent, rgb(0 0 0 / calc(1 - 0.72 * var(--fog))) 14%, #000 calc(14% + 26% * var(--fog)));
 }
 
 .is-quiet .dp-well { --fog: 1; }
@@ -773,8 +762,11 @@
   transition: caret-color 0.6s ease;
 }
 
-/* Before the first word it is a page for a pen. */
-.is-blank .dp-paper textarea { caret-color: transparent; animation: none; }
+/* Before the first word the caret waits under the title, which says the page
+   is ready. It is the real one, so it goes when the window loses the keys. */
+.is-blank .dp-paper textarea { padding-top: calc(76cqh - 0.75em); padding-bottom: 0; text-align: center; animation-name: dp-ready; }
+/* With the time up and nothing typed, it was a page for a pen. */
+.is-blank.is-done .dp-paper textarea { caret-color: transparent; animation: none; }
 
 /* Claude reads the page before it is saved. The words dim, and light passes
    down them, one band to a screenful however far the page has scrolled. */
@@ -846,6 +838,10 @@
 
 @keyframes dp-caret {
   50% { caret-color: rgb(255 220 164 / 0.25); }
+}
+
+@keyframes dp-ready {
+  50% { caret-color: rgb(255 220 164 / 0.55); }
 }
 
 .dp-foot {
@@ -997,6 +993,7 @@
   .dp-sky { display: flex; flex-direction: column; align-items: center; }
   .dp-ink { position: relative; inset: auto; width: 84%; height: 44vh; margin-top: 2rem; }
   .is-blank .dp-title { transform: none; }
+  .is-blank .dp-paper textarea { padding-top: calc(46cqh - 0.75em); }
   .dp-prompt { position: relative; inset: auto; height: 44vh; margin-top: 2rem; }
 }
 
