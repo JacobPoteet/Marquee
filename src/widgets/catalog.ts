@@ -65,6 +65,12 @@ export const catalog: Record<Exclude<WidgetType, Unready["type"]>, Entry> = {
       "habits.was": { follows: "name" },
     },
   },
+  journal: {
+    name: "Journal",
+    about: "How often you write in Day One, and what you wrote on this day in years past.",
+    ask: ["journals"],
+    form: { journals: { label: "Day One journals" }, on_this_day: { label: "On this day" }, sync: { label: "Look for new entries every", unit: "min" } },
+  },
 };
 
 export const catalogOf = (type: string): Entry | undefined => (Object.hasOwn(catalog, type) ? catalog[type as keyof typeof catalog] : undefined);

@@ -106,6 +106,20 @@ describe("the journal", () => {
     expect(kept().pages).toMatchObject([{ state: "there", text: "" }]);
   });
 
+  it("says when Day One's copy has a new page, so the journal tile can look again", async () => {
+    const { daily, store, dir } = await setup();
+    const heard: number[] = [];
+    const dayone = new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir }));
+    const journal = new Journal(store, daily, { dayone, hold: 0, sent: () => heard.push(1) });
+    open.push(journal);
+    await journal.keep(DAY, "New today");
+    expect(heard).toHaveLength(0);
+    await journal.save(DAY);
+    await journal.idle();
+    expect(heard).toHaveLength(1);
+    expect(await dayone.entries("j1")).toMatchObject([{ words: 2 }]);
+  });
+
   it("sends a held page by itself when its time comes", async () => {
     const { daily, store, dir, told } = await setup();
     const journal = new Journal(store, daily, { dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), hold: 50 });

@@ -20,6 +20,8 @@ import { lookupTeam } from "../widgets/sports/espn.ts";
 import { yahooQuote } from "../widgets/stocks/yahoo.ts";
 import { Habits } from "./habits.ts";
 import { isLoopback, type EditGate } from "./edit-gate.ts";
+import { DayOneError } from "./dayone.ts";
+import { Entries } from "./entries.ts";
 import { Journal } from "./journal.ts";
 import type { WidgetRuntime } from "./runtime.ts";
 import { FaviconCache } from "./favicons.ts";
@@ -40,6 +42,7 @@ export type AppOptions = {
   daily?: Daily;
   habits?: Habits;
   journal?: Journal;
+  entries?: Entries;
   // Left out, as in a test, there is nothing to set up from here.
   setup?: Setup;
   // Whether .env has a name, for the keys of a widget added from the wall.
@@ -52,7 +55,7 @@ export type AppOptions = {
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), setup, held = () => false, private: onlyHere = false, version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), entries = new Entries(store), setup, held = () => false, private: onlyHere = false, version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -384,6 +387,18 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
       return c.json(await journal.info(asked.data));
     } catch (error) {
       return c.json({ error: error instanceof Error ? error.message : "The journal cannot be read" }, 409);
+    }
+  });
+
+  // What was written on a day, for the journal tile's reading window.
+  app.get("/api/journal/entries", async (c) => {
+    const asked = day.safeParse(c.req.query("day"));
+    if (!asked.success) return c.json({ error: "Give a day as YYYY-MM-DD" }, 400);
+    try {
+      const found = await entries.read(c.req.query("widget") ?? "", asked.data, c.req.query("memory") === "1");
+      return found ? c.json(found) : c.json({ error: "That journal is not on the wall" }, 404);
+    } catch (error) {
+      return c.json({ error: error instanceof DayOneError ? error.message : "The journal cannot be read" }, 409);
     }
   });
 

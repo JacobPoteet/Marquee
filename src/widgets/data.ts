@@ -4,6 +4,7 @@ import type { GithubData } from "./github/schema.ts";
 import type { HabitsData } from "./habits/schema.ts";
 import type { HomebridgeData } from "./homebridge/schema.ts";
 import type { HomelabData } from "./homelab/schema.ts";
+import type { JournalData } from "./journal/schema.ts";
 import type { LunchData } from "./lunchspecial/schema.ts";
 import type { NewsData } from "./news/schema.ts";
 import type { PiholeData } from "./pihole/schema.ts";
@@ -26,6 +27,7 @@ type WidgetData = {
   habits: HabitsData;
   homebridge: HomebridgeData;
   homelab: HomelabData;
+  journal: JournalData;
   lunchspecial: LunchData;
   news: NewsData;
   pihole: PiholeData;

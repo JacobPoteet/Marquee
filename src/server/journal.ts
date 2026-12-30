@@ -55,6 +55,8 @@ type Options = {
   proofreader?: Proofreader;
   now?: () => number;
   hold?: number;
+  // Called once Day One's copy on this PC may hold a new entry.
+  sent?: () => void;
 };
 
 export class Journal {
@@ -65,6 +67,7 @@ export class Journal {
   #proofreader: Proofreader;
   #now: () => number;
   #hold: number;
+  #sent: () => void;
   #pages: Page[] = [];
   #loaded: Promise<void> | null = null;
   // Writes run one after another, each with everything known by then.
@@ -75,7 +78,7 @@ export class Journal {
   #tries = 0;
   #timer: NodeJS.Timeout | null = null;
 
-  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now, hold = HOLD_MS }: Options = {}) {
+  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now, hold = HOLD_MS, sent = () => undefined }: Options = {}) {
     this.#store = store;
     this.#daily = daily;
     this.#own = own;
@@ -83,6 +86,7 @@ export class Journal {
     this.#proofreader = proofreader;
     this.#now = now;
     this.#hold = hold;
+    this.#sent = sent;
   }
 
   // Picks up whatever was still waiting when Marquee last stopped.
@@ -277,6 +281,7 @@ export class Journal {
       const sending = due.filter((each) => each.state === "waiting");
       if (sending.length === 0) return;
       await this.#dayone.sync().catch((error: unknown) => console.warn(`journal: ${wordsOf(error)}`));
+      this.#sent();
       const queued = new Map((await this.#dayone.queued()).map((item) => [item.id, item]));
       for (const each of sending) {
         const item = queued.get(each.outbox ?? "");

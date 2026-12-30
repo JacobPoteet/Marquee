@@ -36,3 +36,22 @@ export type DayOneJournals = { journals: DayOneJournal[]; problem: string | null
 
 export const wordsIn = (text: string): number => text.match(/\S+/gu)?.length ?? 0;
 export const wordCount = (words: number): string => `${words.toLocaleString("en")} ${words === 1 ? "word" : "words"}`;
+
+// Reading an entry back out of Day One (src/server/entries.ts). These answer
+// only GET /api/journal/entries, never a widget's data, which every screen gets.
+
+export type EntryRun = { text: string; bold?: true; italic?: true; strike?: true; code?: true };
+// One line. `gap` when an empty one stood before it, and `mark` is what a list
+// item hangs from.
+export type EntryBlock = { kind: "text" | "heading" | "quote" | "item" | "code" | "rule"; runs: EntryRun[]; mark?: string; gap?: true };
+export type EntryMedia = { photos: number; videos: number; audio: number; files: number };
+export type Entry = {
+  // On the clock where it was written, as HH:MM. Null for an all-day entry.
+  time: string | null;
+  // Named when the widget reads more than one journal.
+  journal: string | null;
+  tags: string[];
+  blocks: EntryBlock[];
+  media: EntryMedia;
+};
+export type DayEntries = { day: string; entries: Entry[] };

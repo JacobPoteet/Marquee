@@ -4,6 +4,8 @@ import type { Accessory, HomebridgeData } from "../../src/widgets/homebridge/sch
 import type { GithubData } from "../../src/widgets/github/schema.ts";
 import type { HabitsData, HabitState } from "../../src/widgets/habits/schema.ts";
 import { addDays, standing } from "../../src/widgets/habits/streak.ts";
+import { memoriesOf, writing } from "../../src/widgets/journal/days.ts";
+import type { JournalData } from "../../src/widgets/journal/schema.ts";
 import type { HomelabData } from "../../src/widgets/homelab/schema.ts";
 import type { LunchData } from "../../src/widgets/lunchspecial/schema.ts";
 import type { NewsData, Story } from "../../src/widgets/news/schema.ts";
@@ -35,6 +37,7 @@ export const events = {
   crowd: "Lunch Special draws a crowd",
   rally: "A stock jumps on the news",
   walk: "The sun is out and nobody has been for a walk",
+  memory: "A day in the journal comes round again",
 } as const;
 
 export type EventName = keyof typeof events;
@@ -76,6 +79,8 @@ export function sample(widget: Widget, on: Switches, now: number, memory: Map<st
       return sports(on, now);
     case "habits":
       return habits(widget.habits.map((habit) => habit.name), on, now);
+    case "journal":
+      return journal(on, now);
     case "calendar":
       return calendarFeed(on, now);
     case "github":
@@ -437,6 +442,20 @@ function habits(names: readonly string[], on: Switches, now: number): HabitsData
   });
   const last = list.at(-1)!;
   return { day, habits: list, nudge: on.walk === null ? null : { habit: last.id, key: `${day} ${last.id}`, at: iso(now) }, out: null, full: 4, page: false, finished: null };
+}
+
+// Four years of a journal nobody kept. The memory switch finds today in it.
+function journal(on: Switches, now: number): JournalData {
+  const date = new Date(now);
+  const today = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const words = new Map<string, number>();
+  for (let back = 0; back < 4 * 365; back++) {
+    // Steady of late, patchy before, and a holiday with nothing.
+    const chance = (back * 7919 + 13) % 100;
+    if (chance < (back < 24 ? 96 : back < 150 ? 72 : 48) && !(back > 70 && back < 82)) words.set(addDays(today, -back), 40 + ((back * 5381) % 620));
+  }
+  const years = new Set([1, 2, 4].map((past) => `${date.getFullYear() - past}${today.endsWith("-02-29") ? "-02-28" : today.slice(4)}`));
+  return { today, ...writing(words, today), memories: on.memory === null ? null : memoriesOf(years, today), behind: null };
 }
 
 // A family calendar and a work one. The meeting switch puts a call ten

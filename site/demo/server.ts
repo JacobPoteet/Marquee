@@ -37,6 +37,7 @@ export const widgetOf: Record<EventName, Widget["type"]> = {
   crowd: "lunchspecial",
   rally: "stocks",
   walk: "habits",
+  memory: "journal",
 };
 const names = Object.keys(events) as EventName[];
 

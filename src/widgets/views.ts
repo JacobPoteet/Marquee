@@ -13,6 +13,7 @@ import { Habits, HabitsAside } from "./habits/View.tsx";
 import { Homebridge, HomebridgeSummary } from "./homebridge/View.tsx";
 import { Protect, ProtectSummary } from "./protect/View.tsx";
 import { Homelab, HomelabSummary } from "./homelab/View.tsx";
+import { Journal, JournalAside } from "./journal/View.tsx";
 import { LunchSpecial, LunchSummary } from "./lunchspecial/View.tsx";
 import { News } from "./news/View.tsx";
 import { Search } from "./search/View.tsx";
@@ -83,5 +84,6 @@ export const views: { [T in WidgetType]: View<T> } = {
   github: { component: Github, aside: GithubSummary, title: "GitHub" },
   lunchspecial: { component: LunchSpecial, aside: LunchSummary, title: "Lunch Special" },
   habits: { component: Habits, aside: HabitsAside, title: "Every day" },
+  journal: { component: Journal, aside: JournalAside, title: "Journal" },
   unready: { component: UnreadyTile, ownsState: true },
 };

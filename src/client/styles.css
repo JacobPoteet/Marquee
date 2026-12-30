@@ -26,5 +26,6 @@
 @import "../widgets/search/search.css";
 @import "../widgets/sports/sports.css";
 @import "../widgets/calendar/calendar.css";
+@import "../widgets/journal/journal.css";
 @import "./styles/settings.css";
 @import "./styles/night.css";

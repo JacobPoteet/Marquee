@@ -3,6 +3,7 @@ import { arrProvider } from "./arr/provider.ts";
 import { calendarProvider } from "./calendar/provider.ts";
 import { githubProvider } from "./github/provider.ts";
 import { habitsProvider } from "./habits/provider.ts";
+import { journalProvider } from "./journal/provider.ts";
 import { homebridgeProvider } from "./homebridge/provider.ts";
 import { protectProvider } from "./protect/provider.ts";
 import { homelabProvider } from "./homelab/provider.ts";
@@ -37,4 +38,6 @@ export const providers: Providers = {
   lunchspecial: lunchspecialProvider,
   // On its own it remembers nothing; main.ts gives it the history on disk.
   habits: habitsProvider(),
+  // The same: main.ts gives it Day One.
+  journal: journalProvider(),
 };
