@@ -297,6 +297,10 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
   change("/api/widgets", widgetEdit, (edit) => store.edit((text) => applyWidgetEdit(text, edit, held)));
 
+  // A press on a tile that does something upstream, such as merging a pull
+  // request. The provider decides what a name may do.
+  change("/api/widgets/act", z.object({ id: z.string().max(100), name: z.string().max(500) }), ({ id, name }) => runtime.act(id, name));
+
   // The widget types there are to add, with what to fill in for each.
   app.get("/api/widgets/addable", (c) => (unlocked(c) ? c.json(addable()) : c.json({ error: "Enter the edit code first" }, 401)));
 

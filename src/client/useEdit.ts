@@ -48,6 +48,9 @@ export type EditApi = {
   // A habit ticked, put off or gone out to do. Its tile hears through its
   // own data, since nothing in dashboard.yaml changes.
   sendHabit: (op: HabitOp) => Promise<string | null>;
+  // A press on a tile that its provider carries out, such as a merge. The
+  // tile hears through its own data here too.
+  sendAct: (id: string, name: string) => Promise<string | null>;
   // Setting up: what Marquee has, lacks and did not understand, an answer to
   // what it asked, a key, which goes in and never comes back, and the widgets
   // there are to add.
@@ -137,9 +140,10 @@ export function useEdit(changed: () => void): EditApi {
     [settle],
   );
 
-  const sendHabit = useCallback(async (op: HabitOp) => {
+  // A change the tiles hear about through their own data.
+  const tell = useCallback(async (url: string, body: unknown) => {
     try {
-      const response = await post("/api/habits", op);
+      const response = await post(url, body);
       if (response.ok) return null;
       if (response.status === 401) setStatus((current) => ({ ...current, unlocked: false }));
       return await errorOf(response);
@@ -147,8 +151,10 @@ export function useEdit(changed: () => void): EditApi {
       return "That did not reach Marquee";
     }
   }, []);
+  const sendHabit = useCallback((op: HabitOp) => tell("/api/habits", op), [tell]);
+  const sendAct = useCallback((id: string, name: string) => tell("/api/widgets/act", { id, name }), [tell]);
 
-  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook, sendHabit, setup, sendSetup, sendKey, addable };
+  return { ...status, unlock, send, sendStock, sendTeam, sendWallpaper, sendWidget, fields, preview, sendDaily, sendBook, sendHabit, sendAct, setup, sendSetup, sendKey, addable };
 }
 
 function post(url: string, body: unknown): Promise<Response> {

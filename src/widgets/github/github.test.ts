@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseConfig } from "../../server/config.ts";
 import { exampleWithWidget } from "../example.ts";
 import type { WidgetOf } from "../schemas.ts";
-import { githubProvider, streaks, summarise, type Account, type Repos } from "./provider.ts";
+import { githubProvider, restOf, streaks, summarise, type Account, type Repos } from "./provider.ts";
 import type { GithubData } from "./schema.ts";
 
 const NOW = new Date(2026, 11, 18, 12);
@@ -13,6 +13,7 @@ type Pull = Account["viewer"]["pullRequests"]["nodes"][number] & object;
 const pull = (repo: string, number: number, fields: Partial<Pull> = {}, checks: string | null = "SUCCESS"): Pull => ({
   title: `Change ${number}`,
   url: `https://github.com/me/${repo}/pull/${number}`,
+  headRefOid: `head-${number}`,
   isDraft: false,
   updatedAt: ago(0.1),
   mergeable: "MERGEABLE",
@@ -142,6 +143,78 @@ describe("github activity", () => {
     expect(level({ pulls: [open("failed", ago(0.1))] })).toBe("alert");
     expect(level({ broken: [{ repo: "a", url: "u", at: ago(0.5) }] })).toBe("alert");
     expect(level({ pulls: [open("failed", ago(2))], broken: [{ repo: "a", url: "u", at: ago(2) }] })).toBe("quiet");
+  });
+});
+
+describe("merging from the tile", () => {
+  let server: Server;
+  let base = "";
+  // What the fake GitHub says of the pull request now, and to the merge.
+  let now: Pull | null = null;
+  let answer: [number, unknown] = [200, { merged: true }];
+  let merges: Array<{ method: string | undefined; url: string | undefined; auth: string | undefined; body: unknown }> = [];
+
+  beforeAll(async () => {
+    server = createServer(async (request, response) => {
+      let text = "";
+      for await (const chunk of request) text += chunk;
+      const body = JSON.parse(text) as { query?: string };
+      const json = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+      if (request.url !== "/graphql") {
+        merges.push({ method: request.method, url: request.url, auth: request.headers.authorization, body });
+        return json(...answer);
+      }
+      if (body.query!.includes("pullRequest(number")) return json(200, { data: { viewer: { login: "me" }, repository: { pullRequest: now } } });
+      json(200, { data: body.query!.includes("repositories(") ? repos(repo("app")) : account([pull("app", 7, { updatedAt: new Date().toISOString() }), pull("app", 8, { isDraft: true, updatedAt: new Date().toISOString() })]) });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  });
+  afterAll(() => {
+    server.close();
+  });
+
+  // A press on a pull request after the tile's first check.
+  async function press(number: number) {
+    const result = parseConfig(`pages: [{ name: Home, widgets: [{ type: github, token: plain-token, api: "${base}/graphql" }] }]`, {});
+    if (!result.ok) throw new Error(result.errors.join("; "));
+    const widget = result.config.pages[0]!.widgets[0] as WidgetOf<"github">;
+    const memory = new Map<string, unknown>();
+    const signal = new AbortController().signal;
+    merges = [];
+    const data = await githubProvider.fetch(widget, signal, memory);
+    await githubProvider.act!(widget, `https://github.com/me/app/pull/${number}`, data, signal, memory);
+  }
+
+  it("squashes the commit the tile saw", async () => {
+    now = pull("app", 7);
+    answer = [200, { merged: true }];
+    await press(7);
+    expect(merges).toEqual([{ method: "PUT", url: "/repos/me/app/pulls/7/merge", auth: "Bearer plain-token", body: { merge_method: "squash", sha: "head-7" } }]);
+  });
+
+  it("merges nothing the tile did not call ready, or that has changed since", async () => {
+    now = pull("app", 7);
+    await expect(press(8)).rejects.toThrow("No longer ready");
+    await expect(press(99)).rejects.toThrow("No longer ready");
+    now = pull("app", 7, {}, "PENDING");
+    await expect(press(7)).rejects.toThrow("No longer ready");
+    now = pull("app", 7, { headRefOid: "newer" });
+    await expect(press(7)).rejects.toThrow("New commits");
+    expect(merges).toEqual([]);
+  });
+
+  it("says why GitHub would not merge", async () => {
+    now = pull("app", 7);
+    answer = [403, { message: "Resource not accessible by personal access token" }];
+    await expect(press(7)).rejects.toThrow("write access to Contents");
+    answer = [405, { message: "Squash merges are not allowed on this repository." }];
+    await expect(press(7)).rejects.toThrow("Squash merges are not allowed");
+  });
+
+  it("finds the REST API beside the GraphQL one", () => {
+    expect(restOf("https://api.github.com/graphql")).toBe("https://api.github.com");
+    expect(restOf("https://git.example.com/api/graphql")).toBe("https://git.example.com/api/v3");
   });
 });
 

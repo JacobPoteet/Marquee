@@ -8,8 +8,10 @@ const DAY = 86_400_000;
 // The map shows this many weeks, the current one included.
 const WEEKS = 17;
 const TOP_REPOS = 3;
+// In a widget's memory: the last commit of each pull request, by its address.
+const HEADS = "heads";
 
-const PULL = `title url isDraft updatedAt mergeable reviewDecision repository { name }
+const PULL = `title url headRefOid isDraft updatedAt mergeable reviewDecision repository { name }
   commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }`;
 
 // Two small queries rather than one: GitHub answers 502 when a single query
@@ -36,10 +38,17 @@ export const REPOS = `query {
   }
 }`;
 
+// One pull request as it stands, asked just before merging it.
+export const ONE = `query($owner: String!, $name: String!, $number: Int!) {
+  viewer { login }
+  repository(owner: $owner, name: $name) { pullRequest(number: $number) { ${PULL} } }
+}`;
+
 type Rollup = { state: string } | null;
 type PullNode = {
   title: string;
   url: string;
+  headRefOid: string;
   isDraft: boolean;
   updatedAt: string;
   mergeable: string;
@@ -83,7 +92,7 @@ export const githubProvider: Provider<Github> = {
       path: "token",
       env: "GITHUB_TOKEN",
       label: "GitHub token",
-      from: "Make a fine-grained token for all your repositories, with read access to Contents, Pull requests, Commit statuses and Actions.",
+      from: "Make a fine-grained token for all your repositories, with read access to Contents, Pull requests, Commit statuses and Actions. To merge from the wall, give Contents write access too.",
       link: "https://github.com/settings/personal-access-tokens/new",
     },
   ],
@@ -104,13 +113,25 @@ export const githubProvider: Provider<Github> = {
       ...(release && recent(release.at, now) ? [{ key: `${release.repo} ${release.tag}` }] : []),
     ];
   },
-  async fetch(widget, signal): Promise<GithubData> {
+  // Squashes and merges a pull request the tile called ready. The tile may be
+  // minutes old, so this asks again first, and merges only the commit it saw.
+  async act(widget, url, data, signal, memory) {
+    if (!data.pulls.some((pull) => pull.url === url && pull.state === "ready")) throw new Error("No longer ready to merge");
+    const [owner, name, , number] = new URL(url).pathname.split("/").slice(1) as [string, string, string, string];
+    const { repository } = await ask<{ repository: { pullRequest: PullNode | null } | null }>(widget, ONE, signal, { owner, name, number: Number(number) });
+    const pull = repository?.pullRequest;
+    if (!pull || stateOf(pull) !== "ready") throw new Error("No longer ready to merge");
+    if (pull.headRefOid !== (memory.get(HEADS) as Map<string, string> | undefined)?.get(url)) throw new Error("New commits came in, so look again first");
+    await merge(widget, `repos/${owner}/${name}/pulls/${number}/merge`, pull.headRefOid, signal);
+  },
+  async fetch(widget, signal, memory): Promise<GithubData> {
     const now = new Date();
     const since = new Date(now.getTime() - 7 * DAY).toISOString().slice(0, 19);
     const [account, repos] = await Promise.all([
       ask<Account>(widget, ACCOUNT, signal, { merged: `is:pr is:merged author:@me merged:>=${since}Z` }),
       ask<Repos>(widget, REPOS, signal),
     ]);
+    memory.set(HEADS, new Map(nodesOf(account, present(repos.viewer.repositories)).map((node) => [node.url, node.headRefOid])));
     return summarise(account, repos, widget, now);
   },
 };
@@ -121,9 +142,8 @@ export function summarise(account: Account, repos: Repos, { hide, stale_days }: 
   const shown = (name: string) => !hidden.has(name.toLowerCase());
   const own = present(repos.viewer.repositories).filter((repo) => shown(repo.name));
 
-  // Your own pull requests anywhere, and anyone's on your repositories.
   const pulls = new Map<string, Pull>();
-  for (const node of [...present(account.viewer.pullRequests), ...own.flatMap((repo) => present(repo.pullRequests))]) {
+  for (const node of nodesOf(account, own)) {
     if (!shown(node.repository.name)) continue;
     pulls.set(node.url, { repo: node.repository.name, title: node.title, url: node.url, state: stateOf(node), updated: node.updatedAt });
   }
@@ -159,6 +179,10 @@ export function summarise(account: Account, repos: Repos, { hide, stale_days }: 
     release: releases[0] ?? null,
   };
 }
+
+// Your own pull requests anywhere, and anyone's on your repositories. One can
+// be in both.
+const nodesOf = (account: Account, own: Array<Repos["viewer"]["repositories"]["nodes"][number] & object>): PullNode[] => [...present(account.viewer.pullRequests), ...own.flatMap((repo) => present(repo.pullRequests))];
 
 // The streak up to `today` (YYYY-MM-DD), the longest one, and the days the
 // map draws. GitHub's calendar may run a day ahead of or behind this clock:
@@ -209,20 +233,40 @@ function localDay(now: Date): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-async function ask<T>(widget: Github, query: string, signal: AbortSignal, variables: Record<string, string> = {}): Promise<T> {
+// The REST API beside the GraphQL one: api.github.com for api.github.com/graphql,
+// and /api/v3 for GitHub Enterprise's /api/graphql.
+export const restOf = (api: string) => api.replace(/\/api\/graphql\/?$/, "/api/v3").replace(/\/graphql\/?$/, "");
+
+async function merge(widget: Github, path: string, sha: string, signal: AbortSignal): Promise<void> {
+  const response = await send(widget, `${restOf(widget.api)}/${path}`, "PUT", { merge_method: "squash", sha }, signal);
+  if (response.ok) return;
+  // What GitHub says of a token that may only read, or of a repository that
+  // is not yours to merge into.
+  if (response.status === 403 || response.status === 404) throw new Error("The token needs write access to Contents to merge");
+  const body = (await response.json().catch(() => null)) as { message?: string } | null;
+  throw new Error(body?.message ?? `GitHub answered ${response.status}`);
+}
+
+// One call to GitHub, once it is past what every call can fail on.
+async function send(widget: Github, url: string, method: "POST" | "PUT", body: unknown, signal: AbortSignal): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(widget.api, {
-      method: "POST",
+    response = await fetch(url, {
+      method,
       signal,
       headers: { authorization: `Bearer ${widget.token}`, "content-type": "application/json", "user-agent": "marquee" },
-      body: JSON.stringify({ query, variables }),
+      body: JSON.stringify(body),
     });
   } catch {
     throw new Error(signal.aborted ? "No answer in time" : "Can't reach GitHub");
   }
   if (response.status === 401) throw new Error("Token refused: it may have expired");
   if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) throw new Error("GitHub's rate limit is used up for now");
+  return response;
+}
+
+async function ask<T>(widget: Github, query: string, signal: AbortSignal, variables: Record<string, string | number> = {}): Promise<T> {
+  const response = await send(widget, widget.api, "POST", { query, variables }, signal);
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const body = (await response.json().catch(() => null)) as { data?: T & { viewer?: unknown }; errors?: Array<{ message: string }> } | null;
   // A token that may not read one field still gets the rest, with that field

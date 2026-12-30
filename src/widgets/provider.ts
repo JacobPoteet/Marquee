@@ -40,6 +40,11 @@ export type Provider<W extends Widget = Widget, D = Widget extends W ? Any : Dat
   // and the provider fetches it with the widget's own credentials. Return
   // null for a name the provider did not hand out itself.
   asset?: (widget: W, name: string, signal: AbortSignal, memory: Map<string, unknown>) => Promise<Asset | null>;
+  // Something a press on the tile does upstream, such as merging a pull
+  // request. `name` comes from a browser, so act only on what `data`, the last
+  // good result, offered. Throw the words to show when it fails; a check
+  // follows either way.
+  act?: (widget: W, name: string, data: D, signal: AbortSignal, memory: Map<string, unknown>) => Promise<void>;
   // A connection the widget keeps open beside its checks, such as a feed of
   // camera events. Called once as the widget starts; `signal` aborts when it
   // stops or its config changes. `wake` asks for a check now rather than at

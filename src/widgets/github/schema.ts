@@ -3,7 +3,8 @@ import { placement } from "../placement.ts";
 
 // Your GitHub account: the contribution streak, what merged this week, and
 // any open pull request or broken build across your repositories. `token` is
-// a personal access token that can only read; keep it in .env.
+// a personal access token, kept in .env. Read access is enough for everything
+// but merging a pull request from the tile, which writes to Contents.
 export const githubSchema = z.object({
   type: z.literal("github"),
   ...placement("large"),
