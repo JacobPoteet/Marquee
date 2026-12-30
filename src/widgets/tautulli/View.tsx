@@ -45,11 +45,14 @@ export function Tautulli({ widget, state }: ViewProps<"tautulli">) {
               <span className="plex-stream-text">
                 <ScrollText className="plex-stream-title">{stream.title}</ScrollText>
                 <span className="plex-stream-sub">
-                  <ScrollText className="plex-who">{[stream.detail, stream.user, stream.paused && "paused"].filter(Boolean).join(", ")},</ScrollText>
+                  <ScrollText className="plex-who">{[stream.detail, stream.user].filter(Boolean).join(", ")},</ScrollText>
                   <span className={`plex-mode${stream.mode === "Transcode" ? " is-transcode" : ""}`}>{stream.mode}</span>
                 </span>
-                <span className="plex-progress" role="progressbar" aria-valuenow={Math.round(stream.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`${stream.title} progress`}>
-                  <Fill share={stream.progress} />
+                <span className="plex-playback">
+                  <PlayState paused={stream.paused} />
+                  <span className="plex-progress" role="progressbar" aria-valuenow={Math.round(stream.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`${stream.title} progress`}>
+                    <Fill share={stream.progress} />
+                  </span>
                 </span>
               </span>
             </motion.a>
@@ -58,6 +61,15 @@ export function Tautulli({ widget, state }: ViewProps<"tautulli">) {
       </ul>
       {more > 0 && <span className="plex-more">and {more} more</span>}
     </div>
+  );
+}
+
+// What the stream is doing now, at the start of its progress bar.
+function PlayState({ paused }: { paused: boolean }) {
+  return (
+    <svg className="plex-state" viewBox="0 0 12 12" role="img" aria-label={paused ? "Paused" : "Playing"}>
+      <path d={paused ? "M2 1h3v10H2zM7 1h3v10H7z" : "M2 1l9 5-9 5z"} />
+    </svg>
   );
 }
 

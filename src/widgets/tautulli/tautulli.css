@@ -135,9 +135,23 @@
   color: var(--down);
 }
 
+.plex-playback {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.plex-state {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: var(--tile-ink);
+}
+
 .plex-progress {
+  flex: 1;
   height: 0.3rem;
-  margin-top: 0.35rem;
   border-radius: 999px;
   background: var(--tile-edge);
   overflow: hidden;
@@ -150,7 +164,11 @@
   background: var(--tile-ink);
 }
 
-/* A paused stream's bar stops looking live. */
+/* A paused stream's icon and bar stop looking live. */
+.plex-stream.is-paused .plex-state {
+  fill: var(--tile-sub);
+}
+
 .plex-stream.is-paused .plex-progress > span {
   background: var(--tile-sub);
 }
