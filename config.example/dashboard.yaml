@@ -325,6 +325,27 @@ pages:
       #     - { name: Daily reading, ticks: passage }
       #     - { name: Walk, outside: true, minutes: 30, remind: "11:00" }
 
+      # How often you write in Day One: your streak, a square for each day of
+      # the last year, darker for more words, and the years you wrote on this
+      # day. Press a square or a year to read what you wrote. The words open
+      # only on the PC that runs Marquee; the tile itself holds just dates and
+      # counts. One missed day does not end the streak, and two in a row do.
+      # The tile is on standby: it takes turns on the wall, and comes up when
+      # there is something to look back on.
+      #   journals     Day One journals, by name. Left out, the one the daily
+      #                page writes to
+      #   on_this_day  false leaves out the years past
+      #   sync         minutes between looks for entries from your phone
+      # Journals you conceal in Day One, or hide there from streaks or On This
+      # Day, stay hidden here. It reads through Day One's command line tool, on
+      # this PC: npm install -g @dayone/cli, then dayone setup, then dayone
+      # sync. Uncomment once that is done.
+      # - type: journal
+      #   size: wide
+      #   journals: [Journal]
+      #   on_this_day: true
+      #   sync: 60
+
       # Your GitHub account: the contribution streak, what merged in the last
       # seven days and a map of the last months. An open pull request or a
       # failing default branch takes the map's place and grows the tile. Make a

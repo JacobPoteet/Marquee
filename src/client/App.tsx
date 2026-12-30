@@ -16,6 +16,7 @@ import { DailyButton, DailyLayer, DailyNote } from "./daily/DailyPage.tsx";
 import { OPEN_DAILY, useDaily } from "./daily/useDaily.ts";
 import { openingOf, useOpening } from "./daily/useOpening.ts";
 import { HabitsButton } from "../widgets/habits/Sheet.tsx";
+import { JournalReader } from "../widgets/journal/Reader.tsx";
 import { habitsOn } from "../widgets/habits/useHabits.ts";
 import { onEscape } from "./escape.ts";
 import { useConfigState } from "./useConfigState.ts";
@@ -149,6 +150,7 @@ export function App() {
       <SetupSheet setup={setup} edit={edit} ready={onWall} />
       <DailyButton daily={daily} />
       {pageWidgets && <HabitsButton data={habitsOn(pageWidgets, widgets)} edit={edit} left={daily.on ? "4.5rem" : "2.5rem"} />}
+      {pageWidgets && <JournalReader widgets={pageWidgets} edit={edit} />}
       <DailyNote daily={daily} raised={tickers.length > 0} />
       {config?.daily && <DailyLayer daily={daily} config={config} states={widgets} place={place} act={act} edit={edit} />}
       <AnimatePresence>

@@ -94,6 +94,11 @@ pages:
         size: wide
         show: standby
         habits: [{ name: Journal }, { name: Read }, { name: Walk, outside: true }]
+      # A year of writing, up when there is a day to look back on.
+      - type: journal
+        size: wide
+        show: standby
+        journals: [Journal]
       # A pull request that opens is news.
       - type: github
         size: wide

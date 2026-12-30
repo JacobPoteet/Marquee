@@ -19,7 +19,7 @@ Save the file and every open screen updates in place. When something happens, su
 
 | | Widgets |
 |---|---|
-| **Your day** | Clock, weather, calendar (any ICS feed), habits with streaks, bookmarks, search |
+| **Your day** | Clock, weather, calendar (any ICS feed), habits with streaks, your Day One journal, bookmarks, search |
 | **Homelab** | Service up/down, Proxmox, Pi-hole, qBittorrent |
 | **Media** | Plex streams (through Tautulli), Sonarr, Radarr and Prowlarr |
 | **House** | Homebridge locks, doors, sensors and lights; UniFi Protect cameras and doorbell |

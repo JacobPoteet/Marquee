@@ -8,11 +8,14 @@ import { EditGate, isLoopback, MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { EnvFile } from "./env-file.ts";
 import { Habits } from "./habits.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
+import { DayOne } from "./dayone.ts";
+import { Entries } from "./entries.ts";
 import { WidgetRuntime } from "./runtime.ts";
 import { Journal } from "./journal.ts";
 import { Setup } from "./setup.ts";
 import { ConfigStore } from "./store.ts";
 import { habitsProvider } from "../widgets/habits/provider.ts";
+import { journalProvider } from "../widgets/journal/provider.ts";
 import { providers } from "../widgets/providers.ts";
 
 // Entry point: `node src/server/main.ts`. Node strips the types itself.
@@ -69,12 +72,15 @@ if (gate.weak) console.warn(`MARQUEE_EDIT_CODE is shorter than ${MIN_CODE_LENGTH
 
 // Widgets with a provider fetch on their own timers, restarting when their config changes.
 const habits: Habits = new Habits(store, { own: !config.example, states: () => runtime.states });
-const runtime = new WidgetRuntime({ ...providers, habits: habitsProvider(habits) });
+// One of these for both ways, since its syncs take turns.
+const dayone = new DayOne();
+const entries = new Entries(store, { dayone });
+const runtime = new WidgetRuntime({ ...providers, habits: habitsProvider(habits), journal: journalProvider(entries) });
 runtime.apply(store.config);
 store.subscribe((_, next) => runtime.apply(next));
 
 const daily = new Daily(store, !config.example);
-const journal = new Journal(store, daily, { own: !config.example });
+const journal = new Journal(store, daily, { own: !config.example, dayone, sent: () => entries.changed() });
 journal.start().catch((error: unknown) => console.warn(`journal: ${error instanceof Error ? error.message : "cannot be read"}`));
 const setup = new Setup(store, envFile, { own: !config.example, fresh: made.some((file) => file === config.path), onKey: () => gate.setCode(process.env.MARQUEE_EDIT_CODE) });
 // A key or the edit code changed by hand in .env counts at once too.
@@ -82,7 +88,7 @@ envFile.watch(() => {
   gate.setCode(process.env.MARQUEE_EDIT_CODE);
   void store.reload();
 });
-const app = createApp({ store, gate, runtime, daily, habits, journal, setup, held: (name) => Boolean(process.env[name]), private: gate.trustsLocal && isLoopback(host), version, clientRoot });
+const app = createApp({ store, gate, runtime, daily, habits, journal, entries, setup, held: (name) => Boolean(process.env[name]), private: gate.trustsLocal && isLoopback(host), version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);

@@ -75,12 +75,15 @@ describe("routes", () => {
 
   it("opens the journal only on this machine, by its own name, and once it may edit", async () => {
     const { app } = await setup(new EditGate("correct horse", Date.now));
-    const ask = async (gated: Hono, remoteAddress: string, host = "localhost") => (await gated.request(`http://${host}/api/journal/page?day=2026-07-04`, {}, { incoming: { socket: { remoteAddress } } })).status;
-    expect(await ask(app, "127.0.0.1")).toBe(401);
     const { app: open } = await setup(EditGate.open());
-    expect(await ask(open, "127.0.0.1")).toBe(200);
-    expect(await ask(open, "192.168.1.20")).toBe(403);
-    expect(await ask(open, "127.0.0.1", "elsewhere.example")).toBe(403);
+    // An entry is asked for by a widget, and this wall has none.
+    for (const [path, found] of [["page?day=2026-07-04", 200], ["entries?widget=0.journal&day=2026-07-04", 404]] as const) {
+      const ask = async (gated: Hono, remoteAddress: string, host = "localhost") => (await gated.request(`http://${host}/api/journal/${path}`, {}, { incoming: { socket: { remoteAddress } } })).status;
+      expect(await ask(app, "127.0.0.1")).toBe(401);
+      expect(await ask(open, "127.0.0.1")).toBe(found);
+      expect(await ask(open, "192.168.1.20")).toBe(403);
+      expect(await ask(open, "127.0.0.1", "elsewhere.example")).toBe(403);
+    }
   });
 
   it("answers 404 for an API path it does not know, and the page for any other", async () => {

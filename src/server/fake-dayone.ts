@@ -8,13 +8,15 @@ import { join } from "node:path";
 // fake-dayone.json in that folder holds what it knows, and what to pretend:
 // `offline`, `refuses`, `signedOut`, and `slow` in ms.
 
-type Entry = { journal: string; date: string; zone: string; tag: string | null; body: string };
+// `more` is whatever else the real tool would hold of an entry, such as its
+// richTextJSON, moments or isAllDay.
+type Entry = { journal: string; date: string; zone: string; tag: string | null; body: string; more?: Record<string, unknown> };
 type State = {
   offline?: boolean;
   refuses?: boolean;
   signedOut?: boolean;
   slow?: number;
-  journals: { id: string; name: string }[];
+  journals: { id: string; name: string; conceal?: boolean; hide_streaks?: boolean; hide_on_this_day?: boolean }[];
   entries: Record<string, Entry>;
   queue: { id: string; status: string; last_error: string | null }[];
   sent: string[];
@@ -30,6 +32,25 @@ switch (`${args[0]} ${args[1] ?? ""}`.trim()) {
   case "list journals":
     say({ ok: true, count: state.journals.length, has_more: false, items: state.journals });
     break;
+  case "list entries": {
+    const all = Object.keys(state.entries)
+      .filter((id) => state.entries[id]!.journal === flag("--journal-id"))
+      .map(whole)
+      .sort((a, b) => b.date - a.date);
+    const from = Number(flag("--cursor") ?? 0);
+    const limit = Number(flag("--limit") ?? all.length);
+    const fields = flag("--fields")?.split(",");
+    const items = all.slice(from, from + limit).map((entry) => (fields ? Object.fromEntries(fields.map((field) => [field, (entry as Record<string, unknown>)[field] ?? null])) : entry));
+    const more = from + limit < all.length;
+    say({ ok: true, count: items.length, limit, offset: null, next_cursor: more ? String(from + limit) : null, has_more: more, items });
+    break;
+  }
+  case "entry read": {
+    const id = flag("--entry-id")!;
+    if (!state.entries[id]) stop(`entry '${id}' not found locally; run \`dayone sync\` first`);
+    say({ ok: true, journal_id: state.entries[id].journal, entry_id: id, entry: whole(id) });
+    break;
+  }
   case "entry write": {
     const id = flag("--entry-id")!;
     const journal = flag("--journal-id")!;
@@ -67,6 +88,11 @@ switch (`${args[0]} ${args[1] ?? ""}`.trim()) {
     break;
   default:
     stop(`unrecognized subcommand '${args.join(" ")}'`);
+}
+
+function whole(id: string) {
+  const { date, zone, tag, body, more } = state.entries[id]!;
+  return { id, date: Date.parse(date), timeZone: zone, isAllDay: false, tags: tag ? [tag] : [], moments: [], body, ...more };
 }
 
 function read(): Partial<State> {
