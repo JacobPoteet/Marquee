@@ -40,7 +40,7 @@ type Page = z.infer<typeof page>;
 
 const MIN = 60_000;
 // How long a saved page can be opened again.
-const HOLD_MS = 10 * MIN;
+const HOLD_MS = 30_000;
 // How long to wait before each new try, the last one from then on.
 const TRIES_MS = [MIN, 5 * MIN, 15 * MIN, 30 * MIN];
 // Days a page already in Day One is remembered, for the word count.
