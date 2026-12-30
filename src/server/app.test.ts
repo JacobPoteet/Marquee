@@ -41,6 +41,12 @@ describe("routes", () => {
     expect(await there.json()).toEqual({ enabled: true, unlocked: false });
   });
 
+  it("takes a press on a tile only from a browser that may edit", async () => {
+    const press = async (gate: EditGate) => (await (await setup(gate)).app.request("/api/widgets/act", { method: "POST", body: JSON.stringify({ id: "0.github", name: "x" }) })).status;
+    expect(await press(new EditGate("correct horse"))).toBe(401);
+    expect(await press(EditGate.open())).toBe(409);
+  });
+
   it("turns away a change posted by another website open on this machine", async () => {
     const { app, path } = await setup(new EditGate(undefined, Date.now, { local: true }));
     const env = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };

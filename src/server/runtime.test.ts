@@ -50,6 +50,24 @@ function start(providers: Providers, text = twoClocks): WidgetRuntime {
 }
 
 describe("WidgetRuntime", () => {
+  it("carries out a press with the last good data, says why one failed, and checks again after both", async () => {
+    const fetch = vi.fn(async () => ({ n: 1 }));
+    const act = vi.fn(async (_widget: unknown, name: string) => {
+      if (name === "bad") throw new Error("Refused");
+    });
+    start({ clock: { every: () => 60_000, fetch, act } as Provider }, "pages: [{ name: Home, widgets: [{ type: clock }] }]");
+    expect(await runtime.act(ids[0]!, "good")).toEqual({ ok: false, error: "That is no longer on the wall" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await runtime.act(ids[0]!, "good")).toEqual({ ok: true });
+    expect(act.mock.calls[0]!.slice(1, 3)).toEqual(["good", { n: 1 }]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await runtime.act(ids[0]!, "bad")).toEqual({ ok: false, error: "Refused" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect((await runtime.act("0.nothing", "good")).ok).toBe(false);
+  });
+
   it("checks at once when a provider's open connection wakes it, and stops the connection with the widget", async () => {
     let wake = () => {};
     let signal: AbortSignal | undefined;

@@ -18,6 +18,7 @@ const readOnly: EditApi = {
   sendDaily: async () => "The demo wall is read-only",
   sendBook: async () => "The demo wall is read-only",
   sendHabit: async () => "The demo wall is read-only",
+  sendAct: async () => "The demo wall is read-only",
   setup: async () => null,
   sendSetup: async () => "The demo wall is read-only",
   sendKey: async () => ({ ok: false, error: "The demo wall is read-only", tested: false }),

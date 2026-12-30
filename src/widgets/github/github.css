@@ -212,10 +212,65 @@
   font-weight: 600;
 }
 
+/* A ready pull request: the name takes the row, and the state and the merge
+   button share one place, so nothing moves as one gives way to the other. */
+a.gh-row-name {
+  flex: 1;
+}
+
+.gh-ready {
+  display: grid;
+  justify-items: end;
+  align-items: center;
+}
+
+.gh-ready > * {
+  grid-area: 1 / 1;
+}
+
+.gh-merge {
+  margin: -0.15rem -0.35rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: var(--up);
+  color: var(--tile-mark-ink);
+  font-weight: 600;
+  opacity: 0;
+}
+
+.gh-row:hover .gh-merge,
+.gh-merge:focus-visible {
+  opacity: 1;
+}
+
+.gh-row:hover .gh-ready > .gh-good,
+.gh-ready:has(.gh-merge:focus-visible) > .gh-good {
+  visibility: hidden;
+}
+
+/* A finger cannot hover, so the button must not hide under other words. */
+@media (hover: none) {
+  .gh-merge {
+    opacity: 1;
+  }
+
+  .gh-ready > .gh-good {
+    visibility: hidden;
+  }
+}
+
 /* A tall tile is narrow: the state goes under the name. */
 .gh-tall .gh-row {
   flex-direction: column;
   gap: 0;
+}
+
+.gh-tall .gh-ready {
+  justify-items: start;
+}
+
+.gh-tall a.gh-row-name {
+  flex: none;
 }
 
 .gh-more {

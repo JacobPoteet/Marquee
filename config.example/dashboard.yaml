@@ -330,7 +330,9 @@ pages:
       # failing default branch takes the map's place and grows the tile. Make a
       # fine-grained personal access token at github.com/settings/tokens for
       # all your repositories, with read access to Contents, Pull requests,
-      # Commit statuses and Actions. `hide` leaves repositories out by name.
+      # Commit statuses and Actions. Give Contents write access as well to
+      # squash and merge a ready pull request from the tile. `hide` leaves
+      # repositories out by name.
       # Pull requests and broken builds untouched for stale_days are counted
       # as old, not listed. Uncomment once GITHUB_TOKEN is in .env.
       # - type: github

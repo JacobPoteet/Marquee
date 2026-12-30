@@ -1,8 +1,11 @@
-import type { CSSProperties } from "react";
+import { motion } from "motion/react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { ViewProps } from "../views.ts";
-import type { GithubData, PullState } from "./schema.ts";
+import type { EditApi } from "../../client/useEdit.ts";
+import type { GithubData, Pull, PullState } from "./schema.ts";
+import { useUnlock } from "../EditSheet.tsx";
 import { Num } from "../Num.tsx";
-import { Fill } from "../press.tsx";
+import { Fill, press } from "../press.tsx";
 
 const STATES: Record<PullState, { words: string; tone: string }> = {
   failed: { words: "Checks failed", tone: "gh-bad" },
@@ -16,6 +19,8 @@ const STATES: Record<PullState, { words: string; tone: string }> = {
 const ROWS = { small: 0, wide: 3, tall: 4, large: 5 } as const;
 // A tall tile is narrow, so its map shows fewer weeks.
 const TALL_WEEKS = 7;
+// How long a row says why a merge failed, in ms.
+const PROBLEM_MS = 10_000;
 
 // What is open, beside the tile's name on the tiles with room for it.
 export function GithubSummary({ widget, state }: ViewProps<"github">) {
@@ -29,7 +34,7 @@ export function GithubSummary({ widget, state }: ViewProps<"github">) {
 // The streak, what merged this week and a map of the last months. An open
 // pull request or a broken build takes the map's place, since it is the part
 // that asks for something.
-export function Github({ widget, state }: ViewProps<"github">) {
+export function Github({ widget, state, edit }: ViewProps<"github">) {
   const data = state?.data;
   if (!data) return null;
   const { size } = widget;
@@ -46,7 +51,7 @@ export function Github({ widget, state }: ViewProps<"github">) {
     return (
       <div className="gh gh-wide">
         {busy ? (
-          <List data={data} rows={ROWS.wide} />
+          <List data={data} rows={ROWS.wide} id={widget.id} edit={edit} />
         ) : (
           <a className="gh-figures" href={data.url} rel="noreferrer">
             <Streak data={data} note={<Today data={data} />} />
@@ -72,7 +77,7 @@ export function Github({ widget, state }: ViewProps<"github">) {
           </span>
         )}
       </a>
-      {busy ? <List data={data} rows={ROWS[size]} /> : <Map days={size === "tall" ? lastWeeks(data.days, TALL_WEEKS) : data.days} until={data.until} />}
+      {busy ? <List data={data} rows={ROWS[size]} id={widget.id} edit={edit} /> : <Map days={size === "tall" ? lastWeeks(data.days, TALL_WEEKS) : data.days} until={data.until} />}
       <span className="gh-foot">
         {size === "tall" ? (
           <span>
@@ -147,10 +152,10 @@ function Merged({ data }: { data: GithubData }) {
   );
 }
 
-function List({ data, rows }: { data: GithubData; rows: number }) {
+function List({ data, rows, id, edit }: { data: GithubData; rows: number; id: string; edit: EditApi }) {
   const all = [
-    ...data.broken.map((b) => ({ url: b.url, repo: b.repo, title: "main branch", words: "Build failed", tone: "gh-bad" })),
-    ...data.pulls.map((pull) => ({ url: pull.url, repo: pull.repo, title: pull.title, ...STATES[pull.state] })),
+    ...data.broken.map((b) => ({ url: b.url, repo: b.repo, title: "main branch", words: "Build failed", tone: "gh-bad", ready: false })),
+    ...data.pulls.map((pull) => ({ url: pull.url, repo: pull.repo, title: pull.title, ...STATES[pull.state], ready: pull.state === "ready" })),
   ];
   // The last row goes to the count when they do not all fit.
   const shown = all.length > rows ? all.slice(0, rows - 1) : all;
@@ -158,16 +163,70 @@ function List({ data, rows }: { data: GithubData; rows: number }) {
     <ul className="gh-list">
       {shown.map((row) => (
         <li key={row.url}>
-          <a className="gh-row" href={row.url} rel="noreferrer" title={row.title}>
-            <span className="gh-row-name">
-              <b>{row.repo}</b> {row.title}
-            </span>
-            <span className={row.tone}>{row.words}</span>
-          </a>
+          {row.ready && edit.enabled ? (
+            <ReadyRow pull={row} merge={() => edit.sendAct(id, row.url)} edit={edit} />
+          ) : (
+            <a className="gh-row" href={row.url} rel="noreferrer" title={row.title}>
+              <span className="gh-row-name">
+                <b>{row.repo}</b> {row.title}
+              </span>
+              <span className={row.tone}>{row.words}</span>
+            </a>
+          )}
         </li>
       ))}
       {shown.length < all.length && <li className="gh-more">{all.length - shown.length} more</li>}
     </ul>
+  );
+}
+
+// A pull request ready to merge. Its name opens it, and under the mouse its
+// state turns into the button that merges it. A failure takes the name's
+// place for a while, since the row has room for one line.
+function ReadyRow({ pull, merge, edit }: { pull: Pick<Pull, "repo" | "title" | "url">; merge: () => Promise<string | null>; edit: EditApi }) {
+  const [stage, setStage] = useState<"ready" | "merging" | "merged">("ready");
+  const [problem, setProblem] = useState<string | null>(null);
+  const { gated, dialog } = useUnlock(edit);
+  useEffect(() => {
+    if (!problem) return;
+    const timer = setTimeout(() => setProblem(null), PROBLEM_MS);
+    return () => clearTimeout(timer);
+  }, [problem]);
+
+  const start = async () => {
+    setProblem(null);
+    setStage("merging");
+    const error = await merge();
+    setProblem(error);
+    // The row goes once the next check no longer lists it.
+    setStage(error ? "ready" : "merged");
+  };
+
+  return (
+    <div className="gh-row">
+      <a className="gh-row-name" href={pull.url} rel="noreferrer" title={problem ?? pull.title}>
+        {problem ? (
+          <span className="gh-bad" role="alert">
+            {problem}
+          </span>
+        ) : (
+          <>
+            <b>{pull.repo}</b> {pull.title}
+          </>
+        )}
+      </a>
+      {stage === "ready" ? (
+        <span className="gh-ready">
+          <span className="gh-good">{STATES.ready.words}</span>
+          <motion.button type="button" className="gh-merge" aria-label={`Squash and merge ${pull.title}`} onClick={() => gated(() => void start())} {...press}>
+            Squash and merge
+          </motion.button>
+        </span>
+      ) : (
+        <span className={stage === "merged" ? "gh-good" : "gh-note"}>{stage === "merged" ? "Merged" : "Merging"}</span>
+      )}
+      {dialog}
+    </div>
   );
 }
 

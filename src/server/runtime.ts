@@ -148,6 +148,22 @@ export class WidgetRuntime {
     return within(signal, instance.provider.asset(instance.widget, name, signal, instance.memory));
   }
 
+  // A press on one widget's tile, carried out by its provider. Checks again
+  // afterwards even when it failed, since a call that timed out may have worked.
+  async act(id: string, name: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const instance = this.#instances.get(id);
+    if (!instance?.provider.act || instance.state.data === undefined) return { ok: false, error: "That is no longer on the wall" };
+    const signal = AbortSignal.timeout(MAX_FETCH_MS);
+    try {
+      await within(signal, instance.provider.act(instance.widget, name, instance.state.data, signal, instance.memory));
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: describe(error, signal) };
+    } finally {
+      this.#wake(id, instance);
+    }
+  }
+
   // What every widget says happened between two times. A widget that fails or
   // takes too long has nothing to say.
   async recap(since: number, until: number): Promise<Recap[]> {
