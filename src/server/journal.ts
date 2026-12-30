@@ -249,15 +249,18 @@ export class Journal {
     this.#timer = null;
     this.#sending = this.#sync().finally(() => {
       this.#sending = null;
-      const due = this.#due().length > 0;
-      if (due && this.#more) {
+      if (this.#more && this.#due().length > 0) {
         this.#more = false;
         void this.#send();
         return;
       }
       this.#more = false;
-      const waits = this.#pages.filter((each) => this.#open(each)).map((each) => Date.parse(each.until!) - this.#now());
-      if (due) waits.push(TRIES_MS[Math.min(this.#tries++, TRIES_MS.length - 1)]!);
+      // A held page not tried yet goes when its time comes, even if that came
+      // since the sync looked. Whatever was tried and is still here waits longer.
+      const untried = (each: Page) => each.state === "held" && each.problem === null;
+      const unsent = this.#unsent();
+      const waits = unsent.filter(untried).map((each) => Math.max(0, Date.parse(each.until ?? "") - this.#now() || 0));
+      if (!unsent.every(untried)) waits.push(TRIES_MS[Math.min(this.#tries++, TRIES_MS.length - 1)]!);
       else this.#tries = 0;
       if (waits.length === 0) return;
       this.#timer = setTimeout(() => void this.#send(), Math.min(...waits));
