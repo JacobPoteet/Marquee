@@ -130,6 +130,26 @@ describe("the journal", () => {
     expect(told().sent).toHaveLength(1);
   }, 15_000);
 
+  it("sends a held page whose time comes while the next send is being planned", async () => {
+    const { daily, store } = await setup();
+    const run: Run = async (args) => {
+      if (args[0] === "list") return JSON.stringify({ items: [{ id: "j1", name: "journal" }] });
+      if (args[0] === "outbox") return JSON.stringify({ items: [] });
+      return args[0] === "entry" ? JSON.stringify({ outbox_id: "o1" }) : "";
+    };
+    // Every look at the clock finds it 1 ms on, so for one of these holds the
+    // time comes between any two looks.
+    for (let hold = 1; hold <= 12; hold++) {
+      let now = Date.parse("2026-07-04T11:30:00Z");
+      const journal = new Journal(store, daily, { own: true, dayone: new DayOne(run), now: () => now++, hold });
+      open.push(journal);
+      const day = `2026-07-${String(hold).padStart(2, "0")}`;
+      await journal.keep(day, "Off it goes");
+      await journal.save(day);
+      await expect.poll(async () => (await journal.info(day)).sent?.state, { message: `held for ${hold} ms` }).toBe("there");
+    }
+  }, 15_000);
+
   it("does not open a page Day One may have, or one over another already begun", async () => {
     const { journal, clock } = await setup({ hold: 60_000 });
     await journal.keep(DAY, "First");
