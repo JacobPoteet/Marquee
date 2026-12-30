@@ -351,7 +351,7 @@ function WidgetSettings({ widget, index, widgets, states, form, edit, setup, onB
   return (
     <>
       <form className="st-form" aria-label={`${name} settings`} onSubmit={save}>
-        <button type="button" className="wm-back" onClick={onBack}>
+        <button type="button" className="wm-back" data-escape onClick={onBack}>
           ‹ Widgets
         </button>
         <h2 className="sheet-title">{name}</h2>

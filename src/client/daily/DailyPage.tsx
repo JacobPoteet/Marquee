@@ -54,15 +54,6 @@ function Page({ daily, config, states, place, here, edit, journal }: Props & { h
   }, [here]);
 
   const { leave } = daily;
-  useEffect(() => {
-    if (!here) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) leave();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [here, leave]);
-
   const day = info?.day;
   const calendar = settings.calendar && day ? readCalendar(widgets, states) : null;
   const weather = settings.weather ? readWeather(widgets, states) : null;
@@ -107,7 +98,7 @@ function Page({ daily, config, states, place, here, edit, journal }: Props & { h
               <button type="button" className="dp-go dp-go-light" onClick={() => (timer ? daily.turn("writing") : daily.write(settings.minutes))}>
                 {timer ? "Back to writing" : journal?.text ? "Keep writing" : `Write for ${settings.minutes} ${settings.minutes === 1 ? "minute" : "minutes"}`}
               </button>
-              <button type="button" className="dp-link" onClick={leave}>
+              <button type="button" className="dp-link" data-escape={here || undefined} onClick={leave}>
                 Open the wall
               </button>
             </div>

@@ -1,24 +1,31 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from "react";
+import { sheetOpened } from "../client/escape.ts";
 import type { EditApi } from "../client/useEdit.ts";
 
 // The pieces every editor that changes dashboard.yaml from the wall shares: a
 // modal sheet, and the edit code prompt that comes before the first change.
 
+// Only for what happens to the sheet itself. React hands a sheet the clicks on
+// everything inside it, and the close of any sheet opened from it.
+export const ownOnly = (run: () => void) => (event: Pick<SyntheticEvent, "target" | "currentTarget">) => {
+  if (event.target === event.currentTarget) run();
+};
+
 export function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    return sheetOpened(dialog);
   }, []);
   return (
     <dialog
       ref={ref}
       className="sheet"
       aria-label={label}
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      onClose={ownOnly(onClose)}
+      onClick={ownOnly(onClose)}
     >
       {children}
     </dialog>

@@ -111,7 +111,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
   return (
     <div className={`dp-writing is-${mode}${done ? " is-done" : ""}${quiet ? " is-quiet" : ""}${proof ? " is-proofing" : ""}`} role="region" aria-label="Writing" onMouseDown={onPress}>
       <div className="dp-veil" />
-      <button type="button" className="dp-icon dp-back" aria-label="Back to the passage" onClick={() => daily.turn("page")}>
+      <button type="button" className="dp-icon dp-back" data-escape aria-label="Back to the passage" onClick={() => daily.turn("page")}>
         <Icon d="M19 12H5M11 6l-6 6 6 6" />
       </button>
       <div className="dp-sky">

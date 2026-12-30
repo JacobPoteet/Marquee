@@ -24,7 +24,7 @@ export function AddWidget({ first, edit, onBack, onAdded }: { first: string | nu
   if (type) return <AddForm key={type.type} of={type} edit={edit} onBack={() => setPicked(null)} onAdded={onAdded} />;
   return (
     <>
-      <button type="button" className="wm-back" onClick={onBack}>
+      <button type="button" className="wm-back" data-escape onClick={onBack}>
         ‹ Widgets
       </button>
       <h2 className="sheet-title">Add a widget</h2>
@@ -42,7 +42,7 @@ export function AddWidget({ first, edit, onBack, onAdded }: { first: string | nu
   );
 }
 
-function AddForm({ of: { type, name, about, fields, start }, edit, onBack, onAdded }: { of: Addable; edit: EditApi; onBack: () => void; onAdded: () => void }) {
+export function AddForm({ of: { type, name, about, fields, start }, edit, onBack, onAdded }: { of: Addable; edit: EditApi; onBack: () => void; onAdded: () => void }) {
   const [draft, setDraft] = useState<Record<string, DraftValue>>(() => Object.fromEntries(fields.map((field) => [field.key, startOf(field, start[field.key])])));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -64,7 +64,7 @@ function AddForm({ of: { type, name, about, fields, start }, edit, onBack, onAdd
 
   return (
     <form className="st-form" aria-label={`Add ${name}`} onSubmit={add}>
-      <button type="button" className="wm-back" onClick={onBack}>
+      <button type="button" className="wm-back" data-escape onClick={onBack}>
         ‹ Add a widget
       </button>
       <h2 className="sheet-title">{name}</h2>
