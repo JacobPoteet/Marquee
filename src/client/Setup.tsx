@@ -135,7 +135,7 @@ export function KeyRow({ of: key, setup, edit, used }: KeyProps & { used: boolea
         {key.outside ? (
           <span className="su-used">Set outside Marquee</span>
         ) : (
-          <button type="button" className="pill st-small" aria-expanded={open} aria-label={`${open ? "Cancel" : key.state === "saved" ? "Replace" : "Add"} ${key.label}`} onClick={() => setOpen(!open)}>
+          <button type="button" className="pill st-small" data-escape={open || undefined} aria-expanded={open} aria-label={`${open ? "Cancel" : key.state === "saved" ? "Replace" : "Add"} ${key.label}`} onClick={() => setOpen(!open)}>
             {open ? "Cancel" : key.state === "saved" ? "Replace" : "Add"}
           </button>
         )}

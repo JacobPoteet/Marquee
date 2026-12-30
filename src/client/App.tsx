@@ -17,6 +17,7 @@ import { OPEN_DAILY, useDaily } from "./daily/useDaily.ts";
 import { openingOf, useOpening } from "./daily/useOpening.ts";
 import { HabitsButton } from "../widgets/habits/Sheet.tsx";
 import { habitsOn } from "../widgets/habits/useHabits.ts";
+import { onEscape } from "./escape.ts";
 import { useConfigState } from "./useConfigState.ts";
 import { useEdit, type EditApi } from "./useEdit.ts";
 import { useLayout, type Placement } from "./useLayout.ts";
@@ -31,6 +32,11 @@ export function App() {
   const config = state?.config ?? null;
   const setup = useSetup(edit, state);
   useAwake();
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => onEscape(event);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // The daily page and the opening come before the wall, which waits off the
   // page until they are done.

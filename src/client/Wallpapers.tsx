@@ -185,7 +185,7 @@ function Choice({ name, detail, active, disabled, opens = false, onChoose, onRem
   );
 }
 
-function AddPair({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (op: WallpaperOp) => void; onCancel: () => void }) {
+export function AddPair({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (op: WallpaperOp) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [light, setLight] = useState("");
   const [dark, setDark] = useState("");
@@ -199,7 +199,7 @@ function AddPair({ busy, onAdd, onCancel }: { busy: boolean; onAdd: (op: Wallpap
       <input className="field" type="url" value={light} placeholder="Light version link" aria-label="Light version link" onChange={(event) => setLight(event.target.value)} />
       <input className="field" type="url" value={dark} placeholder="Dark version link (optional)" aria-label="Dark version link" onChange={(event) => setDark(event.target.value)} />
       <div className="sheet-actions">
-        <button type="button" className="pill" onClick={onCancel}>
+        <button type="button" className="pill" data-escape onClick={onCancel}>
           Cancel
         </button>
         <button type="submit" className="pill pill-dark" disabled={busy || !name.trim() || !light.trim()}>
