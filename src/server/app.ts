@@ -403,7 +403,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 
-  for (const step of ["save", "retry"] as const) {
+  for (const step of ["save", "reopen", "retry"] as const) {
     app.post(`/api/journal/${step}`, async (c) => {
       const body = dayOp.safeParse(await sent(c));
       if (!body.success) return c.json({ error: "Send a day as YYYY-MM-DD" }, 400);
