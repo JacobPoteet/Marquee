@@ -14,11 +14,12 @@ export const draftOp = z.strictObject({ day, text: z.string().max(MAX_TEXT), res
 export const dayOp = z.strictObject({ day });
 
 // Where a finished page has got to.
+//   held:    saved a moment ago, and can still be opened again
 //   sending: on its way now
 //   waiting: safe on this PC, and tried again until Day One can be reached
 //   there:   in Day One
 //   refused: Day One turned it down; the words are still here
-export type Sent = { state: "sending" | "waiting" | "there" | "refused"; words: number; problem: string | null };
+export type Sent = { state: "held" | "sending" | "waiting" | "there" | "refused"; words: number; problem: string | null };
 
 // What GET /api/journal answers for a day. `left` is earlier days whose words
 // were never saved.

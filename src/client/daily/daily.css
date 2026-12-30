@@ -631,6 +631,12 @@
 .dp-prompt span { font-size: 1.15rem; font-weight: 500; opacity: 0.85; }
 .dp-prompt .dp-soft { font-size: inherit; opacity: 1; }
 .dp-soft { display: inline-block; }
+.dp-sent { position: relative; align-self: center; }
+
+/* Opens the page again, for as long as it can be. */
+.dp-reopen { position: absolute; left: calc(100% + 0.5rem); top: 50%; width: 2.8rem; height: 2.8rem; margin-top: -1.4rem; opacity: 0.7; animation: dp-fade 1.4s ease; }
+.dp-reopen svg { width: 1.6rem; height: 1.6rem; }
+.dp-reopen:is(:hover, :focus-visible) { opacity: 1; }
 
 /* The page to type on. */
 

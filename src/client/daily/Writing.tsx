@@ -49,12 +49,18 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
     setSaving(false);
     daily.more();
   };
-  // Someone who starts to type means to write, wherever the focus is. After a
-  // page is saved, that begins the next one.
+  const held = kept && journal.sent!.state === "held";
+  const reopen = async (typed?: string) => {
+    if (await journal!.reopen(typed)) more();
+  };
+  // Someone who starts to type means to write, wherever the focus is. Just
+  // after a save they were not done, so it goes on with that page. Once the
+  // page has gone to Day One, it begins the next.
   const again = useRef<(key: string) => void>(() => undefined);
   useEffect(() => {
     again.current = (key) => {
       if (!kept) return document.querySelector<HTMLTextAreaElement>(".dp-paper textarea")?.focus({ preventScroll: true });
+      if (held) return void reopen(key);
       journal.type(key);
       more();
     };
@@ -62,7 +68,10 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const into = event.target as Element;
-      if (event.key.length !== 1 || event.key === " " || event.ctrlKey || event.metaKey || event.altKey) return;
+      // A space presses the button it is on, and begins nothing. Between two
+      // words of a page saved too soon it is one more thing typed.
+      const stray = event.key === " " && (into.closest("button") || !document.querySelector(".dp-reopen"));
+      if (event.key.length !== 1 || stray || event.ctrlKey || event.metaKey || event.altKey) return;
       if (into.closest("textarea, input, dialog") || document.querySelector("dialog[open]")) return;
       // The first letter of a new page has no field to land in yet.
       if (!document.querySelector(".dp-paper textarea")) event.preventDefault();
@@ -111,9 +120,16 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
           {kept ? (
             <motion.div key="kept" className="dp-prompt" initial={{ opacity: 0, y: "1.2rem" }} animate={{ opacity: 1, y: 0, transition: { duration: 1.4, delay: 1.5, ease: CALM } }} exit={{ opacity: 0, transition: { duration: 0.5 } }}>
               <em>It’s written</em>
-              <span role="status">
-                <Soft>{sentWords(journal.sent!)}</Soft>
-              </span>
+              <div className="dp-sent">
+                <span role="status">
+                  <Soft>{sentWords(journal.sent!)}</Soft>
+                </span>
+                {held && (
+                  <button type="button" className="dp-icon dp-reopen" aria-label="Keep writing this page" title="Keep writing" onClick={() => void reopen()}>
+                    <Icon d="M4.500 19.500l1-4.200L16.200 4.600a1.700 1.700 0 0 1 2.400 0l.8.8a1.700 1.700 0 0 1 0 2.400L8.700 18.500zM14.300 6.500l3.200 3.200" />
+                  </button>
+                )}
+              </div>
             </motion.div>
           ) : (
             <motion.div key="ink" className="dp-ink" variants={INK} initial="away" animate="here" exit="gone">
@@ -177,8 +193,8 @@ function Response({ journal }: { journal: JournalApi }) {
 function sentWords({ state, words, problem }: Sent): string {
   const count = wordCount(words);
   if (state === "there") return `${count}, in Day One`;
-  if (state === "sending") return `${count}, on the way to Day One`;
-  if (state === "waiting") return `${count}, safe on this PC until Day One can be reached`;
+  if (state === "held" || state === "sending") return `${count}, on the way to Day One`;
+  if (state === "waiting") return problem ? `${count}, safe on this PC. ${problem}` : `${count}, safe on this PC until Day One can be reached`;
   return `Day One turned it down${problem ? ` (${problem})` : ""}. Your ${count} are still here`;
 }
 

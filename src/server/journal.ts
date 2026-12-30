@@ -12,10 +12,13 @@ import { replaceFile } from "./replace-file.ts";
 import type { ConfigStore } from "./store.ts";
 
 // What was written on the daily page: kept in journal.json beside
-// dashboard.yaml as it is typed, handed to Day One when it is saved, and
-// dropped only once Day One no longer lists it as waiting to be sent. Until
-// then that file may be the only copy, so one that will not parse is never
-// written over.
+// dashboard.yaml as it is typed, handed to Day One a while after it is saved,
+// and dropped only once Day One no longer lists it as waiting to be sent.
+// Until then that file may be the only copy, so one that will not parse is
+// never written over.
+//
+// The while is for someone who saved too soon. An entry goes to Day One once
+// and is never edited there, so a page can be opened again only before it goes.
 
 const page = z.object({
   day: z.string().refine(isDay),
@@ -25,7 +28,9 @@ const page = z.object({
   text: z.string(),
   response: z.boolean().default(false),
   words: z.number(),
-  state: z.enum(["draft", "waiting", "there", "refused"]),
+  state: z.enum(["draft", "held", "waiting", "there", "refused"]),
+  // When a held page goes to Day One.
+  until: z.string().nullable().default(null),
   // What Day One calls it while it waits to be sent.
   outbox: z.string().nullable(),
   problem: z.string().nullable(),
@@ -34,6 +39,8 @@ const saved = z.object({ pages: z.array(page) });
 type Page = z.infer<typeof page>;
 
 const MIN = 60_000;
+// How long a saved page can be opened again.
+const HOLD_MS = 10 * MIN;
 // How long to wait before each new try, the last one from then on.
 const TRIES_MS = [MIN, 5 * MIN, 15 * MIN, 30 * MIN];
 // Days a page already in Day One is remembered, for the word count.
@@ -47,6 +54,7 @@ type Options = {
   dayone?: DayOne;
   proofreader?: Proofreader;
   now?: () => number;
+  hold?: number;
 };
 
 export class Journal {
@@ -56,6 +64,7 @@ export class Journal {
   #dayone: DayOne;
   #proofreader: Proofreader;
   #now: () => number;
+  #hold: number;
   #pages: Page[] = [];
   #loaded: Promise<void> | null = null;
   // Writes run one after another, each with everything known by then.
@@ -66,19 +75,20 @@ export class Journal {
   #tries = 0;
   #timer: NodeJS.Timeout | null = null;
 
-  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now }: Options = {}) {
+  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now, hold = HOLD_MS }: Options = {}) {
     this.#store = store;
     this.#daily = daily;
     this.#own = own;
     this.#dayone = dayone;
     this.#proofreader = proofreader;
     this.#now = now;
+    this.#hold = hold;
   }
 
   // Picks up whatever was still waiting when Marquee last stopped.
   async start(): Promise<void> {
     await this.#load();
-    if (this.#waiting().length > 0) void this.#send();
+    if (this.#unsent().length > 0) void this.#send();
   }
 
   close(): void {
@@ -139,36 +149,29 @@ export class Journal {
     return this.#proofreader.problem();
   }
 
-  // Hands a day's page to Day One. It is safe on this PC when this answers;
-  // sending it on takes a while and may have to wait for the network.
+  // Finishes a day's page. It is safe on this PC when this answers. It goes to
+  // Day One once nobody can open it again, and may have to wait for the network.
   async save(day: string): Promise<Outcome> {
     return this.#guard(async () => {
       const draft = this.#draft(day);
       if (!draft) throw new DayOneError("There is nothing to save yet");
-      const { journal: wanted, tag, heading } = this.#store.config?.daily ?? {};
-      if (!wanted) throw new DayOneError("Choose a Day One journal in Settings first");
-      const journal = await this.#dayone.journal(wanted);
-      const { text, response } = draft;
-      // The words matter most: a book that has gone since leaves them to be
-      // saved without it.
-      const passage = heading || response ? (await this.#daily.info(day)).passage : null;
-      const outbox = await this.#dayone.write({
-        id: draft.id,
-        journal: journal.id,
-        at: draft.began,
-        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        text,
-        ...(passage?.title ? { title: passage.title } : {}),
-        ...(passage && response ? { passage } : {}),
-        ...(tag ? { tag } : {}),
-      });
-      // Another window typed on while Day One took the page. What it has is
-      // what was sent, and the rest stays here as a page of its own.
-      if (draft.text !== text) this.#pages.push({ ...draft, id: newId(), began: new Date(this.#now()).toISOString() });
-      Object.assign(draft, { text, words: wordsIn(text), response, state: "waiting", outbox, problem: null });
+      // Asked now, while there is someone here to put it right.
+      await this.#journal();
+      Object.assign(draft, { state: "held", until: new Date(this.#now() + this.#hold).toISOString(), problem: null });
       await this.#write();
       this.#tries = 0;
       void this.#send();
+    });
+  }
+
+  // Makes the page saved last a draft again, for someone who was not done.
+  async reopen(day: string): Promise<Outcome> {
+    return this.#guard(async () => {
+      if (this.#draft(day)) throw new DayOneError("Another page is already begun");
+      const last = this.#pages.filter((each) => each.day === day && this.#open(each)).at(-1);
+      if (!last) throw new DayOneError("That page is already on its way to Day One");
+      Object.assign(last, { state: "draft", until: null });
+      await this.#write();
     });
   }
 
@@ -182,7 +185,7 @@ export class Journal {
       }
       await this.#write();
       this.#tries = 0;
-      if (this.#waiting().length > 0) void this.#send();
+      if (this.#unsent().length > 0) void this.#send();
     });
   }
 
@@ -198,13 +201,30 @@ export class Journal {
     return this.#pages.find((each) => each.day === day && each.state === "draft");
   }
 
-  #waiting(): Page[] {
-    return this.#pages.filter((each) => each.state === "waiting");
+  // Whether a saved page can still be opened again.
+  #open(each: Page): boolean {
+    return each.state === "held" && Date.parse(each.until ?? "") > this.#now();
+  }
+
+  // Every saved page Day One does not have yet, and those that may go now.
+  #unsent(): Page[] {
+    return this.#pages.filter((each) => each.state === "held" || each.state === "waiting");
+  }
+
+  #due(): Page[] {
+    return this.#unsent().filter((each) => !this.#open(each));
   }
 
   #stateOf(each: Page): Sent["state"] {
-    if (each.state === "waiting") return this.#sending ? "sending" : "waiting";
+    if (this.#open(each)) return "held";
+    if (each.state === "held" || each.state === "waiting") return this.#sending ? "sending" : "waiting";
     return each.state === "refused" ? "refused" : "there";
+  }
+
+  async #journal(): Promise<string> {
+    const wanted = this.#store.config?.daily?.journal;
+    if (!wanted) throw new DayOneError("Choose a Day One journal in Settings first");
+    return (await this.#dayone.journal(wanted)).id;
   }
 
   #keep(day: string, text: string, response: boolean): void {
@@ -215,11 +235,11 @@ export class Journal {
     }
     const words = wordsIn(text);
     if (draft) Object.assign(draft, { text, words, response });
-    else this.#pages.push({ day, id: newId(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", outbox: null, problem: null });
+    else this.#pages.push({ day, id: newId(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", until: null, outbox: null, problem: null });
   }
 
-  // One sync at a time, for everything waiting. What is still queued after it
-  // is tried again later.
+  // One sync at a time, for everything that may go. What is still queued after
+  // it is tried again later, and held pages have their turn when it comes.
   #send(): Promise<void> {
     if (this.#sending) {
       this.#more = true;
@@ -229,17 +249,18 @@ export class Journal {
     this.#timer = null;
     this.#sending = this.#sync().finally(() => {
       this.#sending = null;
-      if (this.#waiting().length === 0) {
-        this.#tries = 0;
-        this.#more = false;
-        return;
-      }
-      if (this.#more) {
+      const due = this.#due().length > 0;
+      if (due && this.#more) {
         this.#more = false;
         void this.#send();
         return;
       }
-      this.#timer = setTimeout(() => void this.#send(), TRIES_MS[Math.min(this.#tries++, TRIES_MS.length - 1)]);
+      this.#more = false;
+      const waits = this.#pages.filter((each) => this.#open(each)).map((each) => Date.parse(each.until!) - this.#now());
+      if (due) waits.push(TRIES_MS[Math.min(this.#tries++, TRIES_MS.length - 1)]!);
+      else this.#tries = 0;
+      if (waits.length === 0) return;
+      this.#timer = setTimeout(() => void this.#send(), Math.min(...waits));
       this.#timer.unref();
     });
     return this.#sending;
@@ -247,7 +268,11 @@ export class Journal {
 
   async #sync(): Promise<void> {
     try {
-      const sending = this.#waiting();
+      const due = this.#due();
+      if (due.length === 0) return;
+      for (const each of due) if (each.state === "held") await this.#hand(each);
+      const sending = due.filter((each) => each.state === "waiting");
+      if (sending.length === 0) return;
       await this.#dayone.sync().catch((error: unknown) => console.warn(`journal: ${wordsOf(error)}`));
       const queued = new Map((await this.#dayone.queued()).map((item) => [item.id, item]));
       for (const each of sending) {
@@ -260,6 +285,33 @@ export class Journal {
     } catch (error) {
       console.warn(`journal: ${wordsOf(error)}`);
     }
+  }
+
+  // Gives a page to Day One's tool. One it cannot take stays here, with the
+  // reason, and is tried again.
+  async #hand(each: Page): Promise<void> {
+    try {
+      const { tag, heading } = this.#store.config?.daily ?? {};
+      const journal = await this.#journal();
+      const { id, day, began, text, response } = each;
+      // The words matter most: a book that has gone since leaves them to be
+      // saved without it.
+      const passage = heading || response ? (await this.#daily.info(day)).passage : null;
+      const outbox = await this.#dayone.write({
+        id,
+        journal,
+        at: began,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        text,
+        ...(passage?.title ? { title: passage.title } : {}),
+        ...(passage && response ? { passage } : {}),
+        ...(tag ? { tag } : {}),
+      });
+      Object.assign(each, { state: "waiting", until: null, outbox, problem: null });
+    } catch (error) {
+      each.problem = wordsOf(error);
+    }
+    await this.#write();
   }
 
   async #guard(action: () => Promise<void>): Promise<Outcome> {

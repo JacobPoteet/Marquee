@@ -18,7 +18,7 @@ afterEach(() => {
   for (const journal of open.splice(0)) journal.close();
 });
 
-async function setup({ text = yaml, fake = {} as Fake, own = true } = {}) {
+async function setup({ text = yaml, fake = {} as Fake, own = true, hold = 0 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "marquee-journal-"));
   const path = join(dir, "dashboard.yaml");
   writeFileSync(path, text);
@@ -29,13 +29,14 @@ async function setup({ text = yaml, fake = {} as Fake, own = true } = {}) {
   const store = new ConfigStore(path, {});
   await store.reload();
   const daily = new Daily(store);
+  const clock = { now: Date.parse("2026-07-04T11:30:00Z") };
   const start = () => {
-    const journal = new Journal(store, daily, { own, dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), proofreader: new Proofreader(claude({ ...process.env, MARQUEE_CLAUDE: join(import.meta.dirname, "fake-claude.ts"), CLAUDE_CONFIG_DIR: dir })), now: () => Date.parse("2026-07-04T11:30:00Z") });
+    const journal = new Journal(store, daily, { own, dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), proofreader: new Proofreader(claude({ ...process.env, MARQUEE_CLAUDE: join(import.meta.dirname, "fake-claude.ts"), CLAUDE_CONFIG_DIR: dir })), now: () => clock.now, hold });
     open.push(journal);
     return journal;
   };
   const kept = () => JSON.parse(readFileSync(join(dir, "journal.json"), "utf8")) as { pages: { text: string; state: string }[] };
-  return { dir, store, daily, journal: start(), start, pretend, told, kept };
+  return { dir, store, daily, clock, journal: start(), start, pretend, told, kept };
 }
 
 describe("the journal", () => {
@@ -52,7 +53,7 @@ describe("the journal", () => {
     const { journal, told, kept } = await setup();
     await journal.keep(DAY, "The fog lifted.\nThen the birds.");
     expect(await journal.save(DAY)).toEqual({ ok: true });
-    expect(kept().pages[0]).toMatchObject({ state: "waiting", text: "The fog lifted.\nThen the birds." });
+    expect(kept().pages[0]).toMatchObject({ state: "held", text: "The fog lifted.\nThen the birds." });
     await journal.idle();
     expect(Object.values(told().entries!)).toEqual([{ journal: "j1", date: "2026-07-04T11:30:00.000Z", zone: expect.any(String), tag: "morning", body: "The fog lifted.  \nThen the birds." }]);
     expect(await journal.info(DAY)).toMatchObject({ text: "", sent: { state: "there", words: 6 } });
@@ -71,12 +72,79 @@ describe("the journal", () => {
       await journal.keep(DAY, "The fog lifted");
       return JSON.stringify({ outbox_id: "o1" });
     };
-    const journal = new Journal(store, daily, { dayone: new DayOne(run) });
+    const journal = new Journal(store, daily, { dayone: new DayOne(run), hold: 0 });
     await journal.keep(DAY, "The fog");
     expect(await journal.save(DAY)).toEqual({ ok: true });
     await journal.idle();
     expect(sent).toEqual(["The fog"]);
     expect(await journal.info(DAY)).toMatchObject({ text: "The fog lifted", sent: { state: "there", words: 2 } });
+  });
+
+  it("holds a saved page back, so it can be opened again and saved as the same one entry", async () => {
+    const { journal, clock, start, told, kept } = await setup({ hold: 60_000 });
+    await journal.keep(DAY, "The fog lif");
+    await journal.save(DAY);
+    await journal.idle();
+    expect(await journal.info(DAY)).toMatchObject({ text: "", sent: { state: "held", words: 3 } });
+    expect(told().entries ?? {}).toEqual({});
+    // A restart does not hurry it along.
+    const again = start();
+    await again.start();
+    await again.idle();
+    expect(told().entries ?? {}).toEqual({});
+    expect(await again.reopen(DAY)).toEqual({ ok: true });
+    expect(await again.info(DAY)).toMatchObject({ text: "The fog lif", sent: null });
+    clock.now += 120_000;
+    await again.keep(DAY, "The fog lifted");
+    await again.save(DAY);
+    clock.now += 60_000;
+    // The next start sends what came due while Marquee was closed.
+    const later = start();
+    await later.start();
+    await later.idle();
+    expect(Object.values(told().entries!)).toMatchObject([{ date: "2026-07-04T11:30:00.000Z", body: "The fog lifted" }]);
+    expect(kept().pages).toMatchObject([{ state: "there", text: "" }]);
+  });
+
+  it("sends a held page by itself when its time comes", async () => {
+    const { daily, store, dir, told } = await setup();
+    const journal = new Journal(store, daily, { dayone: new DayOne(runner({ ...process.env, MARQUEE_DAYONE: join(import.meta.dirname, "fake-dayone.ts"), DAYONE_CONFIG_DIR: dir })), hold: 50 });
+    open.push(journal);
+    await journal.keep(DAY, "Off it goes");
+    await journal.save(DAY);
+    await expect.poll(async () => (await journal.info(DAY)).sent?.state, { timeout: 10_000 }).toBe("there");
+    expect(told().sent).toHaveLength(1);
+  }, 15_000);
+
+  it("does not open a page Day One may have, or one over another already begun", async () => {
+    const { journal, clock } = await setup({ hold: 60_000 });
+    await journal.keep(DAY, "First");
+    await journal.save(DAY);
+    await journal.keep(DAY, "Second");
+    expect(await journal.reopen(DAY)).toMatchObject({ ok: false });
+    expect(await journal.info(DAY)).toMatchObject({ text: "Second" });
+    await journal.keep(DAY, "");
+    clock.now += 60_000;
+    expect(await journal.reopen(DAY)).toEqual({ ok: false, error: expect.stringContaining("on its way") });
+  });
+
+  it("keeps a held page Day One's tool cannot take when its time comes, with the reason", async () => {
+    const { journal, clock, start, pretend, kept, told } = await setup({ hold: 60_000 });
+    await journal.keep(DAY, "Still mine");
+    await journal.save(DAY);
+    pretend({ signedOut: true });
+    clock.now += 60_000;
+    const later = start();
+    await later.start();
+    await later.idle();
+    expect((await later.info(DAY)).sent).toMatchObject({ state: "waiting", problem: expect.stringContaining("dayone setup") });
+    expect(kept().pages[0]!.text).toBe("Still mine");
+    pretend({ signedOut: false });
+    const again = start();
+    await again.start();
+    await again.idle();
+    expect((await again.info(DAY)).sent?.state).toBe("there");
+    expect(Object.keys(told().entries!)).toHaveLength(1);
   });
 
   it("heads the entry with the passage's title, unless told not to", async () => {

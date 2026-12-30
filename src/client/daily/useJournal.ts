@@ -26,15 +26,18 @@ export type JournalApi = {
   // True once the page is safe with Day One's tool on this PC.
   save: () => Promise<boolean>;
   retry: () => void;
+  // Opens the page just saved again, with `typed` after its last word. If it
+  // has gone to Day One by now, `typed` begins the next page. True once there
+  // is a page to go on with, for the first to ask.
+  reopen: (typed?: string) => Promise<boolean>;
   // An earlier day's words that were never saved.
   saveLeft: (day: string) => void;
 };
 
 const KEEP_MS = 500;
 const AGAIN_MS = 4000;
-// How often to ask while a page is on its way, and while it waits.
-const SENDING_MS = 1200;
-const WAITING_MS = 30_000;
+// How often to ask after a page, by where it has got to.
+const ASK_MS = { held: 5000, sending: 1200, waiting: 30_000 };
 // A request that outlives its page may carry no more than 64 KB.
 const LAST_GASP = 60_000;
 const LOST = "Marquee is not answering. Your words are still on this screen";
@@ -48,6 +51,8 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
   const unkept = useRef<{ day: string; text: string; response: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flight = useRef<Promise<void>>(Promise.resolve());
+  // Typed while a saved page is being opened again, which has no field yet.
+  const early = useRef<string | null>(null);
 
   const flush = useCallback(function flush(last = false): Promise<void> {
     if (timer.current) clearTimeout(timer.current);
@@ -114,8 +119,8 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
   // Follow a page on its way.
   const state = info?.sent?.state;
   useEffect(() => {
-    if (!on || !day || (state !== "sending" && state !== "waiting")) return;
-    const id = setInterval(() => void look(day).then((next) => next && setInfo((current) => (current?.day === day ? { ...current, sent: next.sent } : current))), state === "sending" ? SENDING_MS : WAITING_MS);
+    if (!on || !day || !state || !(state in ASK_MS)) return;
+    const id = setInterval(() => void look(day).then((next) => next && setInfo((current) => (current?.day === day ? { ...current, sent: next.sent } : current))), ASK_MS[state as keyof typeof ASK_MS]);
     return () => clearInterval(id);
   }, [on, day, state, look]);
 
@@ -155,6 +160,26 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
     [day, flush, proofread],
   );
 
+  const reopen = useCallback(
+    async (typed = "") => {
+      if (early.current !== null) {
+        early.current += typed;
+        return false;
+      }
+      if (!day) return false;
+      early.current = typed;
+      await flush();
+      const { error, info: next } = await send("reopen", { day });
+      const more = early.current;
+      early.current = null;
+      if (next) setInfo((current) => ({ ...next, left: current?.left ?? next.left }));
+      if (more) keep((next?.text ?? "") + more, next?.response ?? false);
+      setProblem(error && !more ? error : null);
+      return next !== null || more !== "";
+    },
+    [day, flush, keep],
+  );
+
   if (!on || !info || info.day !== day) return null;
   return {
     text: info.text,
@@ -169,6 +194,7 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
     respond: (response) => keep(info.text, response),
     save: () => step("save", info.day),
     retry: () => void step("retry", info.day),
+    reopen,
     saveLeft: (which) => void step("save", which).then((ok) => ok && setInfo((current) => current && { ...current, left: current.left.filter((each) => each.day !== which) })),
   };
 }
@@ -183,7 +209,7 @@ async function correct(day: string): Promise<Proof | null> {
   }
 }
 
-async function send(what: "keep" | "save" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
+async function send(what: "keep" | "save" | "reopen" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
   try {
     const response = await fetch(`/api/journal/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
     const answer = (await response.json()) as { error?: string };
