@@ -8,6 +8,7 @@ import { join } from "node:path";
 // fake-dayone.json in that folder holds what it knows, and what to pretend:
 // `offline`, `refuses`, `signedOut`, and `slow` in ms.
 
+// `tag` holds every tag, with commas between.
 // `more` is whatever else the real tool would hold of an entry, such as its
 // richTextJSON, moments or isAllDay.
 type Entry = { journal: string; date: string; zone: string; tag: string | null; body: string; more?: Record<string, unknown> };
@@ -56,7 +57,7 @@ switch (`${args[0]} ${args[1] ?? ""}`.trim()) {
     const journal = flag("--journal-id")!;
     const body = readFileSync(0, "utf8");
     if (!body.trim()) stop("entry body cannot be empty");
-    state.entries[id] = { journal, date: flag("--date")!, zone: flag("--time-zone")!, tag: flag("--tag"), body };
+    state.entries[id] = { journal, date: flag("--date")!, zone: flag("--time-zone")!, tag: args.filter((arg) => arg.startsWith("--tag=")).map((arg) => arg.slice(6)).join(", ") || null, body };
     const outbox = `entry:${journal}:${id}`;
     state.queue = [...state.queue.filter((item) => item.id !== outbox), { id: outbox, status: "pending", last_error: null }];
     keep();
@@ -92,7 +93,7 @@ switch (`${args[0]} ${args[1] ?? ""}`.trim()) {
 
 function whole(id: string) {
   const { date, zone, tag, body, more } = state.entries[id]!;
-  return { id, date: Date.parse(date), timeZone: zone, isAllDay: false, tags: tag ? [tag] : [], moments: [], body, ...more };
+  return { id, date: Date.parse(date), timeZone: zone, isAllDay: false, tags: tag?.split(", ") ?? [], moments: [], body, ...more };
 }
 
 function read(): Partial<State> {

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
-import type { Passage, Run as Words } from "../shared/daily.ts";
+import { dateOf, type Passage, type Run as Words } from "../shared/daily.ts";
 import type { DayOneJournal, EntryBlock, EntryMedia } from "../shared/journal.ts";
 import { blocksOf, wordsWritten } from "./entry-text.ts";
 import { launch, passEnv, type Ran } from "./program.ts";
@@ -35,8 +35,10 @@ const PAGE = 500;
 
 export type Run = (args: string[], options?: { input?: string; timeout?: number }) => Promise<string>;
 
+// The book a quoted passage is from, and the day it stands under there.
+export type Origin = { title: string; author: string | null; day: string };
 // `title` heads the entry and `passage` is quoted under the words.
-export type Entry = { id: string; journal: string; at: string; zone: string; text: string; tag?: string; title?: string; passage?: Passage };
+export type Entry = { id: string; journal: string; at: string; zone: string; text: string; tags?: string[]; title?: string; passage?: Passage; origin?: Origin };
 export type Queued = { id: string; status: string; problem: string | null };
 
 // A journal as chosen in Day One: `concealed` ones show nothing of themselves,
@@ -113,7 +115,7 @@ export class DayOne {
   // id again before it is sent replaces it, so a retry never makes two.
   async write(entry: Entry): Promise<string> {
     const args = ["entry", "write", "--journal-id", entry.journal, "--entry-id", entry.id, "--date", entry.at, "--time-zone", entry.zone, "--body-stdin"];
-    if (entry.tag) args.push(`--tag=${entry.tag}`);
+    for (const tag of entry.tags ?? []) args.push(`--tag=${tag}`);
     return read(written, await this.#run(args, { input: bodyOf(entry) })).outbox_id;
   }
 
@@ -144,16 +146,19 @@ export function named<J extends DayOneJournal>(all: readonly J[], wanted: string
   return found;
 }
 
-function bodyOf({ title, text, passage }: Entry): string {
-  return [title && `# ${plain(title.replace(/\s+/g, " ").trim())}`, markdownOf(text), passage && quoteOf(passage)].filter(Boolean).join("\n\n");
+function bodyOf({ title, text, passage, origin }: Entry): string {
+  return [title && `# ${plain(title.replace(/\s+/g, " ").trim())}`, markdownOf(text), passage && quoteOf(passage, origin)].filter(Boolean).join("\n\n");
 }
 
-// The passage as one block quote, in the order the daily page shows it. Its
-// title is left out, since it heads the entry.
-export function quoteOf({ epigraph, source, body }: Passage): string {
+// The passage as one block quote, in the order the daily page shows it, under
+// its title and the book it is from. Those stand inside the quote so that they
+// never count as words someone wrote.
+export function quoteOf({ title, epigraph, source, body }: Passage, origin?: Origin): string {
   const blocks = [...epigraph.map((runs) => ({ kind: "text", runs })), { kind: "text", runs: source }, ...body];
-  let quote = "";
-  let before = "";
+  const named = title.replace(/\s+/g, " ").trim();
+  const head = [named && `**${plain(named)}**`, origin && fromOf(origin)].filter(Boolean).join("  \n> ");
+  let quote = head && `> ${head}`;
+  let before = head && "text";
   for (const { kind, runs } of blocks) {
     const words = runsOf(runs);
     if (!words) continue;
@@ -164,6 +169,19 @@ export function quoteOf({ epigraph, source, body }: Passage): string {
     before = kind;
   }
   return quote;
+}
+
+// "From The Daily Stoic by Ryan Holiday, July 4".
+function fromOf({ title, author, day }: Origin): string {
+  const date = dateOf(day).toLocaleDateString("en", { month: "long", day: "numeric" });
+  return `From *${plain(title)}*${author ? ` by ${plain(author)}` : ""}, ${date}`;
+}
+
+// A tag for answers to a book's passages, from its name: "The Daily Dad: 366
+// Meditations" gives dailydad.
+export function tagOf(title: string): string | null {
+  const words = title.toLowerCase().split(/[:(]/)[0]!.replace(/['’]/g, "").match(/[\p{L}\p{N}]+/gu) ?? [];
+  return (words.length > 1 && /^(the|an?)$/.test(words[0]!) ? words.slice(1) : words).join("") || null;
 }
 
 function runsOf(runs: readonly Words[]): string {
