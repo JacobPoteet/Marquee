@@ -8,7 +8,7 @@ import { habitsOn, useTicks } from "../../widgets/habits/useHabits.ts";
 import { dayCount } from "../../widgets/habits/words.ts";
 import type { EditApi } from "../useEdit.ts";
 import { CALM, lessMotion, Soft, useQuiet } from "./calm.tsx";
-import { doneShare, isDone, MEND_LEAD, mendGap, timerWords, type Timer } from "./rules.ts";
+import { countsUp, doneShare, isPaused, MEND_LEAD, mendGap, timerWords, type Timer } from "./rules.ts";
 import type { DailyApi } from "./useDaily.ts";
 import { Trouble } from "./Trouble.tsx";
 import { falloff, sunAt } from "./sun.ts";
@@ -48,9 +48,11 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
   const now = useNow(250, true);
   // Pressed Save, and the answer is on its way.
   const [saving, setSaving] = useState(false);
-  const done = timer !== null && isDone(timer, now);
-  const quiet = useQuiet(done);
+  const done = timer !== null && timer.rung;
   const typed = journal !== null && journal.text !== "";
+  // With a page on the screen the end of the time brings nothing back: the
+  // words may be only resting.
+  const quiet = useQuiet(done && !typed);
   const kept = journal !== null && journal.sent !== null && !typed && (saving || timer?.saved === true);
   const mode = kept ? "kept" : typed || journal?.response ? "ink" : "blank";
 
@@ -122,7 +124,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
         ? { key: "again", words: "Try again", go: journal.retry, off: journal.busy }
         : held && unread
           ? { key: "check", words: "Check again", title: "Have Claude check the page now", go: () => void recheck(), off: journal.busy, or: { words: "Send as is", title: "Send it to Day One now, as you typed it", go: journal.sendNow } }
-          : done
+          : done || countsUp(timer)
             ? { key: "wall", words: "Open the wall", go: daily.leave, off: false }
             : null;
 
@@ -195,16 +197,16 @@ const Icon = ({ d }: { d: string }) => (
   </svg>
 );
 
-// The time left, which is also what pauses it, and once it is up adds five
-// more minutes.
+// The time left, which is also what pauses it. Once it is up, a press goes on
+// and the time counts up from there.
 function Time({ timer, now, done, onPause, onMore }: { timer: Timer; now: number; done: boolean; onPause: () => void; onMore: () => void }) {
-  const paused = timer.endsAt === null;
+  const paused = isPaused(timer);
   const words = paused ? "Paused" : timerWords(timer, now);
-  const does = done ? "5 more minutes" : paused ? "Carry on" : "Pause";
+  const does = done ? "Keep going" : paused ? "Carry on" : "Pause";
   return (
-    <button type="button" className="dp-time" aria-label={`${words}. ${does}`} onClick={done ? onMore : onPause}>
+    <button type="button" className={`dp-time${done ? " is-up" : ""}`} aria-label={`${words}. ${does}`} onClick={done ? onMore : onPause}>
       <Soft>{words}</Soft>
-      <span className="dp-does">{done ? "+5" : <Icon d={paused ? "M8 5.5v13l10.5-6.5z" : "M9 6v12M15 6v12"} />}</span>
+      <span className="dp-does">{done ? does : <Icon d={paused ? "M8 5.5v13l10.5-6.5z" : "M9 6v12M15 6v12"} />}</span>
     </button>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "../../widgets/calendar/schema.ts";
 import type { WeatherData } from "../../widgets/weather/location.ts";
-import { agendaOf, doneShare, extendTimer, isDone, leftOf, mendGap, mendTime, newTimer, opensPage, outsideLines, pauseTimer, timeOf, timerWords } from "./rules.ts";
+import { agendaOf, doneShare, endTimer, isOut, keepGoing, leftOf, mayRing, mendGap, mendTime, newTimer, opensPage, outsideLines, pauseTimer, ringTimer, timeOf, timerWords } from "./rules.ts";
 
 const at = (hour: number, minute = 0, day = 12) => new Date(2026, 0, day, hour, minute).getTime();
 const MIN = 60_000;
@@ -26,11 +26,13 @@ describe("the writing timer", () => {
     expect(timerWords(timer, 0)).toBe("10 minutes left");
     expect(timerWords(timer, 1)).toBe("10 minutes left");
     expect(timerWords(timer, 9 * MIN)).toBe("Last minute");
-    expect(timerWords(timer, 10 * MIN)).toBe("That’s 10 minutes");
-    expect(isDone(timer, 10 * MIN - 1)).toBe(false);
+    // The screen says so only once it has rung.
+    expect(timerWords(timer, 11 * MIN)).toBe("Last minute");
+    expect(timerWords(ringTimer(timer, 0), 99 * MIN)).toBe("That’s 10 minutes");
+    expect(isOut(timer, 10 * MIN - 1)).toBe(false);
     expect(doneShare(timer, 5 * MIN)).toBe(0.5);
     // Long after, say once the PC wakes.
-    expect(isDone(timer, 500 * MIN)).toBe(true);
+    expect(isOut(timer, 500 * MIN)).toBe(true);
     expect(doneShare(timer, 500 * MIN)).toBe(1);
   });
 
@@ -41,15 +43,40 @@ describe("the writing timer", () => {
     expect(leftOf(on, 101 * MIN)).toBe(5 * MIN);
   });
 
-  it("takes five more, running, paused or done", () => {
-    const timer = newTimer(10, 0);
-    expect(extendTimer(timer, 5, 4 * MIN)).toMatchObject({ minutes: 15, endsAt: 15 * MIN });
-    expect(leftOf(extendTimer(pauseTimer(timer, 4 * MIN), 5, 50 * MIN), 60 * MIN)).toBe(11 * MIN);
-    expect(extendTimer({ ...timer, rung: true }, 5, 20 * MIN)).toMatchObject({ minutes: 15, endsAt: 25 * MIN, rung: false });
+  it("waits for a pause in the typing to say the time is up", () => {
+    expect(mayRing(100_000, 109_000)).toBe(false);
+    expect(mayRing(100_000, 110_000)).toBe(true);
+    // Nothing typed at all.
+    expect(mayRing(0, 100_000)).toBe(true);
   });
 
-  it("forgets it was ended by saving once there is more to write", () => {
-    expect(extendTimer({ ...newTimer(10, 0), rung: true, saved: true }, 5, MIN)).not.toHaveProperty("saved");
+  it("counts up from the end, with what was typed past it, and never moves the sun back", () => {
+    const timer = newTimer(10, 0);
+    const rung = ringTimer(timer, 12 * MIN);
+    expect(timerWords(rung, 30 * MIN)).toBe("That’s 12 minutes");
+    // Gone for a while, then on.
+    const on = keepGoing(rung, 12 * MIN, 30 * MIN);
+    expect(timerWords(on, 30 * MIN)).toBe("12 minutes");
+    expect(timerWords(on, 90 * MIN)).toBe("72 minutes");
+    expect(isOut(on, 90 * MIN)).toBe(false);
+    expect(doneShare(on, 90 * MIN)).toBe(1);
+    // Typed on for three minutes before pressing it.
+    expect(timerWords(keepGoing(rung, 15 * MIN, 16 * MIN), 16 * MIN)).toBe("15 minutes");
+    const paused = pauseTimer(on, 40 * MIN);
+    expect(timerWords(paused, 80 * MIN)).toBe("22 minutes");
+    expect(timerWords(pauseTimer(paused, 80 * MIN), 81 * MIN)).toBe("23 minutes");
+  });
+
+  it("goes on after a save from what was written, and is done again at the next", () => {
+    const saved = endTimer(newTimer(10, 0), 4 * MIN);
+    expect(saved).toMatchObject({ rung: true, saved: true });
+    const on = keepGoing(saved, 4 * MIN, 5 * MIN);
+    expect(on).not.toHaveProperty("saved");
+    expect(timerWords(on, 7 * MIN)).toBe("6 minutes");
+    expect(timerWords(keepGoing(endTimer(newTimer(10, 0), 20_000), 0, MIN), MIN)).toBe("Under a minute");
+    const again = endTimer(on, 8 * MIN);
+    expect(again).toMatchObject({ rung: true, saved: true, written: 7 * MIN });
+    expect(again).not.toHaveProperty("since");
   });
 });
 

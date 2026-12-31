@@ -19,31 +19,68 @@ export function opensPage({ daily, seen, opened, now }: { daily: Pick<DailyConfi
 }
 
 /* The writing timer. It runs to a clock time, so a reload or a slow frame
-   never stretches it. */
+   never stretches it. Once its time is up, someone who wants to go on has it
+   count up from there, for as long as they like. */
 
 // `endsAt` is null while paused, when `left` holds what is left in ms.
-// `saved` says a saved page ended it, not the clock.
-export type Timer = { minutes: number; endsAt: number | null; left: number; rung: boolean; saved?: true };
+// `counted` says the time ran out and the day has its credit, and `rung` that
+// the screen has said so, which waits for a pause in the typing. `saved` says
+// a saved page ended it, not the clock. `written` is the ms written by the end.
+// Counting up, `written` is what came before `since`, null while paused.
+export type Timer = { minutes: number; endsAt: number | null; left: number; rung: boolean; counted?: true; saved?: true; written?: number; since?: number | null };
+
+// How long after the last key the screen may say the time is up.
+const STILL_MS = 10_000;
 
 export const newTimer = (minutes: number, now: number): Timer => ({ minutes, endsAt: now + minutes * MIN, left: 0, rung: false });
 export const leftOf = (timer: Timer, now: number): number => Math.max(0, timer.endsAt === null ? timer.left : timer.endsAt - now);
-export const isDone = (timer: Timer, now: number): boolean => leftOf(timer, now) === 0;
-export const doneShare = (timer: Timer, now: number): number => Math.min(1, Math.max(0, 1 - leftOf(timer, now) / (timer.minutes * MIN)));
+export const countsUp = (timer: Timer): boolean => timer.since !== undefined;
+export const isPaused = (timer: Timer): boolean => (countsUp(timer) ? timer.since === null : timer.endsAt === null);
+// The time ran out, whether or not the screen has said so.
+export const isOut = (timer: Timer, now: number): boolean => !countsUp(timer) && leftOf(timer, now) === 0;
+export const mayRing = (typedAt: number, now: number): boolean => now - typedAt >= STILL_MS;
+// The sun stays where it set while the time counts up.
+export const doneShare = (timer: Timer, now: number): number => (countsUp(timer) ? 1 : Math.min(1, Math.max(0, 1 - leftOf(timer, now) / (timer.minutes * MIN))));
+
+export function writtenOf(timer: Timer, now: number): number {
+  if (timer.since != null) return (timer.written ?? 0) + now - timer.since;
+  return timer.written ?? timer.minutes * MIN - (timer.endsAt === null ? timer.left : timer.endsAt - now);
+}
 
 export function pauseTimer(timer: Timer, now: number): Timer {
+  if (countsUp(timer)) return { ...timer, written: writtenOf(timer, now), since: timer.since === null ? now : null };
   return timer.endsAt === null ? { ...timer, endsAt: now + timer.left, left: 0 } : { ...timer, endsAt: null, left: leftOf(timer, now) };
 }
 
-export function extendTimer(timer: Timer, minutes: number, now: number): Timer {
-  const left = leftOf(timer, now) + minutes * MIN;
-  const paused = timer.endsAt === null;
-  return { minutes: timer.minutes + minutes, endsAt: paused ? null : now + left, left: paused ? left : 0, rung: false };
+// The time is up and the screen says so. Typing past the end was writing too;
+// a PC that slept past it was not.
+export function ringTimer(timer: Timer, typedAt: number): Timer {
+  return { ...timer, rung: true, written: writtenOf(timer, Math.max(timer.endsAt ?? 0, typedAt)) };
 }
 
+// A saved page ends it, however long was left.
+export function endTimer(timer: Timer, now: number): Timer {
+  const { since: _since, ...rest } = timer;
+  return { ...rest, endsAt: now, left: 0, rung: true, saved: true, written: writtenOf(timer, now) };
+}
+
+// On from the end, counting up. What was typed since the screen said the time
+// was up counts too.
+export function keepGoing(timer: Timer, typedAt: number, now: number): Timer {
+  if (countsUp(timer)) return timer.since === null ? pauseTimer(timer, now) : timer;
+  const { saved, ...rest } = timer;
+  const written = saved || !timer.rung ? writtenOf(timer, now) : ringTimer({ ...timer, written: undefined }, typedAt).written;
+  return { ...rest, rung: false, written, since: now };
+}
+
+const minutesOf = (count: number) => (count === 0 ? "Under a minute" : count === 1 ? "1 minute" : `${count} minutes`);
+
 export function timerWords(timer: Timer, now: number): string {
+  const written = Math.floor(writtenOf(timer, now) / MIN);
+  if (countsUp(timer)) return minutesOf(written);
+  if (timer.rung) return written === 1 ? "That’s a minute" : `That’s ${written} minutes`;
   const minutes = Math.ceil(leftOf(timer, now) / MIN);
-  if (minutes === 0) return timer.minutes === 1 ? "That’s a minute" : `That’s ${timer.minutes} minutes`;
-  return minutes === 1 ? "Last minute" : `${minutes} minutes left`;
+  return minutes <= 1 ? "Last minute" : `${minutes} minutes left`;
 }
 
 /* The day in words. */

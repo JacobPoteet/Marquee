@@ -611,6 +611,8 @@
    saved the sun goes down into it. */
 .dp-dusk { opacity: 0; transition: opacity 5s ease; }
 .dp-writing.is-done .dp-dusk { opacity: 1; }
+/* Hardly there, and slow, over words someone may go on with. */
+.dp-writing.is-ink.is-done .dp-dusk { opacity: 0.25; transition-duration: 14s; }
 .dp-writing.is-kept .dp-sun-in { transform: translateY(48px); }
 .dp-writing.is-kept :is(.dp-air, .dp-corona, .dp-low) { opacity: 0; transition-delay: 3s; }
 
@@ -904,12 +906,19 @@
   transition: opacity 0.9s ease;
 }
 
+/* The time is up, and the way on is in words. */
+.dp-time.is-up { padding: 0 1.6rem; }
+.is-up .dp-does { position: static; display: inline-block; margin-left: 1.1rem; }
+
 .dp-time:is(:hover, :focus-visible) .dp-does { opacity: 1; }
 
 /* Left alone, everything but the words goes. A hand on the mouse brings it back. */
 :is(.is-quiet, .is-proofing) :is(.dp-back, .dp-does, .dp-next, .dp-response) { opacity: 0; pointer-events: none; transition-duration: 1.8s; }
 .dp-next { transition: opacity 0.9s ease; }
 .is-ink.is-quiet .dp-time { opacity: 0.45; }
+/* On a page of words the end of the time shows only here. */
+.is-ink.is-done.is-quiet:not(.is-proofing) .dp-time { opacity: 0.6; }
+.is-ink.is-done.is-quiet:not(.is-proofing) .dp-does { opacity: 1; pointer-events: auto; }
 
 .dp.is-leaving .dp-writing > * { opacity: 0; animation: none; transition: opacity 0.7s ease; }
 .dp.is-leaving .dp-writing > .dp-veil { transition-duration: 1.1s; }
