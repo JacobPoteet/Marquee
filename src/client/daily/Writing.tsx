@@ -23,7 +23,8 @@ const INK: Variants = {
 
 // The writing screen: the day's title under a sun that crosses the sky once in
 // the time you gave yourself. It is for paper as it stands. With a Day One
-// journal set, the first key turns it into a page to type on.
+// journal set, the first key turns it into a page to type on, and so does
+// choosing to answer the passage, which is often settled while reading it.
 //
 // It stays bare. Each moment has at most one button in words, whatever else
 // can be done is an icon, and all of it goes while someone writes.
@@ -47,7 +48,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
   const quiet = useQuiet(done);
   const typed = journal !== null && journal.text !== "";
   const kept = journal !== null && journal.sent !== null && !typed && (saving || timer?.saved === true);
-  const mode = kept ? "kept" : typed ? "ink" : "blank";
+  const mode = kept ? "kept" : typed || journal?.response ? "ink" : "blank";
 
   const more = () => {
     setSaving(false);
@@ -104,7 +105,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
   const proof = journal?.proof ?? null;
   const next = proof
     ? null
-    : mode === "ink"
+    : typed && !kept
       ? { key: "save", words: "Save", title: "Save to Day One (Ctrl+Enter)", go: () => void save(), off: journal!.words === 0 || journal!.busy }
       : kept && journal.sent!.state === "refused"
         ? { key: "again", words: "Try again", go: journal.retry, off: journal.busy }
@@ -139,7 +140,8 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
             <motion.div key="ink" className="dp-ink" variants={INK} initial="away" animate="here" exit="gone">
               <div className="dp-title">
                 {title && <em className={journal?.response ? "is-heading" : undefined}>{title}</em>}
-                {typed && title && <Response journal={journal} />}
+                {/* With the time up and nothing begun, it was a page for a pen. */}
+                {journal && title && (mode === "ink" || !done) && <Response journal={journal} />}
               </div>
               {journal && <Ink journal={journal} onSave={() => void save()} />}
             </motion.div>
@@ -184,10 +186,15 @@ function Time({ timer, now, done, onPause, onMore }: { timer: Timer; now: number
 }
 
 // Makes this entry an answer to the passage. It sits by the title, since the
-// title is what it adds, and gives its name to whoever points at it.
+// title is what it adds, and gives its name to whoever points at it. Pressed
+// before the first word it opens the page, ready to type on.
 function Response({ journal }: { journal: JournalApi }) {
+  const press = () => {
+    journal.respond(!journal.response);
+    if (journal.text === "" && !journal.response) document.querySelector<HTMLTextAreaElement>(".dp-paper textarea")?.focus({ preventScroll: true });
+  };
   return (
-    <button type="button" role="switch" aria-checked={journal.response} aria-label="Passage Response: head this entry with the title and quote the passage at the end" className="dp-icon dp-response" disabled={journal.busy} onClick={() => journal.respond(!journal.response)}>
+    <button type="button" role="switch" aria-checked={journal.response} aria-label="Passage Response: head this entry with the title and quote the passage at the end" className="dp-icon dp-response" disabled={journal.busy} onClick={press}>
       <Icon d="M10 7.5c-3 .6-4.5 2.5-4.5 5.5v3.5H10V12.5H7.200M18.5 7.5c-3 .6-4.5 2.5-4.5 5.5v3.5h4.5V12.5h-2.800" />
       <span aria-hidden="true">Passage Response</span>
     </button>

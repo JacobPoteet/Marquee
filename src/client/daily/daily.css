@@ -691,10 +691,15 @@
   width: 2.8rem;
   height: 2.8rem;
   margin-top: -1.4rem;
+  transform-origin: 0 50%;
+  transition: background 0.35s ease, opacity 0.9s ease, color 0.5s ease, transform 1.6s var(--calm);
   opacity: 0.6;
   pointer-events: auto;
   animation: dp-fade 1.4s ease 1s backwards;
 }
+
+/* The size it has beside the small title, whatever the title's own. */
+.is-blank .dp-response { transform: scale(calc(1 / 1.5)); }
 
 .dp-response:is(:hover, :focus-visible) { opacity: 1; }
 .dp-response[aria-checked="true"] { color: #ffdca4; opacity: 1; }
@@ -1002,7 +1007,7 @@
   /* Too narrow to write under the arc, so the page goes below it. */
   .dp-sky { display: flex; flex-direction: column; align-items: center; }
   .dp-ink { position: relative; inset: auto; width: 84%; height: 44vh; margin-top: 2rem; }
-  .is-blank .dp-title { transform: none; }
+  .is-blank :is(.dp-title, .dp-response) { transform: none; }
   .is-blank .dp-paper textarea { padding-top: calc(46cqh - 0.75em); }
   .dp-prompt { position: relative; inset: auto; height: 44vh; margin-top: 2rem; }
 }
