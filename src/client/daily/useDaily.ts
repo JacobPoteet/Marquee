@@ -234,7 +234,8 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
       }
       if (bell && typedAt.current === 0 && now - timer.endsAt! < LATE_MS) chime();
       setTimer(ringTimer({ ...timer, counted: true }, typedAt.current));
-      setStage("writing");
+      // Someone typing who went back to read the passage again is left to it.
+      if (typedAt.current === 0) setStage("writing");
     }, 500);
     return () => clearInterval(id);
   }, [on, timer, bell, day, read, finished]);
@@ -273,7 +274,9 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
     }, [doneReading]),
     turn: useCallback((to) => {
       wakeSound();
-      setTimer((current) => (current?.rung ? null : current));
+      // A saved page is the end of it. Time that only ran out is still there
+      // to go on from, for someone back from reading the passage again.
+      setTimer((current) => (current?.saved ? null : current));
       setStage(to);
     }, []),
     pause: useCallback(() => {

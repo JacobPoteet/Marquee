@@ -23,6 +23,7 @@ export function Trouble({ words }: { words: string }) {
           <button type="button" className="dp-inline" title="Opens a terminal and runs claude auth login" onClick={() => void signIn()}>
             Sign in
           </button>
+          .
         </>
       )}
       {problem && ` ${problem}.`}

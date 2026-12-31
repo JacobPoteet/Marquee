@@ -151,14 +151,12 @@ function bodyOf({ title, text, passage, origin }: Entry): string {
 }
 
 // The passage as one block quote, in the order the daily page shows it, under
-// its title and the book it is from. Those stand inside the quote so that they
-// never count as words someone wrote.
-export function quoteOf({ title, epigraph, source, body }: Passage, origin?: Origin): string {
+// the book it is from. That stands inside the quote so that it never counts as
+// words someone wrote. The title is left out, since it heads the entry.
+export function quoteOf({ epigraph, source, body }: Passage, origin?: Origin): string {
   const blocks = [...epigraph.map((runs) => ({ kind: "text", runs })), { kind: "text", runs: source }, ...body];
-  const named = title.replace(/\s+/g, " ").trim();
-  const head = [named && `**${plain(named)}**`, origin && fromOf(origin)].filter(Boolean).join("  \n> ");
-  let quote = head && `> ${head}`;
-  let before = head && "text";
+  let quote = origin ? `> ${fromOf(origin)}` : "";
+  let before = origin ? "text" : "";
   for (const { kind, runs } of blocks) {
     const words = runsOf(runs);
     if (!words) continue;

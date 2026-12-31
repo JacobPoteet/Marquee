@@ -274,6 +274,7 @@ function Written({ journal }: { journal: JournalApi }) {
           <button type="button" disabled={busy} onClick={journal.sendNow}>
             send as is
           </button>
+          .
         </p>
       )}
       {proof && <p role="status">Claude is checking your page.</p>}

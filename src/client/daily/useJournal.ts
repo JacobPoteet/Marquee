@@ -154,6 +154,9 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
         }
       }
       const { error, info: next } = unkept.current ? { error: LOST, info: null } : await send(what, { day: which });
+      // Only the day on the page can be checked again, so an earlier one has
+      // nothing to wait for.
+      if (what === "save" && which !== day && read?.problem && !error) await send("send", { day: which });
       // The day's own page says so itself, for as long as it is shown.
       setProblem(error ?? (read?.problem && which !== day ? `Saved as you typed it. ${read.problem}` : null));
       if (next && which === day) setInfo((current) => ({ ...next, left: current?.left ?? next.left }));
