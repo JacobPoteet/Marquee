@@ -659,6 +659,10 @@
   flex: none;
   align-self: center;
   max-width: 100%;
+  font-family: var(--font-serif);
+  font-size: 1.95rem;
+  line-height: 1.15;
+  text-wrap: balance;
   transform-origin: 50% 0;
   transition: transform 1.6s var(--calm);
   pointer-events: none;
@@ -667,11 +671,6 @@
 .is-blank .dp-title { transform: translateY(calc(20cqw - 126%)) scale(1.5); }
 
 .dp-title em {
-  display: block;
-  font-family: var(--font-serif);
-  font-size: 1.95rem;
-  line-height: 1.15;
-  text-wrap: balance;
   opacity: 0.75;
   transition: opacity 1.4s ease;
 }
@@ -684,9 +683,12 @@
 .dp-title em.is-heading { opacity: 1; }
 .is-ink.is-quiet .dp-title em.is-heading { opacity: 0.6; }
 
+/* The end of the title's last line, taking no room there. */
+.dp-tail { position: relative; display: inline-block; width: 0; height: 1lh; vertical-align: top; }
+
 .dp-response {
   position: absolute;
-  left: calc(100% + 0.6rem);
+  left: 0.6rem;
   top: 50%;
   width: 2.8rem;
   height: 2.8rem;

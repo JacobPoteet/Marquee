@@ -141,7 +141,11 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
               <div className="dp-title">
                 {title && <em className={journal?.response ? "is-heading" : undefined}>{title}</em>}
                 {/* With the time up and nothing begun, it was a page for a pen. */}
-                {journal && title && (mode === "ink" || !done) && <Response journal={journal} />}
+                {journal && title && (mode === "ink" || !done) && (
+                  <span className="dp-tail">
+                    <Response journal={journal} />
+                  </span>
+                )}
               </div>
               {journal && <Ink journal={journal} onSave={() => void save()} />}
             </motion.div>
