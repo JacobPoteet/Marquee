@@ -35,7 +35,8 @@ const INK: Variants = {
 //
 // With `daily.proofread` on, Save first has Claude read the page. Light passes
 // down the words meanwhile, and each correction lands where it belongs before
-// the page lifts off.
+// the page lifts off. When Claude cannot, because it is signed out, say, the
+// page is saved as typed and waits an hour for another try.
 
 type Props = { daily: DailyApi; config: DashboardConfig; states: WidgetStates; edit: EditApi; journal: JournalApi | null };
 
@@ -55,6 +56,12 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
     daily.more();
   };
   const held = kept && journal.sent!.state === "held";
+  const unread = kept ? journal.sent!.unread : null;
+  const recheck = async () => {
+    // Said first, as in `save`. The time stays as it is: nobody writes more.
+    setSaving(true);
+    await journal!.recheck();
+  };
   const reopen = async (typed?: string) => {
     if (await journal!.reopen(typed)) more();
   };
@@ -109,9 +116,11 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
       ? { key: "save", words: "Save", title: "Save to Day One (Ctrl+Enter)", go: () => void save(), off: journal!.words === 0 || journal!.busy }
       : kept && journal.sent!.state === "refused"
         ? { key: "again", words: "Try again", go: journal.retry, off: journal.busy }
-        : done
-          ? { key: "wall", words: "Open the wall", go: daily.leave, off: false }
-          : null;
+        : held && unread
+          ? { key: "check", words: "Check again", title: "Have Claude check the page now", go: () => void recheck(), off: journal.busy }
+          : done
+            ? { key: "wall", words: "Open the wall", go: daily.leave, off: false }
+            : null;
 
   return (
     <div className={`dp-writing is-${mode}${done ? " is-done" : ""}${quiet ? " is-quiet" : ""}${proof ? " is-proofing" : ""}`} role="region" aria-label="Writing" onMouseDown={onPress}>
@@ -154,7 +163,7 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
       </div>
       <div className="dp-foot">
         {!kept && <Time timer={timer} now={now} done={done} onPause={daily.pause} onMore={more} />}
-        <div className="dp-word">{journal?.problem ? <p role="alert">{journal.problem}.</p> : done && !typed && habits && <Kept data={habits} edit={edit} />}</div>
+        <div className="dp-word">{journal?.problem ? <p role="alert">{journal.problem}.</p> : unread ? <p role="status">{held ? unread : `Saved as you typed it. ${unread}`}.</p> : done && !typed && habits && <Kept data={habits} edit={edit} />}</div>
         <div className="dp-next">
           <AnimatePresence mode="wait" initial={false}>
             {next && (
@@ -205,8 +214,9 @@ function Response({ journal }: { journal: JournalApi }) {
   );
 }
 
-function sentWords({ state, words, problem }: Sent): string {
+function sentWords({ state, words, problem, unread }: Sent): string {
   const count = wordCount(words);
+  if (state === "held" && unread) return `${count}, not checked yet. Day One gets them within the hour`;
   if (state === "there") return `${count}, in Day One`;
   if (state === "held" || state === "sending") return `${count}, on the way to Day One`;
   if (state === "waiting") return problem ? `${count}, safe on this PC. ${problem}` : `${count}, safe on this PC until Day One can be reached`;

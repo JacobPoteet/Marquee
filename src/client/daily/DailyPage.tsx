@@ -246,12 +246,13 @@ function BigClock({ now, hour12, here }: { now: number; hour12: boolean; here: b
 // How much larger the time stands in the middle; daily.css has it too.
 const SCALE = 1.7;
 
-/* Writing that has not reached Day One and needs someone to know. */
+/* Writing that needs someone before it goes to Day One, or never got there. */
 
 function Written({ journal }: { journal: JournalApi }) {
-  const { sent, left, busy, problem } = journal;
+  const { sent, left, busy, problem, proof } = journal;
   const refused = sent?.state === "refused";
-  if (!refused && left.length === 0 && !problem) return null;
+  const unread = sent?.state === "held" ? sent.unread : null;
+  if (!refused && !unread && !proof && left.length === 0 && !problem) return null;
   return (
     <div className="dp-written">
       {refused && (
@@ -262,6 +263,15 @@ function Written({ journal }: { journal: JournalApi }) {
           </button>
         </p>
       )}
+      {unread && (
+        <p>
+          Your {wordCount(sent!.words)} are not checked yet. {unread}.{" "}
+          <button type="button" disabled={busy} onClick={() => void journal.recheck()}>
+            Check again
+          </button>
+        </p>
+      )}
+      {proof && <p role="status">Claude is checking your page.</p>}
       {left.map((each) => (
         <p key={each.day}>
           {dateOf(each.day).toLocaleDateString([], { weekday: "long" })}’s {wordCount(each.words)} were never saved.{" "}

@@ -316,6 +316,45 @@ describe("the journal", () => {
     expect(await reading).toEqual({ text: "More cofee please", changes: [], problem: null });
   });
 
+  it("holds a page Claude could not check for longer, so it can be checked again, and sends it in the end", async () => {
+    const { journal, start, dir, clock, told } = await setup({ text: yaml.replace("tag: morning", "proofread: true"), hold: 30_000 });
+    const pretend = (what: object) => writeFileSync(join(dir, "fake-claude.json"), JSON.stringify(what));
+    pretend({ signedOut: true });
+    await journal.keep(DAY, "The cofee");
+    await journal.proof(DAY);
+    await journal.save(DAY);
+    clock.now += 50 * 60_000;
+    // Still there after a restart, with the reason.
+    const again = start();
+    await again.start();
+    await again.idle();
+    expect(await again.info(DAY)).toMatchObject({ sent: { state: "held", unread: expect.stringContaining("claude auth login") } });
+    expect(told().entries ?? {}).toEqual({});
+
+    // Signed in: checked, and held only as long as any other page.
+    pretend({});
+    expect(await again.reopen(DAY)).toEqual({ ok: true });
+    expect((await again.proof(DAY)).text).toBe("The coffee");
+    await again.save(DAY);
+    expect((await again.info(DAY)).sent).toMatchObject({ state: "held", unread: null });
+    clock.now += 31_000;
+    const later = start();
+    await later.start();
+    await later.idle();
+    expect(Object.values(told().entries!).map(({ body }) => body)).toEqual(["The coffee"]);
+
+    // Nobody came back to this one, and it goes as it was typed.
+    pretend({ signedOut: true });
+    await later.keep(DAY, "More cofee");
+    await later.proof(DAY);
+    await later.save(DAY);
+    clock.now += 61 * 60_000;
+    const last = start();
+    await last.start();
+    await last.idle();
+    expect(Object.values(told().entries!).map(({ body }) => body)).toContain("More cofee");
+  });
+
   it("offers an earlier day's words that were never saved", async () => {
     const { journal } = await setup();
     await journal.keep("2026-07-03", "Fell asleep here");

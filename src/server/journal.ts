@@ -19,6 +19,8 @@ import type { ConfigStore } from "./store.ts";
 //
 // The while is for someone who saved too soon. An entry goes to Day One once
 // and is never edited there, so a page can be opened again only before it goes.
+// One that Claude could not check waits longer, since signing in again or a
+// usage limit takes more than a moment. It still goes by itself in the end.
 
 const page = z.object({
   day: z.string().refine(isDay),
@@ -34,6 +36,8 @@ const page = z.object({
   // What Day One calls it while it waits to be sent.
   outbox: z.string().nullable(),
   problem: z.string().nullable(),
+  // Why Claude could not check it, when it was asked to.
+  unread: z.string().nullable().default(null),
 });
 const saved = z.object({ pages: z.array(page) });
 type Page = z.infer<typeof page>;
@@ -41,6 +45,7 @@ type Page = z.infer<typeof page>;
 const MIN = 60_000;
 // How long a saved page can be opened again.
 const HOLD_MS = 30_000;
+const UNREAD_HOLD_MS = 60 * MIN;
 // How long to wait before each new try, the last one from then on.
 const TRIES_MS = [MIN, 5 * MIN, 15 * MIN, 30 * MIN];
 // Days a page already in Day One is remembered, for the word count.
@@ -55,6 +60,7 @@ type Options = {
   proofreader?: Proofreader;
   now?: () => number;
   hold?: number;
+  unreadHold?: number;
   // Called once Day One's copy on this PC may hold a new entry.
   sent?: () => void;
 };
@@ -67,6 +73,7 @@ export class Journal {
   #proofreader: Proofreader;
   #now: () => number;
   #hold: number;
+  #unreadHold: number;
   #sent: () => void;
   #pages: Page[] = [];
   #loaded: Promise<void> | null = null;
@@ -78,7 +85,7 @@ export class Journal {
   #tries = 0;
   #timer: NodeJS.Timeout | null = null;
 
-  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now, hold = HOLD_MS, sent = () => undefined }: Options = {}) {
+  constructor(store: ConfigStore, daily: Daily, { own = true, dayone = new DayOne(), proofreader = new Proofreader(), now = Date.now, hold = HOLD_MS, unreadHold = UNREAD_HOLD_MS, sent = () => undefined }: Options = {}) {
     this.#store = store;
     this.#daily = daily;
     this.#own = own;
@@ -86,6 +93,7 @@ export class Journal {
     this.#proofreader = proofreader;
     this.#now = now;
     this.#hold = hold;
+    this.#unreadHold = unreadHold;
     this.#sent = sent;
   }
 
@@ -112,7 +120,7 @@ export class Journal {
       day,
       text: this.#draft(day)?.text ?? "",
       response: this.#draft(day)?.response ?? false,
-      sent: last ? { state: this.#stateOf(last), words: last.words, problem: last.problem } : null,
+      sent: last ? { state: this.#stateOf(last), words: last.words, problem: last.problem, unread: last.unread } : null,
       left: this.#pages.filter((each) => each.day < day && each.state === "draft").map(({ day, words }) => ({ day, words })),
     };
   }
@@ -133,10 +141,16 @@ export class Journal {
     const { proofread, proofread_prompt: prompt } = this.#store.config?.daily ?? {};
     const asTyped = (problem: string | null = null): Proof => ({ text: this.#draft(day)?.text ?? "", changes: [], problem });
     if (!this.#own || !proofread) return asTyped();
+    // The save that follows writes it down.
+    const note = (unread: string | null) => {
+      const draft = this.#draft(day);
+      if (draft) draft.unread = unread;
+    };
     try {
       await this.#load();
       const typed = this.#draft(day)?.text;
       if (!typed) return asTyped();
+      note(null);
       const { passage } = await this.#daily.info(day);
       const { text, changes } = await this.#proofreader.read(typed, prompt, passage ? printed(passage) : "");
       const draft = this.#draft(day);
@@ -146,7 +160,9 @@ export class Journal {
       await this.#write();
       return { text, changes, problem: null };
     } catch (error) {
-      return asTyped(error instanceof ProofError ? error.message : wordsOf(error));
+      const problem = error instanceof ProofError ? error.message : wordsOf(error);
+      note(problem);
+      return asTyped(problem);
     }
   }
 
@@ -163,7 +179,7 @@ export class Journal {
       if (!draft) throw new DayOneError("There is nothing to save yet");
       // Asked now, while there is someone here to put it right.
       await this.#journal();
-      Object.assign(draft, { state: "held", until: new Date(this.#now() + this.#hold).toISOString(), problem: null });
+      Object.assign(draft, { state: "held", until: new Date(this.#now() + (draft.unread ? this.#unreadHold : this.#hold)).toISOString(), problem: null });
       await this.#write();
       this.#tries = 0;
       void this.#send();
@@ -176,7 +192,7 @@ export class Journal {
       if (this.#draft(day)) throw new DayOneError("Another page is already begun");
       const last = this.#pages.filter((each) => each.day === day && this.#open(each)).at(-1);
       if (!last) throw new DayOneError("That page is already on its way to Day One");
-      Object.assign(last, { state: "draft", until: null });
+      Object.assign(last, { state: "draft", until: null, unread: null });
       await this.#write();
     });
   }
@@ -241,7 +257,7 @@ export class Journal {
     }
     const words = wordsIn(text);
     if (draft) Object.assign(draft, { text, words, response });
-    else this.#pages.push({ day, id: newId(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", until: null, outbox: null, problem: null });
+    else this.#pages.push({ day, id: newId(), began: new Date(this.#now()).toISOString(), text, response, words, state: "draft", until: null, outbox: null, problem: null, unread: null });
   }
 
   // One sync at a time, for everything that may go. What is still queued after
