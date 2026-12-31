@@ -8,6 +8,7 @@ import { Choice } from "../Choice.tsx";
 import { openSettings } from "../openSettings.ts";
 import type { EditApi } from "../useEdit.ts";
 import { BookButton } from "./BookButton.tsx";
+import { Trouble } from "./Trouble.tsx";
 
 // The settings window's Daily page tab. These settings belong to
 // the wall rather than this PC, so they go into dashboard.yaml.
@@ -224,7 +225,7 @@ function Prompt({ prompt, disabled, unlocked, onSet }: { prompt: string | undefi
       </label>
       {trouble && (
         <p className="sheet-error" role="alert">
-          {trouble}
+          <Trouble words={trouble} />
         </p>
       )}
       <textarea id={id} className="field" rows={9} maxLength={MAX_PROMPT} value={text} disabled={disabled} onChange={(event) => setText(event.target.value)} onBlur={() => save(text)} />

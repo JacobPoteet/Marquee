@@ -416,7 +416,8 @@
 
 .dp-written { display: grid; gap: 0.4rem; font-size: 1.15rem; font-weight: 500; line-height: 1.45; }
 
-.dp-written button {
+.dp-written button,
+.dp-inline {
   padding: 0;
   border: 0;
   background: none;

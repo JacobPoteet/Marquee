@@ -408,6 +408,13 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
   // Whether Claude Code can correct a page on this PC, for Settings.
   app.get("/api/journal/proofreader", async (c) => c.json({ problem: await journal.proofProblem() }));
 
+  // Opens a terminal that signs Claude Code in. The command is Marquee's own,
+  // and nothing the browser sends goes into it.
+  app.post("/api/journal/signin", async (c) => {
+    const result = await journal.signIn();
+    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
+  });
+
   // Corrects a page. The screen shows what changed, then asks for it to be saved.
   app.post("/api/journal/proof", async (c) => {
     const body = dayOp.safeParse(await sent(c));
@@ -422,7 +429,7 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, 409);
   });
 
-  for (const step of ["save", "reopen", "retry"] as const) {
+  for (const step of ["save", "reopen", "send", "retry"] as const) {
     app.post(`/api/journal/${step}`, async (c) => {
       const body = dayOp.safeParse(await sent(c));
       if (!body.success) return c.json({ error: "Send a day as YYYY-MM-DD" }, 400);

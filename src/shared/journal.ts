@@ -19,7 +19,9 @@ export const dayOp = z.strictObject({ day });
 //   waiting: safe on this PC, and tried again until Day One can be reached
 //   there:   in Day One
 //   refused: Day One turned it down; the words are still here
-export type Sent = { state: "held" | "sending" | "waiting" | "there" | "refused"; words: number; problem: string | null };
+// `unread` says why Claude could not check it, when it was asked to. Such a
+// page is held for longer, so it can be checked again.
+export type Sent = { state: "held" | "sending" | "waiting" | "there" | "refused"; words: number; problem: string | null; unread: string | null };
 
 // What GET /api/journal answers for a day. `left` is earlier days whose words
 // were never saved.

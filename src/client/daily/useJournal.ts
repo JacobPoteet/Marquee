@@ -30,6 +30,11 @@ export type JournalApi = {
   // has gone to Day One by now, `typed` begins the next page. True once there
   // is a page to go on with, for the first to ask.
   reopen: (typed?: string) => Promise<boolean>;
+  // Has Claude read the page just saved once more, when it could not before,
+  // and saves it again.
+  recheck: () => Promise<void>;
+  // Or sends it to Day One as it was typed, without the wait.
+  sendNow: () => void;
   // An earlier day's words that were never saved.
   saveLeft: (day: string) => void;
 };
@@ -135,7 +140,7 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
   );
 
   const step = useCallback(
-    async (what: "save" | "retry", which: string) => {
+    async (what: "save" | "retry" | "send", which: string) => {
       setBusy(true);
       await flush();
       let read: Proof | null = null;
@@ -149,7 +154,8 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
         }
       }
       const { error, info: next } = unkept.current ? { error: LOST, info: null } : await send(what, { day: which });
-      setProblem(error ?? (read?.problem ? `Saved as you typed it. ${read.problem}` : null));
+      // The day's own page says so itself, for as long as it is shown.
+      setProblem(error ?? (read?.problem && which !== day ? `Saved as you typed it. ${read.problem}` : null));
       if (next && which === day) setInfo((current) => ({ ...next, left: current?.left ?? next.left }));
       // Not saved after all, so the corrected page is the one to go on with.
       else if (read && read.changes.length > 0 && which === day) setInfo((current) => (current?.day === day ? { ...current, text: read!.text } : current));
@@ -180,6 +186,24 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
     [day, flush, keep],
   );
 
+  // The page comes back as it was typed and is saved from there, so its
+  // corrections land in sight like any others.
+  const recheck = useCallback(async () => {
+    if (!day) return;
+    setBusy(true);
+    const { error, info: next } = await send("reopen", { day });
+    if (next) {
+      setInfo((current) => ({ ...next, left: current?.left ?? next.left }));
+      await step("save", day);
+      return;
+    }
+    // Gone to Day One since the screen last looked.
+    setProblem(error);
+    const now = await look(day);
+    if (now) setInfo((current) => (current?.day === day ? { ...current, sent: now.sent } : current));
+    setBusy(false);
+  }, [day, step, look]);
+
   if (!on || !info || info.day !== day) return null;
   return {
     text: info.text,
@@ -195,6 +219,8 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
     save: () => step("save", info.day),
     retry: () => void step("retry", info.day),
     reopen,
+    recheck,
+    sendNow: () => void step("send", info.day),
     saveLeft: (which) => void step("save", which).then((ok) => ok && setInfo((current) => current && { ...current, left: current.left.filter((each) => each.day !== which) })),
   };
 }
@@ -209,7 +235,7 @@ async function correct(day: string): Promise<Proof | null> {
   }
 }
 
-async function send(what: "keep" | "save" | "reopen" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
+async function send(what: "keep" | "save" | "reopen" | "send" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
   try {
     const response = await fetch(`/api/journal/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
     const answer = (await response.json()) as { error?: string };

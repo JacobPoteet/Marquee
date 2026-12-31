@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PROOF_PROMPT } from "../shared/proof.ts";
-import { envFor, findClaude, mend, Proofreader, quotesIn, runner } from "./proofread.ts";
+import { terminalLine } from "./program.ts";
+import { envFor, findClaude, mend, Proofreader, quotesIn, runner, signer } from "./proofread.ts";
 
 const fixes = (typed: string, answered: string) => mend(typed, answered)?.changes.map(({ from, to }) => [from, to]);
 
@@ -108,14 +109,25 @@ describe("the proofreader", () => {
 
   it("says what is wrong", async () => {
     const out = setup({ signedOut: true }).proofreader;
-    await expect(out.read("Hello")).rejects.toThrow("claude auth login");
-    expect(await out.problem()).toContain("claude auth login");
+    await expect(out.read("Hello")).rejects.toThrow("signed out");
+    expect(await out.problem()).toContain("signed out");
     expect(await setup().proofreader.problem()).toBeNull();
     const missing = new Proofreader(runner({ PATH: "" }));
     await expect(missing.read("Hello")).rejects.toThrow("not on this PC");
     expect(await missing.problem()).toContain("not on this PC");
     const slow = new Proofreader(async () => ({ error: Object.assign(new Error("x"), { killed: true }), stdout: "", stderr: "" }));
     await expect(slow.read("Hello")).rejects.toThrow("too long");
+  });
+
+  it("signs in with a terminal of its own, and says what to do when it cannot", async () => {
+    const env = { MARQUEE_CLAUDE: "C:\\Users\\a b\\claude.exe", GITHUB_TOKEN: "secret", ANTHROPIC_API_KEY: "secret" };
+    const asked: unknown[] = [];
+    await signer(env, async (...all) => asked.push(all) > 0)();
+    expect(asked).toEqual([["Sign in to Claude", env.MARQUEE_CLAUDE, ["auth", "login"], {}]]);
+    expect(terminalLine("Sign in to Claude", env.MARQUEE_CLAUDE, ["auth", "login"])).toBe('/d /s /c "start "Sign in to Claude" cmd /d /s /k ""C:\\Users\\a b\\claude.exe" "auth" "login"""');
+    await expect(signer(env, async () => false)()).rejects.toThrow("Run claude auth login in a terminal");
+    await expect(signer({ PATH: "" }, async () => true)()).rejects.toThrow("not on this PC");
+    await expect(signer({ ...env, CLAUDE_CODE_OAUTH_TOKEN: "old" }, async () => true)()).rejects.toThrow("under Setup");
   });
 
   it("finds Claude Code where its installers put it, even when the PATH lacks it", () => {
