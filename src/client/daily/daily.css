@@ -543,8 +543,8 @@
   container-type: inline-size;
 }
 
-.dp-sky svg { display: block; width: 100%; overflow: visible; }
-.dp-sky :is(path, line) { fill: none; stroke: var(--color-ivory); stroke-linecap: round; }
+.dp-sky > svg { display: block; width: 100%; overflow: visible; }
+.dp-sky > svg :is(path, line) { fill: none; stroke: var(--color-ivory); stroke-linecap: round; }
 .dp-sky .dp-track { stroke-width: 1.6; stroke-dasharray: 1 9; opacity: 0.4; animation: dp-fade 2.4s ease 0.5s backwards; }
 
 .dp-sky line {
