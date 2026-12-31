@@ -97,7 +97,7 @@ A mistake in the file won't blank the wall. A broken widget costs its own tile, 
 
 ## The daily page
 
-Turn it on under **Daily page** in the settings and choose a book: an EPUB without copy protection that has an entry under each date. Write on paper while the timer runs, or type into [Day One](https://dayoneapp.com).
+Turn it on under **Daily page** in the settings and choose a book: an EPUB without copy protection that has an entry under each date. Write on paper while the timer runs, or type into [Day One](https://dayoneapp.com). If the time runs out while you type, Marquee waits for a pause to say so. Press **Keep going** and the clock counts up for as long as you like.
 
 <details>
 <summary><b>Connect Day One</b></summary>
