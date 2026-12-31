@@ -832,6 +832,10 @@
 }
 
 .dp .dp-paper textarea:focus-visible { outline: none; }
+/* A misspelled word: a quiet line in place of the browser's red squiggle. It
+   goes while Claude reads, whose corrections lie over the same words. */
+.dp-paper textarea::spelling-error { text-decoration: underline dotted 0.09em var(--color-clay-light); }
+.is-proofing .dp-paper textarea::spelling-error { text-decoration-color: transparent; }
 .dp-paper textarea::selection { background: rgb(255 220 164 / 0.32); }
 
 /* A caret that breathes rather than blinks. */
