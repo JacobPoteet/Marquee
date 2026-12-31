@@ -907,10 +907,11 @@
 }
 
 /* The time is up, and the way on is in words. */
-.dp-time.is-up { padding: 0 1.6rem; }
-.is-up .dp-does { position: static; display: inline-block; margin-left: 1.1rem; }
+.dp-time.is-past-time { padding: 0 1.6rem; }
+.is-past-time .dp-does { position: static; display: inline-block; margin-left: 1.1rem; }
 
-.dp-time:is(:hover, :focus-visible) .dp-does { opacity: 1; }
+/* A mouse left lying on it is not a hand on the mouse. */
+:is(.dp-writing:not(.is-quiet) .dp-time:hover, .dp-time:focus-visible) .dp-does { opacity: 1; }
 
 /* Left alone, everything but the words goes. A hand on the mouse brings it back. */
 :is(.is-quiet, .is-proofing) :is(.dp-back, .dp-does, .dp-next, .dp-response) { opacity: 0; pointer-events: none; transition-duration: 1.8s; }

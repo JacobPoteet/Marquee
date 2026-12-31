@@ -204,7 +204,7 @@ function Time({ timer, now, done, onPause, onMore }: { timer: Timer; now: number
   const words = paused ? "Paused" : timerWords(timer, now);
   const does = done ? "Keep going" : paused ? "Carry on" : "Pause";
   return (
-    <button type="button" className={`dp-time${done ? " is-up" : ""}`} aria-label={`${words}. ${does}`} onClick={done ? onMore : onPause}>
+    <button type="button" className={`dp-time${done ? " is-past-time" : ""}`} aria-label={`${words}. ${does}`} onClick={done ? onMore : onPause}>
       <Soft>{words}</Soft>
       <span className="dp-does">{done ? does : <Icon d={paused ? "M8 5.5v13l10.5-6.5z" : "M9 6v12M15 6v12"} />}</span>
     </button>
