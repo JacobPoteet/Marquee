@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PROOF_PROMPT } from "../shared/proof.ts";
-import { envFor, findClaude, mend, Proofreader, runner } from "./proofread.ts";
+import { envFor, findClaude, mend, Proofreader, quotesIn, runner } from "./proofread.ts";
 
 const fixes = (typed: string, answered: string) => mend(typed, answered)?.changes.map(({ from, to }) => [from, to]);
 
@@ -87,6 +87,15 @@ describe("the proofreader", () => {
     expect(changes).toHaveLength(3);
     expect(asked().input).toBe("<entry>\nI like “⟦1⟧”. Teh cofee helped.\nThen: ⟦2⟧. I go to the shop alot.\n</entry>\n");
     expect(asked().args.at(-1)).toContain("⟦1⟧ stands for a quotation");
+  });
+
+  it("knows a short quotation by its marks, and a few common words are nobody's", () => {
+    const passage = "The wind is already high. Teh end.";
+    const left = (page: string) => quotesIn(page, passage).map(({ at, end }) => page.slice(at, end));
+    expect(left("He says “teh end.” and \"is already\", but \"is over\" is mine.")).toEqual(["teh end", "is already"]);
+    expect(left("The bus is already late.")).toEqual([]);
+    expect(left("“The wind is already high.”")).toEqual(["The wind is already high"]);
+    expect(quotesIn("“Teh end”", "")).toEqual([]);
   });
 
   it("puts a quotation back whatever the answer did to its mark, and asks nothing about a page that is only one", async () => {

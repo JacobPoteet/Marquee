@@ -98,28 +98,33 @@ function wordsFor(error: Ran["error"], said: string): string {
 /* What the page quotes from the day's passage. */
 
 // This many words in a row that the passage has too are a quotation. Fewer
-// could be anyone's.
+// could be anyone's, unless they stand between quotation marks.
 const QUOTED = 5;
 const MARKS = /⟦\d+⟧/g;
 
 type Quote = { at: number; end: number };
 
 const wordsOf = (text: string) => [...text.matchAll(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)].map((found) => ({ key: found[0].toLowerCase().replace(/’/g, "'"), at: found.index, end: found.index + found[0].length }));
+const keysOf = (words: { key: string }[]) => ` ${words.map(({ key }) => key).join(" ")} `;
 const stretches = (words: { key: string }[]) => words.slice(QUOTED - 1).map((_, i) => words.slice(i, i + QUOTED).map(({ key }) => key).join(" "));
 
 // From the first letter of each quotation to its last, so the marks around it
 // are still the writer's.
 export function quotesIn(typed: string, passage: string): Quote[] {
-  const known = new Set(stretches(wordsOf(passage)));
+  const printed = wordsOf(passage);
+  const [known, whole] = [new Set(stretches(printed)), keysOf(printed)];
   const words = wordsOf(typed);
+  const found: Quote[] = stretches(words).flatMap((stretch, i) => (known.has(stretch) ? [{ at: words[i]!.at, end: words[i + QUOTED - 1]!.end }] : []));
+  for (const { 0: marked, index } of typed.matchAll(/“[^“”]+”|"[^"]+"/g)) {
+    const inside = wordsOf(marked);
+    if (inside.length > 0 && whole.includes(keysOf(inside))) found.push({ at: index + inside[0]!.at, end: index + inside.at(-1)!.end });
+  }
   const quotes: Quote[] = [];
-  stretches(words).forEach((stretch, i) => {
-    if (!known.has(stretch)) return;
-    const [at, end] = [words[i]!.at, words[i + QUOTED - 1]!.end];
+  for (const { at, end } of found.sort((a, b) => a.at - b.at)) {
     const last = quotes.at(-1);
-    if (last && at <= last.end) last.end = end;
+    if (last && at <= last.end) last.end = Math.max(last.end, end);
     else quotes.push({ at, end });
-  });
+  }
   return quotes;
 }
 
