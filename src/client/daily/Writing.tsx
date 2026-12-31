@@ -10,6 +10,7 @@ import type { EditApi } from "../useEdit.ts";
 import { CALM, lessMotion, Soft, useQuiet } from "./calm.tsx";
 import { doneShare, isDone, MEND_LEAD, mendGap, timerWords, type Timer } from "./rules.ts";
 import type { DailyApi } from "./useDaily.ts";
+import { Trouble } from "./Trouble.tsx";
 import { falloff, sunAt } from "./sun.ts";
 import type { JournalApi } from "./useJournal.ts";
 import { useNow } from "./useNow.ts";
@@ -27,7 +28,8 @@ const INK: Variants = {
 // choosing to answer the passage, which is often settled while reading it.
 //
 // It stays bare. Each moment has at most one button in words, whatever else
-// can be done is an icon, and all of it goes while someone writes.
+// can be done is an icon, and all of it goes while someone writes. The one
+// exception is a page Claude could not check, which is a choice between two.
 //
 // A misspelled word is underlined as soon as the next one begins, by the
 // browser's own dictionary on this PC, so spelling can be learned by mending
@@ -36,7 +38,8 @@ const INK: Variants = {
 // With `daily.proofread` on, Save first has Claude read the page. Light passes
 // down the words meanwhile, and each correction lands where it belongs before
 // the page lifts off. When Claude cannot, because it is signed out, say, the
-// page is saved as typed and waits an hour for another try.
+// page is saved as typed and waits up to an hour, to be checked again or sent
+// as it is.
 
 type Props = { daily: DailyApi; config: DashboardConfig; states: WidgetStates; edit: EditApi; journal: JournalApi | null };
 
@@ -110,14 +113,15 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
   };
 
   const proof = journal?.proof ?? null;
-  const next = proof
+  type Next = { key: string; words: string; title?: string; go: () => void; off: boolean; or?: { words: string; title: string; go: () => void } };
+  const next: Next | null = proof
     ? null
     : typed && !kept
       ? { key: "save", words: "Save", title: "Save to Day One (Ctrl+Enter)", go: () => void save(), off: journal!.words === 0 || journal!.busy }
       : kept && journal.sent!.state === "refused"
         ? { key: "again", words: "Try again", go: journal.retry, off: journal.busy }
         : held && unread
-          ? { key: "check", words: "Check again", title: "Have Claude check the page now", go: () => void recheck(), off: journal.busy }
+          ? { key: "check", words: "Check again", title: "Have Claude check the page now", go: () => void recheck(), off: journal.busy, or: { words: "Send as is", title: "Send it to Day One now, as you typed it", go: journal.sendNow } }
           : done
             ? { key: "wall", words: "Open the wall", go: daily.leave, off: false }
             : null;
@@ -163,13 +167,20 @@ export function Writing({ daily, config, states, edit, journal }: Props) {
       </div>
       <div className="dp-foot">
         {!kept && <Time timer={timer} now={now} done={done} onPause={daily.pause} onMore={more} />}
-        <div className="dp-word">{journal?.problem ? <p role="alert">{journal.problem}.</p> : unread ? <p role="status">{held ? unread : `Saved as you typed it. ${unread}`}.</p> : done && !typed && habits && <Kept data={habits} edit={edit} />}</div>
+        <div className="dp-word">{journal?.problem ? <p role="alert">{journal.problem}.</p> : unread ? <p role="status"><Trouble words={held ? unread : `Saved as you typed it. ${unread}`} /></p> : done && !typed && habits && <Kept data={habits} edit={edit} />}</div>
         <div className="dp-next">
           <AnimatePresence mode="wait" initial={false}>
             {next && (
-              <motion.button key={next.key} type="button" className="dp-go dp-go-light" title={next.title} disabled={next.off} onClick={next.go} initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.9 } }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
-                {next.words}
-              </motion.button>
+              <motion.div key={next.key} className="dp-row" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.9 } }} exit={{ opacity: 0, transition: { duration: 0.4 } }}>
+                <button type="button" className="dp-go dp-go-light" title={next.title} disabled={next.off} onClick={next.go}>
+                  {next.words}
+                </button>
+                {next.or && (
+                  <button type="button" className="dp-go" title={next.or.title} disabled={next.off} onClick={next.or.go}>
+                    {next.or.words}
+                  </button>
+                )}
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
@@ -216,7 +227,7 @@ function Response({ journal }: { journal: JournalApi }) {
 
 function sentWords({ state, words, problem, unread }: Sent): string {
   const count = wordCount(words);
-  if (state === "held" && unread) return `${count}, not checked yet. Day One gets them within the hour`;
+  if (state === "held" && unread) return `${count}, not checked yet. They wait here for up to an hour`;
   if (state === "there") return `${count}, in Day One`;
   if (state === "held" || state === "sending") return `${count}, on the way to Day One`;
   if (state === "waiting") return problem ? `${count}, safe on this PC. ${problem}` : `${count}, safe on this PC until Day One can be reached`;

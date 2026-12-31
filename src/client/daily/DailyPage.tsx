@@ -10,6 +10,7 @@ import type { EditApi } from "../useEdit.ts";
 import { BookButton } from "./BookButton.tsx";
 import { CALM, Layer } from "./calm.tsx";
 import { agendaOf, clockFormat, outsideLines, timeOf, timeParts } from "./rules.ts";
+import { Trouble } from "./Trouble.tsx";
 import { useJournal, type JournalApi } from "./useJournal.ts";
 import { useNow } from "./useNow.ts";
 import { Writing } from "./Writing.tsx";
@@ -265,9 +266,13 @@ function Written({ journal }: { journal: JournalApi }) {
       )}
       {unread && (
         <p>
-          Your {wordCount(sent!.words)} are not checked yet. {unread}.{" "}
+          Your {wordCount(sent!.words)} are not checked yet. <Trouble words={unread} />{" "}
           <button type="button" disabled={busy} onClick={() => void journal.recheck()}>
             Check again
+          </button>{" "}
+          or{" "}
+          <button type="button" disabled={busy} onClick={journal.sendNow}>
+            send as is
           </button>
         </p>
       )}

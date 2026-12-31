@@ -171,6 +171,16 @@ export class Journal {
     return this.#proofreader.problem();
   }
 
+  // Opens a terminal on this PC that signs Claude Code in.
+  async signIn(): Promise<Outcome> {
+    try {
+      await this.#proofreader.signIn();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof ProofError ? error.message : "The terminal did not open. Run claude auth login in one" };
+    }
+  }
+
   // Finishes a day's page. It is safe on this PC when this answers. It goes to
   // Day One once nobody can open it again, and may have to wait for the network.
   async save(day: string): Promise<Outcome> {
@@ -194,6 +204,18 @@ export class Journal {
       if (!last) throw new DayOneError("That page is already on its way to Day One");
       Object.assign(last, { state: "draft", until: null, unread: null });
       await this.#write();
+    });
+  }
+
+  // Ends the wait of a page Claude could not check, for someone who would
+  // rather have it in Day One as typed.
+  async send(day: string): Promise<Outcome> {
+    return this.#guard(async () => {
+      const now = new Date(this.#now()).toISOString();
+      for (const each of this.#pages) if (each.day === day && each.unread && this.#open(each)) each.until = now;
+      await this.#write();
+      this.#tries = 0;
+      if (this.#unsent().length > 0) void this.#send();
     });
   }
 

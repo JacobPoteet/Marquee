@@ -33,6 +33,8 @@ export type JournalApi = {
   // Has Claude read the page just saved once more, when it could not before,
   // and saves it again.
   recheck: () => Promise<void>;
+  // Or sends it to Day One as it was typed, without the wait.
+  sendNow: () => void;
   // An earlier day's words that were never saved.
   saveLeft: (day: string) => void;
 };
@@ -138,7 +140,7 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
   );
 
   const step = useCallback(
-    async (what: "save" | "retry", which: string) => {
+    async (what: "save" | "retry" | "send", which: string) => {
       setBusy(true);
       await flush();
       let read: Proof | null = null;
@@ -218,6 +220,7 @@ export function useJournal(on: boolean, day: string | null, unlocked: boolean, p
     retry: () => void step("retry", info.day),
     reopen,
     recheck,
+    sendNow: () => void step("send", info.day),
     saveLeft: (which) => void step("save", which).then((ok) => ok && setInfo((current) => current && { ...current, left: current.left.filter((each) => each.day !== which) })),
   };
 }
@@ -232,7 +235,7 @@ async function correct(day: string): Promise<Proof | null> {
   }
 }
 
-async function send(what: "keep" | "save" | "reopen" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
+async function send(what: "keep" | "save" | "reopen" | "send" | "retry", body: { day: string; text?: string; response?: boolean }, keepalive = false): Promise<{ error: string | null; info: JournalInfo | null }> {
   try {
     const response = await fetch(`/api/journal/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
     const answer = (await response.json()) as { error?: string };

@@ -5,8 +5,8 @@ import { join } from "node:path";
 // MARQUEE_CLAUDE=src/server/fake-claude.ts and CLAUDE_CONFIG_DIR set to a
 // scratch folder. It mends the few slips below and answers in the real
 // program's shape. fake-claude.json in that folder holds what to pretend:
-// `signedOut`, `slow` in ms, and `says` for an answer of its own. It notes
-// what it was asked in fake-claude-asked.json.
+// `signedOut` until `auth login`, `slow` in ms, and `says` for an answer of its
+// own. It notes what it was asked in fake-claude-asked.json.
 
 type Pretend = { signedOut?: boolean; slow?: number; says?: string };
 
@@ -27,7 +27,10 @@ const folder = process.env.CLAUDE_CONFIG_DIR!;
 const pretend = read();
 const args = process.argv.slice(2);
 
-if (args[0] === "auth") {
+if (args[0] === "auth" && args[1] === "login") {
+  writeFileSync(join(folder, "fake-claude.json"), JSON.stringify({ ...pretend, signedOut: false }));
+  process.stdout.write("Login successful.\n");
+} else if (args[0] === "auth") {
   process.stdout.write(`${JSON.stringify({ loggedIn: !pretend.signedOut })}\n`);
   process.exitCode = pretend.signedOut ? 1 : 0;
 } else {

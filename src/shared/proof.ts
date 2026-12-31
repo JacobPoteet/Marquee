@@ -8,6 +8,9 @@ export type Change = { at: number; from: string; to: string };
 // says why it was left as typed.
 export type Proof = { text: string; changes: Change[]; problem: string | null };
 
+// The one of those problems the screen can help with (Trouble.tsx).
+export const SIGNED_OUT = "Claude Code is signed out on this PC";
+
 export const MAX_PROMPT = 4000;
 
 // What Claude is told, unless the settings hold something else.

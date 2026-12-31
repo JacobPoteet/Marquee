@@ -306,7 +306,7 @@ describe("the journal", () => {
     const pretend = (what: object) => writeFileSync(join(dir, "fake-claude.json"), JSON.stringify(what));
     await journal.keep(DAY, "The cofee");
     pretend({ signedOut: true });
-    expect(await journal.proof(DAY)).toEqual({ text: "The cofee", changes: [], problem: expect.stringContaining("claude auth login") });
+    expect(await journal.proof(DAY)).toEqual({ text: "The cofee", changes: [], problem: expect.stringContaining("signed out") });
     expect(await journal.save(DAY)).toEqual({ ok: true });
 
     pretend({ slow: 300 });
@@ -328,7 +328,7 @@ describe("the journal", () => {
     const again = start();
     await again.start();
     await again.idle();
-    expect(await again.info(DAY)).toMatchObject({ sent: { state: "held", unread: expect.stringContaining("claude auth login") } });
+    expect(await again.info(DAY)).toMatchObject({ sent: { state: "held", unread: expect.stringContaining("signed out") } });
     expect(told().entries ?? {}).toEqual({});
 
     // Signed in: checked, and held only as long as any other page.
@@ -342,6 +342,18 @@ describe("the journal", () => {
     await later.start();
     await later.idle();
     expect(Object.values(told().entries!).map(({ body }) => body)).toEqual(["The coffee"]);
+
+    // In a hurry: it goes at once, as it was typed.
+    pretend({ signedOut: true });
+    await later.keep(DAY, "Late for teh bus");
+    await later.proof(DAY);
+    await later.save(DAY);
+    await later.idle();
+    expect((await later.info(DAY)).sent).toMatchObject({ state: "held" });
+    expect(await later.send(DAY)).toEqual({ ok: true });
+    await later.idle();
+    expect((await later.info(DAY)).sent).toMatchObject({ state: "there" });
+    expect(Object.values(told().entries!).map(({ body }) => body)).toContain("Late for teh bus");
 
     // Nobody came back to this one, and it goes as it was typed.
     pretend({ signedOut: true });
