@@ -3,8 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PROOF_PROMPT } from "../shared/proof.ts";
+import { features } from "./features.ts";
 import { terminalLine } from "./program.ts";
-import { envFor, findClaude, mend, Proofreader, quotesIn, runner, signer } from "./proofread.ts";
+import { envFor, findClaude, mend, Proofreader, quotesIn, runner, signer, tokenOrSignIn } from "./proofread.ts";
 
 const fixes = (typed: string, answered: string) => mend(typed, answered)?.changes.map(({ from, to }) => [from, to]);
 
@@ -56,12 +57,20 @@ describe("mend", () => {
 });
 
 describe("the proofreader", () => {
+  type Asked = { args: string[]; input: string; keys: string[] };
+  const pretendIn = (env: NodeJS.ProcessEnv, pretend: object) => writeFileSync(join(env.CLAUDE_CONFIG_DIR!, "fake-claude.json"), JSON.stringify(pretend));
+  const askedIn = (env: NodeJS.ProcessEnv) => JSON.parse(readFileSync(join(env.CLAUDE_CONFIG_DIR!, "fake-claude-asked.json"), "utf8")) as Asked;
+  const keysAsked = (env: NodeJS.ProcessEnv) => askedIn(env).keys;
+
+  function fakeEnv(pretend: object): NodeJS.ProcessEnv {
+    const env = { ...process.env, MARQUEE_CLAUDE: join(import.meta.dirname, "fake-claude.ts"), CLAUDE_CONFIG_DIR: mkdtempSync(join(tmpdir(), "marquee-proof-")), ANTHROPIC_API_KEY: "secret" };
+    pretendIn(env, pretend);
+    return env;
+  }
+
   function setup(pretend: object = {}) {
-    const dir = mkdtempSync(join(tmpdir(), "marquee-proof-"));
-    writeFileSync(join(dir, "fake-claude.json"), JSON.stringify(pretend));
-    const env = { ...process.env, MARQUEE_CLAUDE: join(import.meta.dirname, "fake-claude.ts"), CLAUDE_CONFIG_DIR: dir, ANTHROPIC_API_KEY: "secret" };
-    const asked = () => JSON.parse(readFileSync(join(dir, "fake-claude-asked.json"), "utf8")) as { args: string[]; input: string; keys: string[] };
-    return { proofreader: new Proofreader(runner(env)), asked };
+    const env = fakeEnv(pretend);
+    return { proofreader: new Proofreader(runner(env)), asked: () => askedIn(env) };
   }
 
   it("corrects a page, with the words nowhere but stdin and no key or transcript", async () => {
@@ -125,9 +134,38 @@ describe("the proofreader", () => {
     await signer(env, async (...all) => asked.push(all) > 0)();
     expect(asked).toEqual([["Sign in to Claude", env.MARQUEE_CLAUDE, ["auth", "login"], {}]]);
     expect(terminalLine("Sign in to Claude", env.MARQUEE_CLAUDE, ["auth", "login"])).toBe('/d /s /c "start "Sign in to Claude" cmd /d /s /k ""C:\\Users\\a b\\claude.exe" "auth" "login"""');
-    await expect(signer(env, async () => false)()).rejects.toThrow("Run claude auth login in a terminal");
+    await expect(signer(env, async () => false)()).rejects.toThrow("Run claude auth login");
     await expect(signer({ PATH: "" }, async () => true)()).rejects.toThrow("not on this PC");
-    await expect(signer({ ...env, CLAUDE_CODE_OAUTH_TOKEN: "old" }, async () => true)()).rejects.toThrow("under Setup");
+    // A token under Setup neither stops the terminal opening nor goes into it.
+    await signer({ ...env, CLAUDE_CODE_OAUTH_TOKEN: "old" }, async (...all) => asked.push(all) > 0)();
+    expect(asked[1]).toEqual(asked[0]);
+  });
+
+  it("uses this PC's sign-in when the token under Setup is turned down, and asks with that token once", async () => {
+    const env: NodeJS.ProcessEnv = { ...fakeEnv({ deadToken: "dead" }), CLAUDE_CODE_OAUTH_TOKEN: "dead" };
+    const proofreader = new Proofreader(tokenOrSignIn(env));
+    expect((await proofreader.read("The cofee")).text).toBe("The coffee");
+    expect(keysAsked(env)).not.toContain("CLAUDE_CODE_OAUTH_TOKEN");
+    // The stand-in now takes any token, so one that reached it would show.
+    pretendIn(env, {});
+    await proofreader.read("The cofee");
+    expect(keysAsked(env)).not.toContain("CLAUDE_CODE_OAUTH_TOKEN");
+    env.CLAUDE_CODE_OAUTH_TOKEN = "fresh";
+    await proofreader.read("The cofee");
+    expect(keysAsked(env)).toContain("CLAUDE_CODE_OAUTH_TOKEN");
+  });
+
+  it("is signed out when neither the token nor the sign-in works, and a working token needs no sign-in", async () => {
+    const env = { ...fakeEnv({ deadToken: "dead", signedOut: true }), CLAUDE_CODE_OAUTH_TOKEN: "dead" };
+    await expect(new Proofreader(tokenOrSignIn(env)).read("The cofee")).rejects.toThrow("signed out");
+    expect((await new Proofreader(tokenOrSignIn({ ...env, CLAUDE_CODE_OAUTH_TOKEN: "good" })).read("The cofee")).text).toBe("The coffee");
+  });
+
+  it("tests a token on its own, so one that is turned down is not saved on the strength of the sign-in", async () => {
+    const check = features.find((feature) => feature.id === "claude")!.check!;
+    const env = fakeEnv({ deadToken: "dead" });
+    expect(await check("dead", env)).toContain("turned that token down");
+    expect(await check("good", env)).toBeNull();
   });
 
   it("finds Claude Code where its installers put it, even when the PATH lacks it", () => {
