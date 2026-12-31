@@ -239,7 +239,7 @@ function sentWords({ state, words, problem, unread }: Sent): string {
 /* The sky. */
 
 const ARC = "M80 400A420 340 0 0 1 920 400";
-// A new length to the time sends the sun back along its arc, or to its end.
+// A save before the time is up sends the sun on to the end of its arc.
 const GLIDE_MS = 2600;
 
 function Sky({ timer, now }: { timer: Timer; now: number }) {

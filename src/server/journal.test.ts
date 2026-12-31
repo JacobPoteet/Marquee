@@ -213,7 +213,7 @@ describe("the journal", () => {
     const [first, second] = Object.values(told().entries!).map((entry) => entry.body);
     // The book is how someone finds these again, so only they get its tag.
     expect(Object.values(told().entries!).map(({ tag }) => tag)).toEqual(["morning, yearofmornings", "morning"]);
-    expect(first).toBe(`# ${title}\n\nI can do a window.\n\n> **${title}**  \n> From *A Year of Mornings* by N. \\& O. Body, July 4\n>\n> &nbsp;\n>\n> One plain thought.\n>\n> &nbsp;\n>\n> And another.`);
+    expect(first).toBe(`# ${title}\n\nI can do a window.\n\n> From *A Year of Mornings* by N. \\& O. Body, July 4\n>\n> &nbsp;\n>\n> One plain thought.\n>\n> &nbsp;\n>\n> And another.`);
     expect(second).toBe("Two");
     // Read back, all of the quote is a quote and none of it the writer's.
     const read = blocksOf({ body: first });
@@ -418,7 +418,7 @@ describe("Day One's command line tool", () => {
 
   it("quotes a passage whole, keeping its italics, lines and lists, and none of its stray marks", () => {
     const quote = quoteOf({
-      title: "Small *steps*",
+      title: "Left out",
       epigraph: [[{ text: "Begin " }, { text: "small, ", italic: true }, { text: "then rest." }]],
       source: [{ text: "Anon" }],
       body: [
@@ -430,6 +430,6 @@ describe("Day One's command line tool", () => {
       ],
     });
     const gap = ">\n> &nbsp;\n>";
-    expect(quote.split("\n" + gap + "\n")).toEqual(["> **Small \\*steps\\***", "> Begin *small,* then rest.", "> Anon", "> 5 \\* 3 \\[is\\]  \n> fifteen", "> - a cup\n> - a chair", "> 1\\. Not a list"]);
+    expect(quote.split("\n" + gap + "\n")).toEqual(["> Begin *small,* then rest.", "> Anon", "> 5 \\* 3 \\[is\\]  \n> fifteen", "> - a cup\n> - a chair", "> 1\\. Not a list"]);
   });
 });

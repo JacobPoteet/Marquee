@@ -117,7 +117,8 @@ It signs in with an email and password, so set a password first if you use Apple
 - **Passage Response**, the quote mark beside the title, quotes the day's passage under your words with its book, author and date. It also tags the entry with the book's name, such as `#dailydad`, so you can filter for your responses.
 - Each save makes a new entry. Edit old ones in Day One.
 - Misspelled words are underlined as you type, checked on this PC. In the Windows app, right-click one for suggestions or to add it to the dictionary.
-- Spelling and grammar correction is optional and off by default. It sends your page to Claude through [Claude Code](https://claude.com/claude-code), on your Claude subscription. The day's passage is never sent or changed, even where you quote it. If Claude is signed out, Marquee keeps your page for up to an hour. **Sign in** opens a terminal for you, **Check again** has Claude read the page, and **Send as is** skips the wait. Left alone, the page goes as you typed it.
+- Spelling and grammar correction is optional and off by default. It sends your page to Claude through [Claude Code](https://claude.com/claude-code), on your Claude subscription. The day's passage is never sent or changed, even where you quote it.
+- If Claude cannot check a page, Marquee holds it for up to an hour so you can sign in and check again, or send it as it is.
 
 </details>
 
