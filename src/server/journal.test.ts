@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Daily } from "./daily.ts";
 import { DayOne, envFor, findDayOne, markdownOf, quoteOf, runner, type Run } from "./dayone.ts";
-import { yearBook } from "./fake-epub.ts";
+import { epub, yearBook } from "./fake-epub.ts";
 import { Journal } from "./journal.ts";
 import { Proofreader, runner as claude } from "./proofread.ts";
 import { ConfigStore } from "./store.ts";
@@ -279,6 +279,22 @@ describe("the journal", () => {
     await journal.save(DAY);
     await journal.idle();
     expect(Object.values(told().entries!)[0]!.body).toBe("The coffee was already cold.");
+  });
+
+  it("never has the day's passage corrected: not where the page quotes it, nor where the entry does", async () => {
+    const { journal, told, daily, dir } = await setup({ text: yaml.replace("tag: morning", "proofread: true, book: book.epub") });
+    const slips = "Teh wind is already high, and i go to the hills.";
+    writeFileSync(join(dir, "book.epub"), epub([`<h2>July 4</h2><h2>Teh Hills</h2><p>${slips}</p><p>And another.</p>`]));
+    expect((await daily.info(DAY)).passage!.title).toBe("Teh Hills");
+    await journal.keep(DAY, `The cofee is good. “${slips}”`, true);
+    expect((await journal.proof(DAY)).text).toBe(`The coffee is good. “${slips}”`);
+    const { input } = JSON.parse(readFileSync(join(dir, "fake-claude-asked.json"), "utf8")) as { input: string };
+    expect(input).not.toMatch(/wind|hills/i);
+    await journal.save(DAY);
+    await journal.idle();
+    const { body } = Object.values(told().entries!)[0]!;
+    expect(body).toMatch(/^# Teh Hills\n\nThe coffee is good/);
+    expect(body).toContain(`> ${slips}`);
   });
 
   it("leaves a page as typed when not asked to correct it, when Claude cannot, or when it was typed on meanwhile", async () => {

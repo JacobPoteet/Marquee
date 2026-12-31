@@ -28,6 +28,10 @@ const INK: Variants = {
 // It stays bare. Each moment has at most one button in words, whatever else
 // can be done is an icon, and all of it goes while someone writes.
 //
+// A misspelled word is underlined as soon as the next one begins, by the
+// browser's own dictionary on this PC, so spelling can be learned by mending
+// it. The Windows app offers the right words on a right click (main.ts).
+//
 // With `daily.proofread` on, Save first has Claude read the page. Light passes
 // down the words meanwhile, and each correction lands where it belongs before
 // the page lifts off.
@@ -338,7 +342,7 @@ function Ink({ journal, onSave }: { journal: JournalApi; onSave: () => void }) {
           value={text}
           readOnly={journal.busy}
           aria-label="Your journal page"
-          spellCheck={false}
+          spellCheck
           autoComplete="off"
           onChange={(event) => {
             setCaret(event.target.selectionEnd);

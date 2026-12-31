@@ -199,6 +199,17 @@ function run(): void {
       follow(target);
     });
 
+    // The right words for a misspelled one, on a right click. Electron marks
+    // them in a field but brings no menu of its own.
+    win.webContents.on("context-menu", (_event, { misspelledWord, dictionarySuggestions }) => {
+      if (!misspelledWord) return;
+      Menu.buildFromTemplate([
+        ...(dictionarySuggestions.length > 0 ? dictionarySuggestions.map((word) => ({ label: word, click: () => win.webContents.replaceMisspelling(word) })) : [{ label: "No suggestions", enabled: false }]),
+        { type: "separator" },
+        { label: "Add to dictionary", click: () => win.webContents.session.addWordToSpellCheckerDictionary(misspelledWord) },
+      ]).popup({ window: win });
+    });
+
     // A crashed or hung page reloads instead of leaving a blank wall.
     win.webContents.on("render-process-gone", (_event, details) => {
       engineLog.write(`--- page gone: ${details.reason}\n`);
