@@ -6,7 +6,7 @@ import { isDay, type Passage } from "../shared/daily.ts";
 import { wordsIn, type DayOneJournals, type JournalInfo, type Sent } from "../shared/journal.ts";
 import type { Proof } from "../shared/proof.ts";
 import type { Daily } from "./daily.ts";
-import { DayOne, DayOneError } from "./dayone.ts";
+import { DayOne, DayOneError, tagOf } from "./dayone.ts";
 import { Proofreader, ProofError } from "./proofread.ts";
 import { replaceFile } from "./replace-file.ts";
 import type { ConfigStore } from "./store.ts";
@@ -344,7 +344,9 @@ export class Journal {
       const { id, day, began, text, response } = each;
       // The words matter most: a book that has gone since leaves them to be
       // saved without it.
-      const passage = heading || response ? (await this.#daily.info(day)).passage : null;
+      const { passage, book } = heading || response ? await this.#daily.info(day) : { passage: null, book: null };
+      // An answer to the passage is tagged with its book, to be found by.
+      const tags = [tag, passage && response && book ? tagOf(book.title) : null].filter((each) => each != null);
       const outbox = await this.#dayone.write({
         id,
         journal,
@@ -352,8 +354,8 @@ export class Journal {
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         text,
         ...(passage?.title ? { title: passage.title } : {}),
-        ...(passage && response ? { passage } : {}),
-        ...(tag ? { tag } : {}),
+        ...(passage && response ? { passage, ...(book ? { origin: { title: book.title, author: book.author, day } } : {}) } : {}),
+        tags: tags.filter((each, i) => tags.findIndex((other) => other.toLowerCase() === each.toLowerCase()) === i),
       });
       Object.assign(each, { state: "waiting", until: null, outbox, problem: null });
     } catch (error) {

@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Daily } from "./daily.ts";
-import { DayOne, envFor, findDayOne, markdownOf, quoteOf, runner, type Run } from "./dayone.ts";
+import { DayOne, envFor, findDayOne, markdownOf, quoteOf, tagOf, runner, type Run } from "./dayone.ts";
+import { blocksOf, wordsWritten } from "./entry-text.ts";
 import { epub, yearBook } from "./fake-epub.ts";
 import { Journal } from "./journal.ts";
 import { Proofreader, runner as claude } from "./proofread.ts";
@@ -198,7 +199,7 @@ describe("the journal", () => {
   it("makes one entry a response to the passage when asked, over a restart, and the next one not", async () => {
     const { journal, daily, store, start, told } = await setup();
     await daily.addBook(yearBook());
-    await store.edit((text) => ({ ok: true, text: text.replace("tag: morning", "heading: false") }));
+    await store.edit((text) => ({ ok: true, text: text.replace("tag: morning", "tag: morning, heading: false") }));
     const { title } = (await daily.info(DAY)).passage!;
     await journal.keep(DAY, "I can do a window.", true);
     const again = start();
@@ -210,8 +211,14 @@ describe("the journal", () => {
     await again.save(DAY);
     await again.idle();
     const [first, second] = Object.values(told().entries!).map((entry) => entry.body);
-    expect(first).toBe(`# ${title}\n\nI can do a window.\n\n> One plain thought.\n>\n> &nbsp;\n>\n> And another.`);
+    // The book is how someone finds these again, so only they get its tag.
+    expect(Object.values(told().entries!).map(({ tag }) => tag)).toEqual(["morning, yearofmornings", "morning"]);
+    expect(first).toBe(`# ${title}\n\nI can do a window.\n\n> **${title}**  \n> From *A Year of Mornings* by N. \\& O. Body, July 4\n>\n> &nbsp;\n>\n> One plain thought.\n>\n> &nbsp;\n>\n> And another.`);
     expect(second).toBe("Two");
+    // Read back, all of the quote is a quote and none of it the writer's.
+    const read = blocksOf({ body: first });
+    expect(read.filter(({ kind }) => kind === "quote").flatMap(({ runs }) => runs.map((run) => run.text)).join(" ")).toMatch(/From .*A Year of Mornings.* July 4/);
+    expect(wordsWritten(read.filter(({ kind }) => kind !== "heading"))).toBe(5);
   });
 
   it("still saves the words when the passage has gone", async () => {
@@ -401,9 +408,17 @@ describe("Day One's command line tool", () => {
     expect(markdownOf("- a\n- b")).toBe("- a  \n- b");
   });
 
+  it("names a tag after the book", () => {
+    expect(tagOf("The Daily Dad")).toBe("dailydad");
+    expect(tagOf("The Daily Dad: 366 Meditations on Parenting")).toBe("dailydad");
+    expect(tagOf("A Father’s Year (2nd Edition)")).toBe("fathersyear");
+    expect(tagOf("The")).toBe("the");
+    expect(tagOf("…")).toBeNull();
+  });
+
   it("quotes a passage whole, keeping its italics, lines and lists, and none of its stray marks", () => {
     const quote = quoteOf({
-      title: "Left out",
+      title: "Small *steps*",
       epigraph: [[{ text: "Begin " }, { text: "small, ", italic: true }, { text: "then rest." }]],
       source: [{ text: "Anon" }],
       body: [
@@ -415,6 +430,6 @@ describe("Day One's command line tool", () => {
       ],
     });
     const gap = ">\n> &nbsp;\n>";
-    expect(quote.split("\n" + gap + "\n")).toEqual(["> Begin *small,* then rest.", "> Anon", "> 5 \\* 3 \\[is\\]  \n> fifteen", "> - a cup\n> - a chair", "> 1\\. Not a list"]);
+    expect(quote.split("\n" + gap + "\n")).toEqual(["> **Small \\*steps\\***", "> Begin *small,* then rest.", "> Anon", "> 5 \\* 3 \\[is\\]  \n> fifteen", "> - a cup\n> - a chair", "> 1\\. Not a list"]);
   });
 });

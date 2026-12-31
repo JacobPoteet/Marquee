@@ -105,7 +105,8 @@ director:
 #   journal    a Day One journal to type into, by name. Needs Day One's command
 #              line tool on this machine: npm install -g @dayone/cli, then
 #              dayone setup and dayone sync. Left out, you write by hand
-#   tag        a tag for each entry; heading puts the passage's title on top
+#   tag        a tag for each entry; heading puts the passage's title on top.
+#              An answer to the passage is tagged with the book's name as well
 #   proofread  true has Claude correct the spelling and grammar as you save,
 #              through Claude Code signed in on this machine, and
 #              proofread_prompt replaces what it is told

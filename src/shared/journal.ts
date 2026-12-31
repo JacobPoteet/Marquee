@@ -9,7 +9,7 @@ export const MAX_TEXT = 200_000;
 
 const day = z.string().refine(isDay);
 // `response` makes the entry an answer to the day's passage: headed with its
-// title, and with the passage quoted at the end. Asked for entry by entry.
+// title, with the passage and its book quoted at the end, and tagged with the book. Asked for entry by entry.
 export const draftOp = z.strictObject({ day, text: z.string().max(MAX_TEXT), response: z.boolean().default(false) });
 export const dayOp = z.strictObject({ day });
 
