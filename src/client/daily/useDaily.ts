@@ -3,7 +3,7 @@ import { dayOf, type DailyInfo } from "../../shared/daily.ts";
 import type { DashboardConfig } from "../../shared/schema.ts";
 import { pretend } from "../pretend.ts";
 import { chime, wakeSound } from "./bell.ts";
-import { extendTimer, isDone, newTimer, opensPage, pauseTimer, type Timer } from "./rules.ts";
+import { countsUp, endTimer, isOut, isPaused, keepGoing, mayRing, newTimer, opensPage, pauseTimer, ringTimer, type Timer } from "./rules.ts";
 
 // Runs the daily page: decides on load whether it opens by itself, watches
 // for the new day while the wall stays up, and keeps the writing timer. The
@@ -30,6 +30,7 @@ export type DailyApi = {
   // Between the passage and the timer, which keeps running.
   turn: (to: "page" | "writing") => void;
   pause: () => void;
+  // On past the end, counting up.
   more: () => void;
   // The page was saved, so the writing is done however long is left.
   wrote: () => void;
@@ -64,6 +65,8 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
   const [timer, setTimer] = useState<Timer | null>(null);
   const [today, setToday] = useState(() => dayOf(pretend(Date.now()), start));
   const touched = useRef(0);
+  // The last key on the writing screen.
+  const typedAt = useRef(0);
   const booted = useRef(false);
   const up = stage === "page" || stage === "writing";
   const day = info?.day ?? null;
@@ -145,14 +148,17 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
   useEffect(() => {
     if (!up) return;
     touched.current = Date.now();
-    const touch = () => {
+    const touch = (event: Event) => {
       touched.current = Date.now();
+      // `input` too, since dictation and a paste press no key.
+      if (event.target instanceof HTMLTextAreaElement && (event.type === "keydown" || event.type === "input")) typedAt.current = Date.now();
     };
-    const events = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+    const events = ["pointermove", "pointerdown", "keydown", "input", "wheel"] as const;
     for (const event of events) window.addEventListener(event, touch, { passive: true });
     const look = () => {
       const idle = Date.now() - touched.current;
-      const running = timer !== null && timer.endsAt !== null && !isDone(timer, Date.now());
+      // Counting up has no end, so there an untouched page is a forgotten one.
+      const running = timer !== null && !timer.rung && !countsUp(timer) && !isPaused(timer);
       if (running || idle < HOLD_MS) void window.marquee?.daily.hold();
       if (running) return;
       if (untouched > 0 && idle >= untouched * MIN) {
@@ -205,27 +211,35 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
     finished("passage", which);
   }, [day, finished]);
 
-  // The end of the writing time: one bell, and the day counts as read.
+  // The end of the writing time: the day counts as read, and one bell. For
+  // someone typing, the screen waits for a pause to say so, and no bell rings.
   const bell = daily?.bell ?? true;
   useEffect(() => {
-    if (!on || !timer || timer.endsAt === null || timer.rung) return;
+    if (!on || !timer || isPaused(timer) || countsUp(timer) || timer.rung) return;
     // Looked at rather than set for later: a long wait stops while the PC sleeps.
     const id = setInterval(() => {
-      if (!isDone(timer, Date.now())) return;
-      // Writing by hand is not touching the page; the wait starts now.
-      touched.current = Date.now();
-      if (bell && Date.now() - timer.endsAt! < LATE_MS) chime();
-      setTimer({ ...timer, rung: true });
-      setStage("writing");
-      if (day) {
-        read(day);
-        finished("timer", day);
+      const now = Date.now();
+      if (!isOut(timer, now)) return;
+      if (!timer.counted) {
+        // Writing by hand is not touching the page; the wait starts now.
+        touched.current = now;
+        if (day) {
+          read(day);
+          finished("timer", day);
+        }
       }
+      if (!mayRing(typedAt.current, now)) {
+        if (!timer.counted) setTimer({ ...timer, counted: true });
+        return;
+      }
+      if (bell && typedAt.current === 0 && now - timer.endsAt! < LATE_MS) chime();
+      setTimer(ringTimer({ ...timer, counted: true }, typedAt.current));
+      setStage("writing");
     }, 500);
     return () => clearInterval(id);
   }, [on, timer, bell, day, read, finished]);
 
-  useScreenOn(stage === "writing" && timer !== null && timer.endsAt !== null && !timer.rung);
+  useScreenOn(stage === "writing" && timer !== null && !isPaused(timer) && !timer.rung);
 
   const leave = useCallback(() => {
     doneReading();
@@ -253,6 +267,7 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
     write: useCallback((minutes) => {
       doneReading();
       wakeSound();
+      typedAt.current = 0;
       setTimer(newTimer(minutes, Date.now()));
       setStage("writing");
     }, [doneReading]),
@@ -267,11 +282,11 @@ export function useDaily(config: DashboardConfig | null, known: boolean, finishe
     }, []),
     more: useCallback(() => {
       wakeSound();
-      setTimer((current) => current && extendTimer(current, 5, Date.now()));
+      setTimer((current) => current && keepGoing(current, typedAt.current, Date.now()));
     }, []),
     wrote: useCallback(() => {
       touched.current = Date.now();
-      setTimer((current) => current && { ...current, endsAt: Date.now(), left: 0, rung: true, saved: true });
+      setTimer((current) => current && endTimer(current, Date.now()));
       if (day) {
         read(day);
         finished("timer", day);

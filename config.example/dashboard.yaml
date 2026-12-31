@@ -101,7 +101,8 @@ director:
 #   open       page, or button to keep the wall up and offer the page
 #   untouched  minutes before a page nobody touches gives the wall back; 0 never
 #   opening    how Marquee starts: full, short or off
-#   minutes    where the writing timer starts, and bell rings when it ends
+#   minutes    where the writing timer starts, and bell rings when it ends,
+#              unless you were typing
 #   journal    a Day One journal to type into, by name. Needs Day One's command
 #              line tool on this machine: npm install -g @dayone/cli, then
 #              dayone setup and dayone sync. Left out, you write by hand
