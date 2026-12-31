@@ -77,6 +77,26 @@ describe("the proofreader", () => {
     expect(asked().args.at(-1)).toMatch(/^Only fix commas\.\n\nThe entry comes between/);
   });
 
+  it("neither sends nor changes what the page quotes from the passage", async () => {
+    const { proofreader, asked } = setup();
+    const passage = "The Long Road\nHe go to the hills,\nand teh wind is already high. Their going home, all of them.";
+    const page = "I like “he go to the hills,\n\nand teh wind is already high”. Teh cofee helped.\nThen: Their going home, all of them. I go to the shop alot.";
+    const { text, changes } = await proofreader.read(page, undefined, passage);
+    expect(text).toBe("I like “he go to the hills,\n\nand teh wind is already high”. Teh coffee helped.\nThen: Their going home, all of them. I went to the shop a lot.");
+    for (const { at, from } of changes) expect(page.slice(at, at + from.length)).toBe(from);
+    expect(changes).toHaveLength(3);
+    expect(asked().input).toBe("<entry>\nI like “⟦1⟧”. Teh cofee helped.\nThen: ⟦2⟧. I go to the shop alot.\n</entry>\n");
+    expect(asked().args.at(-1)).toContain("⟦1⟧ stands for a quotation");
+  });
+
+  it("puts a quotation back whatever the answer did to its mark, and asks nothing about a page that is only one", async () => {
+    const passage = "and teh wind is already high";
+    const lost = setup({ says: "It says so. The coffee helped." }).proofreader;
+    expect((await lost.read(`It says ${passage} so. The cofee helped.`, undefined, passage)).text).toBe(`It says ${passage} so. The coffee helped.`);
+    const never = new Proofreader(async () => Promise.reject(new Error("asked")));
+    expect(await never.read(`“${passage}.”`, undefined, passage)).toEqual({ text: `“${passage}.”`, changes: [] });
+  });
+
   it("says what is wrong", async () => {
     const out = setup({ signedOut: true }).proofreader;
     await expect(out.read("Hello")).rejects.toThrow("claude auth login");

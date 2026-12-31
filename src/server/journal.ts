@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { isDay } from "../shared/daily.ts";
+import { isDay, type Passage } from "../shared/daily.ts";
 import { wordsIn, type DayOneJournals, type JournalInfo, type Sent } from "../shared/journal.ts";
 import type { Proof } from "../shared/proof.ts";
 import type { Daily } from "./daily.ts";
@@ -127,7 +127,8 @@ export class Journal {
 
   // Corrects a day's page before it is saved, and says what changed so the
   // screen can show it. Never a reason not to save: whatever goes wrong here
-  // leaves the words as they were typed.
+  // leaves the words as they were typed. The day's passage is no part of it:
+  // an entry that answers one has it added in #hand, straight from the book.
   async proof(day: string): Promise<Proof> {
     const { proofread, proofread_prompt: prompt } = this.#store.config?.daily ?? {};
     const asTyped = (problem: string | null = null): Proof => ({ text: this.#draft(day)?.text ?? "", changes: [], problem });
@@ -136,7 +137,8 @@ export class Journal {
       await this.#load();
       const typed = this.#draft(day)?.text;
       if (!typed) return asTyped();
-      const { text, changes } = await this.#proofreader.read(typed, prompt);
+      const { passage } = await this.#daily.info(day);
+      const { text, changes } = await this.#proofreader.read(typed, prompt, passage ? printed(passage) : "");
       const draft = this.#draft(day);
       // Another window typed on, or saved it, while Claude was reading.
       if (draft?.text !== typed || changes.length === 0) return asTyped();
@@ -375,5 +377,6 @@ export class Journal {
   }
 }
 
+const printed = ({ title, epigraph, source, body }: Passage) => [title, ...[...epigraph, source, ...body.map(({ runs }) => runs)].map((runs) => runs.map(({ text }) => text).join(""))].join("\n");
 const newId = () => randomBytes(16).toString("hex").toUpperCase();
 const wordsOf = (error: unknown) => (error instanceof DayOneError ? error.message : "Something went wrong with the journal");
