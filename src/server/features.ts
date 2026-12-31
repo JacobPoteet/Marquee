@@ -1,3 +1,4 @@
+import { SIGNED_OUT } from "../shared/proof.ts";
 import { MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { Proofreader, runner } from "./proofread.ts";
 
@@ -24,13 +25,14 @@ export const features: readonly Feature[] = [
     env: "CLAUDE_CODE_OAUTH_TOKEN",
     label: "Claude Code token",
     used: "Corrects the spelling and grammar of your journal pages, on your Claude subscription",
-    from: "Run claude setup-token in a terminal and paste the token it prints. It lasts longer than signing in with claude auth login.",
+    from: "Run claude setup-token in a terminal and paste the token it prints. It lasts longer than signing in with claude auth login, which Marquee uses when there is no token or it has stopped working.",
     check: async (value, env) => {
       try {
         await new Proofreader(runner({ ...env, CLAUDE_CODE_OAUTH_TOKEN: value })).read("This is a short test.");
         return null;
       } catch (error) {
-        return error instanceof Error ? error.message : "Claude Code did not answer";
+        if (!(error instanceof Error)) return "Claude Code did not answer";
+        return error.message === SIGNED_OUT ? "Claude turned that token down. Copy all of it: a terminal can break it over two lines" : error.message;
       }
     },
   },

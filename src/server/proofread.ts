@@ -44,7 +44,7 @@ export class Proofreader {
   #run: Run;
   readonly signIn: SignIn;
 
-  constructor(run: Run = runner(process.env), signIn: SignIn = signer(process.env)) {
+  constructor(run: Run = tokenOrSignIn(process.env), signIn: SignIn = signer(process.env)) {
     this.#run = run;
     this.signIn = signIn;
   }
@@ -89,10 +89,13 @@ function parse<T>(shape: z.ZodType<T>, text: string): T | null {
   }
 }
 
+// How Claude Code says that it has no sign-in, or that one was turned down.
+const NO_SIGN_IN = /authenticat|log ?in|signed out|oauth/i;
+
 function wordsFor(error: Ran["error"], said: string): string {
   if (error?.code === "ENOENT") return MISSING;
   if (error?.killed) return "Claude took too long to read it";
-  if (/authenticat|log ?in|signed out|oauth/i.test(said)) return SIGNED_OUT;
+  if (NO_SIGN_IN.test(said)) return SIGNED_OUT;
   if (/usage limit|limit reached|hit your .*limit/i.test(said)) return "Claude has reached its usage limit for now";
   const last = said.trim().split("\n").at(-1)?.trim().slice(0, 200).replace(/\.$/, "");
   return last ? `Claude Code said: ${last}` : "Claude Code stopped without a word";
@@ -283,15 +286,16 @@ export function findClaude(env: NodeJS.ProcessEnv, platform: string = process.pl
 // rather than use the subscription.
 export const envFor = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => passEnv(env, /^claude_(config_dir|code_oauth_token|code_git_bash_path)$/i);
 
-// Signing in opens a browser, which needs to know where programs live. A token
-// from Setup comes before any sign-in, so with one there this would not help.
+const withoutToken = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(env).filter(([name]) => name.toUpperCase() !== "CLAUDE_CODE_OAUTH_TOKEN"));
+
+// Signing in opens a browser, which needs to know where programs live. The
+// token from Setup stays out of it, being no part of a sign-in.
 export function signer(env: NodeJS.ProcessEnv, open: typeof openTerminal = openTerminal): SignIn {
   return async () => {
-    if (env.CLAUDE_CODE_OAUTH_TOKEN) throw new ProofError("The Claude token under Setup has stopped working. Replace it there");
     const program = findClaude(env);
     if (!program) throw new ProofError(MISSING);
-    const kept = { ...envFor(env), ...passEnv(env, /^(programfiles.*|programw6432|commonprogram.*|allusersprofile|public|homedrive|homepath)$/i) };
-    if (!(await open("Sign in to Claude", program, ["auth", "login"], kept))) throw new ProofError("Run claude auth login in a terminal");
+    const kept = { ...envFor(withoutToken(env)), ...passEnv(env, /^(programfiles.*|programw6432|commonprogram.*|allusersprofile|public|homedrive|homepath)$/i) };
+    if (!(await open("Sign in to Claude", program, ["auth", "login"], kept))) throw new ProofError("The terminal did not open. Run claude auth login in one");
   };
 }
 
@@ -301,5 +305,24 @@ export function runner(env: NodeJS.ProcessEnv): Run {
     if (!program) throw new ProofError(MISSING);
     // Run from a folder that is nobody's project.
     return launch(program, args, envFor(env), { cwd: tmpdir(), ...options });
+  };
+}
+
+// Claude Code takes the token from Setup over this PC's own sign-in, even once
+// the token has stopped working. So one it turns down is left out, and the
+// sign-in has its turn.
+export function tokenOrSignIn(env: NodeJS.ProcessEnv): Run {
+  // The token the sign-in stood in for last, passed over until it changes: it
+  // takes seconds to be turned down.
+  let refused: string | undefined;
+  return async (args, options) => {
+    const token = env.CLAUDE_CODE_OAUTH_TOKEN;
+    const signedIn = runner(withoutToken(env));
+    if (!token || token === refused) return signedIn(args, options);
+    const ran = await runner(env)(args, options);
+    if (!ran.error || !NO_SIGN_IN.test(ran.stdout + ran.stderr)) return ran;
+    const again = await signedIn(args, options);
+    if (!again.error) refused = token;
+    return again;
   };
 }
