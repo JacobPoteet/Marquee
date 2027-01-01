@@ -7,6 +7,7 @@ import type { Widget } from "../widgets/schemas.ts";
 import { guardAll, within } from "./guard.ts";
 import { Director, type DirectorOptions, type Grant, type Room, type Want } from "./director.ts";
 import { describe } from "../widgets/net.ts";
+import { isSlip } from "../shared/faults.ts";
 
 // Runs every widget that has a provider. Each widget on the wall gets its own
 // timer, so one slow or dead API holds up nothing else. The runtime keeps the
@@ -14,6 +15,8 @@ import { describe } from "../widgets/net.ts";
 // tells listeners only when what a screen would show has changed.
 
 type Listener = (id: string, state: WidgetState) => void;
+// Told of an error in our own code, never of a service that is down.
+type OnFault = (kind: "rule" | "check", type: string, error: Error) => void;
 
 type Instance = {
   // Everything its data depends on (keyOf). A change to it starts afresh.
@@ -59,6 +62,7 @@ const STILL: Provider = { every: () => 24 * 60 * 60_000, fetch: async () => unde
 
 export class WidgetRuntime {
   #providers: Providers;
+  #onFault: OnFault;
   #now: () => number;
   #instances = new Map<string, Instance>();
   #listeners = new Set<Listener>();
@@ -74,9 +78,13 @@ export class WidgetRuntime {
   #fitted = new Map<string, string>();
   #fits = new Map<string, Layout | null>();
 
-  constructor(providers: Providers, now: () => number = Date.now) {
-    this.#providers = guardAll(providers);
+  constructor(providers: Providers, now: () => number = Date.now, onFault: OnFault = () => {}) {
+    this.#providers = guardAll(providers, (message, type, error) => {
+      console.warn(message);
+      if (error instanceof Error) onFault("rule", type, error);
+    });
     this.#now = now;
+    this.#onFault = onFault;
     this.#director = new Director(DIRECTOR_DEFAULTS, now());
   }
 
@@ -448,6 +456,7 @@ export class WidgetRuntime {
       const data = await within(signal, instance.provider.fetch(instance.widget, signal, instance.memory));
       next = { status: "ok", data, updatedAt: new Date(this.#now()).toISOString(), every };
     } catch (error) {
+      if (isSlip(error)) this.#onFault("check", instance.widget.type, error);
       const message = describe(error, signal);
       const last = instance.state;
       next = last.data === undefined

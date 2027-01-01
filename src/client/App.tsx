@@ -7,6 +7,7 @@ import { SearchBox, startsSearch, TYPE_TO_SEARCH } from "../widgets/search/View.
 import { engineName } from "../widgets/search/match.ts";
 import { isTicker, span } from "../widgets/placement.ts";
 import { Boundary } from "./Boundary.tsx";
+import { reportFault } from "./faults.ts";
 import { Backdrop, useWallpaper, type Theme } from "./Backdrop.tsx";
 import { isNight } from "../shared/sun.ts";
 import { followedPhase, placeOf } from "../shared/wallpaper.ts";
@@ -300,7 +301,7 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
             <Age since={state?.updatedAt} reason={state?.error} />
           ) : (
             Aside && status === "ok" && (
-              <Boundary of={state} fallback={null}>
+              <Boundary of={state} fallback={null} onError={(error) => reportFault("tile", widget.type, error)}>
                 <Aside {...props} />
               </Boundary>
             )
@@ -317,6 +318,7 @@ function Tile({ widget: configured, place, index, state, edit, page, states, ban
       ) : (
         <Boundary
           of={state ?? configured}
+          onError={(error) => reportFault("tile", widget.type, error)}
           fallback={
             <div className="tile-problem">
               <span className="tile-problem-head">Can't draw this</span>

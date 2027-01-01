@@ -90,6 +90,7 @@ A mistake in the file won't blank the wall. A broken widget costs its own tile, 
 | `MARQUEE_CONFIG` | `config/dashboard.yaml` | Path to the dashboard file |
 | `MARQUEE_HOME` | the folder you start in | Where `config/` and `.env` live |
 | `MARQUEE_EDIT_CODE` | unset | The code that unlocks editing from the wall |
+| `MARQUEE_REPORT_TOKEN` | unset | For the maintainer: files an issue here when Marquee's own code fails |
 | `MARQUEE_EDIT_LOCAL` | `1` in the Windows app, else `0` | `1` lets the same machine edit with no code. Keep it off behind a reverse proxy, where each request looks local |
 | `MARQUEE_EDIT_OPEN` | unset | `1` lets **any** browser edit with no code. For setup on a trusted machine only |
 
