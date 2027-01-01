@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
-import { join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { serve } from "@hono/node-server";
-import { createApp } from "./app.ts";
+import { builtAt, createApp } from "./app.ts";
 import { Daily } from "./daily.ts";
 import { EditGate, isLoopback, MIN_CODE_LENGTH } from "./edit-gate.ts";
 import { EnvFile } from "./env-file.ts";
+import { Faults } from "./faults.ts";
 import { Habits } from "./habits.ts";
 import { pickConfig, resolveHome, seedHome } from "./home.ts";
 import { DayOne } from "./dayone.ts";
@@ -17,6 +18,7 @@ import { ConfigStore } from "./store.ts";
 import { habitsProvider } from "../widgets/habits/provider.ts";
 import { journalProvider } from "../widgets/journal/provider.ts";
 import { providers } from "../widgets/providers.ts";
+import { REPORTED, type DeskReport } from "../shared/desk-report.ts";
 
 // Entry point: `node src/server/main.ts`. Node strips the types itself.
 // `--dev` skips serving dist/client, since Vite serves the client in dev.
@@ -49,6 +51,23 @@ const config = pickConfig(home, root, process.env);
 if (config.example) console.warn("No config/dashboard.yaml yet; showing config.example/dashboard.yaml.");
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version: string };
 
+const clientRoot = dev ? null : join(root, "dist", "client");
+const faults = new Faults({ path: config.example ? null : join(dirname(config.path), "faults.json"), version, built: builtAt(clientRoot), clientRoot });
+// Node stops here anyway, and the desktop app starts the engine again. Kept
+// and sent first, or the crash leaves no trace.
+let stopping = false;
+process.on("uncaughtException", (error) => {
+  console.error(error);
+  if (stopping) return;
+  stopping = true;
+  void faults.note({ kind: "engine", place: "engine", error }).finally(() => process.exit(REPORTED));
+});
+// One promise nobody waited for is no reason to take the wall down.
+process.on("unhandledRejection", (reason) => {
+  console.error(reason);
+  if (reason instanceof Error) void faults.note({ kind: "promise", place: "engine", error: reason });
+});
+
 const store = new ConfigStore(config.path, process.env, { keep: !config.example });
 const state = await store.reload();
 store.watch();
@@ -57,7 +76,6 @@ console.log(`Marquee ${version} reading ${relative(process.cwd(), config.path) |
 for (const error of state.errors) console.warn(`  config: ${error}`);
 for (const problem of store.problems) console.warn(`  config: ${problem.note}`);
 
-const clientRoot = dev ? null : join(root, "dist", "client");
 if (clientRoot && !existsSync(clientRoot)) {
   console.warn("dist/client is missing. Run `npm run build` first, or `npm run dev`.");
 }
@@ -75,7 +93,7 @@ const habits: Habits = new Habits(store, { own: !config.example, states: () => r
 // One of these for both ways, since its syncs take turns.
 const dayone = new DayOne();
 const entries = new Entries(store, { dayone });
-const runtime = new WidgetRuntime({ ...providers, habits: habitsProvider(habits), journal: journalProvider(entries) });
+const runtime = new WidgetRuntime({ ...providers, habits: habitsProvider(habits), journal: journalProvider(entries) }, Date.now, (kind, place, error) => void faults.note({ kind, place, error }));
 runtime.apply(store.config);
 store.subscribe((_, next) => runtime.apply(next));
 
@@ -88,15 +106,21 @@ envFile.watch(() => {
   gate.setCode(process.env.MARQUEE_EDIT_CODE);
   void store.reload();
 });
-const app = createApp({ store, gate, runtime, daily, habits, journal, entries, setup, held: (name) => Boolean(process.env[name]), private: gate.trustsLocal && isLoopback(host), version, clientRoot });
+const app = createApp({ store, gate, runtime, daily, habits, journal, entries, setup, faults, held: (name) => Boolean(process.env[name]), private: gate.trustsLocal && isLoopback(host), version, clientRoot });
 serve({ fetch: app.fetch, port, hostname: host }, (info) => {
   const where = dev ? "API for the Vite dev server" : `http://localhost:${info.port}`;
   console.log(`Listening on ${host}:${info.port} (${where})`);
+  void faults.catchUp();
+  // What the desktop app saw of the window and of an engine that died outright.
+  parentPort()?.on("message", ({ data }) => {
+    const { kind, ...error } = data as DeskReport;
+    void faults.note({ kind, place: "engine", error });
+  });
   parentPort()?.postMessage({ type: "listening", port: info.port, home, version });
 });
 
 // Electron's utility process hands the child a port to its parent.
-type ParentPort = { postMessage(message: unknown): void };
+type ParentPort = { postMessage(message: unknown): void; on(event: "message", listener: (event: { data: unknown }) => void): void };
 function parentPort(): ParentPort | undefined {
   return (process as unknown as { parentPort?: ParentPort }).parentPort;
 }

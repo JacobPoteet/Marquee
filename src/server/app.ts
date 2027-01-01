@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { getConnInfo } from "@hono/node-server/conninfo";
@@ -31,6 +32,7 @@ import { dailySettings, isDay } from "../shared/daily.ts";
 import { dayOp, draftOp } from "../shared/journal.ts";
 import { habitOp } from "../widgets/habits/schema.ts";
 import { keyOp, setupOp, type Setup } from "./setup.ts";
+import { pageReport, type Faults } from "./faults.ts";
 import type { ConfigStore } from "./store.ts";
 
 export type AppOptions = {
@@ -45,6 +47,7 @@ export type AppOptions = {
   entries?: Entries;
   // Left out, as in a test, there is nothing to set up from here.
   setup?: Setup;
+  faults?: Faults;
   // Whether .env has a name, for the keys of a widget added from the wall.
   held?: (name: string) => boolean;
   // Whether only this machine can reach the server, as in the desktop app
@@ -55,7 +58,7 @@ export type AppOptions = {
   clientRoot: string | null;
 };
 
-export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), entries = new Entries(store), setup, held = () => false, private: onlyHere = false, version, clientRoot }: AppOptions): Hono {
+export function createApp({ store, gate, runtime, icons = new IconCache(), favicons = new FaviconCache(), daily = new Daily(store), habits = new Habits(store), journal = new Journal(store, daily), entries = new Entries(store), setup, faults, held = () => false, private: onlyHere = false, version, clientRoot }: AppOptions): Hono {
   const app = new Hono();
   const build = buildId(clientRoot);
   const built = builtAt(clientRoot);
@@ -440,6 +443,23 @@ export function createApp({ store, gate, runtime, icons = new IconCache(), favic
 
   // A habit ticked, put off, or gone out to do.
   change("/api/habits", habitOp, (op) => habits.apply(op));
+
+  // An error a page hit. No edit code: it changes nothing on the wall, and a
+  // screen that may not edit breaks like any other. faults.ts caps what it adds.
+  app.post("/api/faults", bodyLimit({ maxSize: 16 * 1024 }), async (c) => {
+    const report = pageReport.safeParse(await c.req.json().catch(() => null));
+    if (!report.success) return c.json({ error: "Not an error report" }, 400);
+    const { kind, place, ...error } = report.data;
+    void faults?.note({ kind, place, error, fromPage: true });
+    return c.body(null, 204);
+  });
+
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
+    console.error(error);
+    void faults?.note({ kind: "route", place: "engine", error });
+    return c.json({ error: "Marquee hit a problem" }, 500);
+  });
 
   // An API path nothing above matched is a 404, not the page.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

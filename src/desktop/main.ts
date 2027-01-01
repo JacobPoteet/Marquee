@@ -213,11 +213,16 @@ function run(): void {
     // A crashed or hung page reloads instead of leaving a blank wall.
     win.webContents.on("render-process-gone", (_event, details) => {
       engineLog.write(`--- page gone: ${details.reason}\n`);
+      // "killed" is us below, or someone in Task Manager.
+      if (details.reason !== "clean-exit" && details.reason !== "killed") engine.report({ kind: "window", name: "PageGone", message: `The page went away: ${details.reason}` });
       setTimeout(() => win.webContents.reload(), 1000);
     });
     let hung: NodeJS.Timeout | null = null;
     win.on("unresponsive", () => {
-      hung ??= setTimeout(() => win.webContents.forcefullyCrashRenderer(), 15_000);
+      hung ??= setTimeout(() => {
+        engine.report({ kind: "window", name: "PageHung", message: "The page stopped answering for 15 seconds" });
+        win.webContents.forcefullyCrashRenderer();
+      }, 15_000);
     });
     win.on("responsive", () => {
       if (hung) clearTimeout(hung);

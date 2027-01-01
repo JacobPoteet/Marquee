@@ -6,9 +6,10 @@ import type { Activity, Provider, Providers, Spotlight } from "../widgets/provid
 // while the same data stood. Guarded, a rule that fails gives the plain answer
 // a widget without that rule would, and the log says which one it was.
 
-type Report = (message: string) => void;
+type Report = (message: string, type: string, error: unknown) => void;
+const warn: Report = (message) => console.warn(message);
 
-export function guard(type: string, provider: Provider, report: Report = console.warn): Provider {
+export function guard(type: string, provider: Provider, report: Report = warn): Provider {
   // Rules run every few seconds, so each failure is told once.
   const told = new Set<string>();
   const safe = <A extends unknown[], R>(name: string, rule: (...args: A) => R, plain: R) => (...args: A): R => {
@@ -18,7 +19,7 @@ export function guard(type: string, provider: Provider, report: Report = console
       const message = `${type}: ${name} failed: ${error instanceof Error ? error.message : String(error)}`;
       if (!told.has(message)) {
         told.add(message);
-        report(message);
+        report(message, type, error);
       }
       return plain;
     }

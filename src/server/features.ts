@@ -1,5 +1,6 @@
 import { SIGNED_OUT } from "../shared/proof.ts";
 import { MIN_CODE_LENGTH } from "./edit-gate.ts";
+import { REPO } from "./faults.ts";
 import { Proofreader, runner } from "./proofread.ts";
 
 // Keys that belong to a part of Marquee rather than to a widget, whose own
@@ -43,6 +44,20 @@ export const features: readonly Feature[] = [
     used: "Lets a phone or another computer change the wall. The Windows app on this PC never asks for it",
     from: `Make one up, ${MIN_CODE_LENGTH} characters or more. Each device enters it once, and a new code signs them all out. The Windows app opens to other devices only with HOST=0.0.0.0 in .env.`,
     check: async (value) => (value.length < MIN_CODE_LENGTH ? `Use ${MIN_CODE_LENGTH} characters or more, or it is easy to guess` : null),
+  },
+  {
+    id: "reports",
+    env: "MARQUEE_REPORT_TOKEN",
+    label: "Error reports",
+    used: "Files an issue on Marquee's GitHub repository when its own code fails, for whoever maintains it. The issue is public and holds the type of error, the line of code, the version and a count. Nothing from your wall goes with it",
+    from: "Only Marquee's maintainer can make one, so leave this empty otherwise. Make a fine-grained token for the Marquee repository alone, with read and write access to Issues.",
+    link: "https://github.com/settings/personal-access-tokens/new",
+    check: async (value) => {
+      const response = await fetch(`https://api.github.com/repos/${REPO}`, { headers: { authorization: `Bearer ${value}`, "user-agent": "marquee" }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+      if (!response) return "Could not reach GitHub";
+      if (response.status === 401) return "GitHub turned that token down";
+      return response.ok ? null : `GitHub answered ${response.status}`;
+    },
   },
 ];
 

@@ -23,6 +23,7 @@
     "check": "tsc --noEmit",
     "lint": "oxlint",
     "schema": "node tools/schema.ts",
+    "fault": "node tools/fault.ts",
     "wallpaper": "node tools/wallpaper.ts",
     "icon": "node tools/icon.ts",
     "site": "vite --config vite.site.config.ts",
